@@ -1,0 +1,54 @@
+/* 휴대폰 세로 화면, 큰 글씨, 어두운 화면 (docs/plan.md 배터리 원칙) */
+:root {
+  --bg: #111418;
+  --card: #1c2128;
+  --text: #e8eaed;
+  --muted: #9aa4af;
+  --accent: #6cb6ff;
+  --error: #ff8a80;
+  --ok: #7ee2a8;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 18px/1.5 system-ui, -apple-system, "Noto Sans KR", sans-serif;
+}
+
+header { padding: 16px 20px 0; }
+h1 { margin: 0; font-size: 22px; }
+h2 { font-size: 19px; margin: 0 0 8px; }
+
+main { padding: 16px 20px 40px; max-width: 640px; margin: 0 auto; }
+
+.card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.muted { color: var(--muted); }
+.ok { color: var(--ok); }
+.error { color: var(--error); }
+
+dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+
+ol.errors { margin: 8px 0 0; padding-left: 0; list-style: none; }
+ol.errors li { padding: 8px 0; border-top: 1px solid #2d333b; }
+ol.errors .line { color: var(--error); font-weight: 600; margin-right: 6px; }
+
+.button {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #0b1a2a;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+.button input { display: none; }

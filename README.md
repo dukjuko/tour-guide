@@ -26,7 +26,13 @@
 
 ## 실행과 확인
 
-아직 코드가 없다. 개발을 시작하면 로컬에서 띄우는 방법과 폰에서 확인하는 방법을 여기에 적는다.
+빌드 과정과 외부 패키지가 없다. Node 24로 시험하고, 화면은 정적 파일 서버로 띄운다.
+
+- 자동 시험: `npm test` (`node --test`. 진행용 파일 해석, 형식 오류, 시나리오 표 읽기)
+- 화면: `python3 -m http.server 8000` 뒤 브라우저에서 `http://localhost:8000/` 를 열고 `examples/sample-trip.md`를 불러온다. ES 모듈을 쓰므로 `index.html`을 파일로 직접 열면 동작하지 않는다.
+- 폰에서 확인하는 방법은 6단계(GitHub Pages 배포) 때 적는다.
+
+코드 위치: 진행용 파일 해석은 `js/trip-format.js` 한곳, 화면은 `js/app.js`, 시험은 `tests/`.
 
 큰 데이터나 임시 결과가 필요하면 `.local/`에 둔다. `.local/`은 git-safe 백업에서 제외된다.
 

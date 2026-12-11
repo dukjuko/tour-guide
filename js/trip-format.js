@@ -1,0 +1,343 @@
+// 진행용 파일(docs/format.md) 해석. 형식을 읽는 코드는 이 파일 한곳에 모은다.
+// 브라우저와 Node(시험) 양쪽에서 그대로 쓰는 ES 모듈이다. 화면 코드는 parseTrip 결과만 쓴다.
+
+export const FORMAT_VERSION = 'tour-guide 진행용 파일 v0';
+
+const STEP_KINDS = ['체류', '이동', '식사', '이동 + 체류'];
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+// 단계 키. list: 하위 목록을 받는 키, multi: 여러 줄 가능
+const STEP_KEYS = {
+  '종류': {}, '시각': {}, '마감': { multi: true }, '고정': {},
+  '장소': {}, '장소 후보': { list: true }, '수단': {}, '경유': {},
+  '출발 장소': {}, '도착 장소': {}, '좌표': { multi: true }, '도착 좌표': {},
+  '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '할 일': {},
+  '가이드': { list: true }, '확인 필요': { list: true }, '사진': { multi: true },
+};
+
+const RE_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const RE_DAY = /^# (\d+)일차 · (\d{4}-\d{2}-\d{2}) \((.)\) (.+)$/;
+const RE_STEP = /^## (?:(\d{1,2}:\d{2}) )?(.+)$/;
+const RE_ITEM = /^- ([^:]+?)(?: \(([^)]*)\))?:(?: (.*))?$/;
+const RE_SUB = /^( {2,}|\t+)- (.*)$/;
+const RE_COORD = /^(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)(?:\s*\((.+)\))?$/;
+const RE_METERS = /^(?:반경 )?(\d+(?:\.\d+)?)\s*m$/;
+
+/**
+ * 진행용 파일 글을 해석한다.
+ * @returns {{meta, common, lodging, days, errors: {line:number, message:string}[]}}
+ * errors가 비어 있지 않으면 화면은 결과를 쓰지 말고 오류만 보여준다.
+ */
+export function parseTrip(text) {
+  const lines = String(text).replace(/^﻿/, '').split(/\r?\n/);
+  const errors = [];
+  const err = (line, message) => errors.push({ line, message });
+  const trip = { meta: {}, common: [], lodging: [], days: [], errors };
+
+  let i = parseFrontMatter(lines, trip, err);
+  let section = null; // 'common' | 'day'
+  let commonPart = null;
+  let day = null;
+  let step = null;
+  let listTarget = null; // 하위 목록을 받을 배열
+
+  for (; i < lines.length; i++) {
+    const n = i + 1;
+    const raw = lines[i];
+    const line = raw.trimEnd();
+    if (line.trim() === '') continue;
+
+    if (line.startsWith('# ')) {
+      if (step) finishStep(step, err);
+      step = null;
+      listTarget = null;
+      commonPart = null;
+      if (line === '# 여행 공통 정보') {
+        if (section === 'common' || trip.days.length) err(n, '"# 여행 공통 정보"는 날짜보다 앞에 한 번만 둡니다.');
+        section = 'common';
+        continue;
+      }
+      const m = line.match(RE_DAY);
+      if (!m) {
+        err(n, '날짜 제목 형식이 아닙니다. 예: "# 1일차 · 2030-01-01 (화) 제목"');
+        section = null;
+        day = null;
+        continue;
+      }
+      day = makeDay(m, n, trip, err);
+      trip.days.push(day);
+      section = 'day';
+      continue;
+    }
+
+    if (line.startsWith('## ')) {
+      if (step) finishStep(step, err);
+      step = null;
+      listTarget = null;
+      if (section === 'common') {
+        commonPart = { title: line.slice(3).trim(), line: n, items: [] };
+        trip.common.push(commonPart);
+      } else if (section === 'day') {
+        step = makeStep(line, n, day, err);
+        day.steps.push(step);
+      } else {
+        err(n, '소제목(##)이 공통 정보나 날짜 제목 아래에 있지 않습니다.');
+      }
+      continue;
+    }
+
+    const sub = line.match(RE_SUB);
+    if (sub) {
+      if (listTarget) listTarget.push(sub[2].trim());
+      else if (commonPart && commonPart.items.length) commonPart.items[commonPart.items.length - 1].sub.push(sub[2].trim());
+      else err(n, '하위 목록이 들어갈 항목(가이드, 확인 필요, 장소 후보 등) 아래에 있지 않습니다.');
+      continue;
+    }
+
+    if (!line.startsWith('- ')) {
+      err(n, '"- 키: 값" 목록 형식이 아닙니다.');
+      continue;
+    }
+    listTarget = null;
+
+    if (section === 'common') {
+      if (!commonPart) { err(n, '공통 정보 항목이 "## 소제목" 아래에 있지 않습니다.'); continue; }
+      commonPart.items.push({ text: line.slice(2).trim(), line: n, sub: [] });
+      if (commonPart.title === '숙소') readLodging(line, n, trip, err);
+      continue;
+    }
+    if (section !== 'day') { err(n, '목록이 공통 정보나 날짜 제목 아래에 있지 않습니다.'); continue; }
+
+    if (!step) {
+      readDayItem(line, n, day);
+      continue;
+    }
+    listTarget = readStepItem(line, n, step, err);
+  }
+  if (step) finishStep(step, err);
+
+  checkTrip(trip, lines.length, err);
+  errors.sort((a, b) => a.line - b.line);
+  return trip;
+}
+
+function parseFrontMatter(lines, trip, err) {
+  let i = 0;
+  while (i < lines.length && lines[i].trim() === '') i++;
+  if (lines[i]?.trim() !== '---') {
+    err(i + 1, '맨 위에 "---"로 감싼 머리말이 없습니다.');
+    return i;
+  }
+  const start = i;
+  for (i++; i < lines.length && lines[i].trim() !== '---'; i++) {
+    const m = lines[i].match(/^([^:]+):\s*(.*)$/);
+    if (m) trip.meta[m[1].trim()] = m[2].trim();
+    else if (lines[i].trim()) err(i + 1, '머리말 줄은 "키: 값" 형식이어야 합니다.');
+  }
+  if (i >= lines.length) {
+    err(start + 1, '머리말을 닫는 "---"가 없습니다.');
+    return i;
+  }
+  if (trip.meta['형식'] !== FORMAT_VERSION) {
+    err(start + 2, `형식이 "${FORMAT_VERSION}"이 아닙니다. 지금 값: "${trip.meta['형식'] ?? '없음'}"`);
+  }
+  for (const key of ['여행', '가공', '시간대']) {
+    if (!trip.meta[key]) err(start + 1, `머리말에 "${key}"가 없습니다.`);
+  }
+  return i + 1;
+}
+
+function makeDay(m, n, trip, err) {
+  const [, num, date, weekday, title] = m;
+  const day = { number: Number(num), date, weekday, title: title.trim(), line: n, summary: null, options: [], notes: [], steps: [] };
+  const d = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date) {
+    err(n, `날짜 "${date}"가 올바른 날짜가 아닙니다.`);
+  } else if (WEEKDAYS[d.getUTCDay()] !== weekday) {
+    err(n, `${date}은 ${WEEKDAYS[d.getUTCDay()]}요일인데 "(${weekday})"로 적혀 있습니다.`);
+  }
+  const prev = trip.days[trip.days.length - 1];
+  if (prev) {
+    if (day.number !== prev.number + 1) err(n, `${prev.number}일차 다음이 ${day.number}일차입니다.`);
+    if (date <= prev.date) err(n, `날짜가 앞 날짜(${prev.date})보다 뒤가 아닙니다.`);
+  }
+  return day;
+}
+
+function readDayItem(line, n, day) {
+  const m = line.match(RE_ITEM);
+  if (m && m[1] === '요약' && !m[2]) { day.summary = (m[3] ?? '').trim(); return; }
+  if (m && m[1] === '선택안') { day.options.push({ label: m[2] ?? '', text: (m[3] ?? '').trim(), line: n }); return; }
+  day.notes.push(line.slice(2).trim());
+}
+
+function makeStep(line, n, day, err) {
+  const m = line.match(RE_STEP);
+  let time = m[1] ?? null;
+  if (time) {
+    if (time.length === 4) time = '0' + time;
+    if (!RE_TIME.test(time)) { err(n, `시각 "${m[1]}"이 HH:MM 형식이 아닙니다.`); time = null; }
+  }
+  return {
+    id: `${day.number}-${day.steps.length + 1}`,
+    day: day.number, date: day.date, line: n, time, title: m[2].trim(),
+    kind: null, timing: null, deadlines: [], fixed: null,
+    place: null, placeCandidates: [], means: null, via: null, from: null, to: null,
+    coords: [], judgeCoord: null, arrivalRadius: null, stayRange: null,
+    directions: [], todo: null, guide: [], checks: [], photos: [], photoNote: null,
+    seen: {},
+  };
+}
+
+// 단계 항목 한 줄을 읽는다. 하위 목록을 받을 배열을 돌려준다.
+function readStepItem(line, n, step, err) {
+  const m = line.match(RE_ITEM);
+  if (!m) { err(n, '"- 키: 값" 형식이 아닙니다.'); return null; }
+  const key = m[1].trim();
+  const label = m[2] ?? null;
+  const value = (m[3] ?? '').trim();
+  const spec = STEP_KEYS[key];
+  if (!spec) { err(n, `알 수 없는 키 "${key}"입니다. 키 이름은 format.md의 표를 따릅니다.`); return null; }
+  if (step.seen[key] && !spec.multi && !spec.list) err(n, `"${key}"가 한 단계에 두 번 있습니다.`);
+  step.seen[key] = n;
+
+  switch (key) {
+    case '종류':
+      if (!STEP_KINDS.includes(value)) err(n, `종류는 ${STEP_KINDS.map((k) => `"${k}"`).join(', ')} 중 하나여야 합니다.`);
+      step.kind = value;
+      break;
+    case '시각':
+      if (value.startsWith('정확')) step.timing = { exact: true, text: value };
+      else if (value.startsWith('대략')) step.timing = { exact: false, text: value };
+      else err(n, '시각은 "정확" 또는 "대략"으로 시작해야 합니다.');
+      break;
+    case '마감': {
+      const d = value.match(/^(\d{1,2}:\d{2})\s*\((.+)\)$/);
+      const t = d && (d[1].length === 4 ? '0' + d[1] : d[1]);
+      if (!d || !RE_TIME.test(t)) err(n, '마감은 "HH:MM (무엇이 닫히는지)" 형식이어야 합니다.');
+      else step.deadlines.push({ time: t, label: d[2].trim() });
+      break;
+    }
+    case '고정':
+      if (!value.startsWith('예')) err(n, '고정은 "예 (이유)"로 적습니다. 고정이 아니면 줄을 빼세요.');
+      else step.fixed = { reason: (value.match(/\((.+)\)/) ?? [])[1] ?? '' };
+      break;
+    case '장소': step.place = value; break;
+    case '수단': step.means = value; break;
+    case '경유': step.via = value; break;
+    case '출발 장소': step.from = value; break;
+    case '도착 장소': step.to = value; break;
+    case '할 일': step.todo = value; break;
+    case '좌표':
+    case '도착 좌표': {
+      const c = parseCoord(value);
+      if (!c) { err(n, '좌표는 "위도, 경도 (출처)" 형식이어야 합니다.'); break; }
+      let judge = false;
+      let name = label;
+      if (key === '도착 좌표' || label === null) judge = true;
+      else if (label.startsWith('도착 판정:')) { judge = true; name = label.slice('도착 판정:'.length).trim(); }
+      step.coords.push({ ...c, name, judge, line: n });
+      break;
+    }
+    case '도착 반경':
+    case '체류 범위': {
+      const r = value.match(RE_METERS);
+      if (!r) { err(n, key === '도착 반경' ? '도착 반경은 "80m"처럼 미터로 적습니다.' : '체류 범위는 "반경 500m"처럼 미터로 적습니다.'); break; }
+      step[key === '도착 반경' ? 'arrivalRadius' : 'stayRange'] = Number(r[1]);
+      break;
+    }
+    case '길찾기':
+      if (!/^https:\/\/\S+$/.test(value)) err(n, '길찾기는 https로 시작하는 주소 하나여야 합니다.');
+      else step.directions.push({ url: value, label });
+      break;
+    case '사진': readPhoto(value, n, step, err); break;
+    case '장소 후보':
+    case '가이드':
+    case '확인 필요': {
+      const target = key === '장소 후보' ? step.placeCandidates : key === '가이드' ? step.guide : step.checks;
+      if (value) target.push(value);
+      return target;
+    }
+  }
+  return null;
+}
+
+function readPhoto(value, n, step, err) {
+  if (value === '직접 추가' || value.startsWith('없음')) {
+    if (step.photoNote !== null || step.photos.length) err(n, '"직접 추가"나 "없음"은 다른 사진 줄과 함께 쓰지 않습니다.');
+    step.photoNote = value.startsWith('없음') ? '없음' : '직접 추가';
+    return;
+  }
+  const parts = value.split('|').map((s) => s.trim());
+  if (parts.length !== 4 || !/^https:\/\/\S+$/.test(parts[0]) || !/^https:\/\/\S+$/.test(parts[3])) {
+    err(n, '사진은 "주소 | 설명 | 저작자 · 라이선스 | 원본 페이지" 형식이어야 합니다 (주소 두 개는 https).');
+    return;
+  }
+  if (step.photoNote !== null) err(n, '"직접 추가"나 "없음"은 다른 사진 줄과 함께 쓰지 않습니다.');
+  step.photos.push({ url: parts[0], caption: parts[1], credit: parts[2], page: parts[3] });
+}
+
+function parseCoord(value) {
+  const m = value.match(RE_COORD);
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { lat, lng, source: m[3]?.trim() ?? null };
+}
+
+function readLodging(line, n, trip, err) {
+  const m = line.match(RE_ITEM);
+  if (!m || m[1] !== '좌표') return;
+  const c = parseCoord((m[3] ?? '').trim());
+  if (!c) { err(n, '숙소 좌표는 "위도, 경도 (출처)" 형식이어야 합니다.'); return; }
+  let days = null;
+  if (m[2]) {
+    const r = m[2].match(/^(\d+)일차~(\d+)일차$/);
+    if (!r) { err(n, '숙소 좌표의 괄호는 "(1일차~2일차)" 형식이어야 합니다.'); return; }
+    days = { from: Number(r[1]), to: Number(r[2]) };
+  }
+  trip.lodging.push({ ...c, days, line: n });
+}
+
+// 단계 하나를 다 읽은 뒤 필수 항목과 판정 좌표를 정한다.
+function finishStep(step, err) {
+  const n = step.line;
+  if (!step.seen['종류']) err(n, `"${step.title}" 단계에 "종류"가 없습니다.`);
+  if (!step.seen['시각']) err(n, `"${step.title}" 단계에 "시각"이 없습니다.`);
+  if (!step.time && step.timing?.exact) err(n, `"${step.title}" 단계는 제목에 시각이 없으므로 "시각: 대략 (설명)"으로 적습니다.`);
+  if ((step.kind === '체류' || step.kind === '식사') && !step.place && !step.placeCandidates.length) {
+    err(n, `"${step.title}" 단계(${step.kind})에 "장소"나 "장소 후보"가 없습니다.`);
+  }
+  if (step.place && step.placeCandidates.length) err(n, `"${step.title}" 단계에 "장소"와 "장소 후보"가 함께 있습니다.`);
+
+  const judges = step.coords.filter((c) => c.judge);
+  if (step.placeCandidates.length) {
+    if (judges.length) err(step.seen['좌표'] ?? n, '장소 후보 단계의 좌표는 "좌표 (후보 이름)"으로 적습니다. 위치 비교를 하지 않습니다.');
+    if (step.arrivalRadius !== null) err(step.seen['도착 반경'], '장소 후보 단계에는 "도착 반경"을 적지 않습니다.');
+  } else {
+    if (judges.length > 1) err(judges[1].line, '도착 판정 좌표가 두 개 이상입니다. 하나만 "좌표" 또는 "좌표 (도착 판정: 이름)"으로 적습니다.');
+    if (!judges.length && step.coords.length) err(step.coords[0].line, '좌표가 여러 줄이면 하나를 "좌표 (도착 판정: 이름)"으로 적습니다.');
+    step.judgeCoord = judges[0] ?? null;
+    if (step.judgeCoord && step.arrivalRadius === null) err(n, `"${step.title}" 단계에 좌표가 있는데 "도착 반경"이 없습니다.`);
+    if (!step.judgeCoord && step.arrivalRadius !== null) err(step.seen['도착 반경'], '판정 좌표 없이 "도착 반경"이 있습니다.');
+  }
+  if (step.stayRange !== null && step.arrivalRadius !== null && step.stayRange < step.arrivalRadius) {
+    err(step.seen['체류 범위'], '체류 범위가 도착 반경보다 작습니다.');
+  }
+  delete step.seen;
+}
+
+function checkTrip(trip, lineCount, err) {
+  if (!trip.days.length) err(lineCount, '"# N일차 · 날짜 (요일) 제목" 형식의 날짜가 하나도 없습니다.');
+  if (!trip.lodging.length) err(lineCount, '"# 여행 공통 정보"의 "## 숙소"에 "- 좌표: 위도, 경도 (출처)"가 없습니다.');
+  for (const day of trip.days) {
+    if (!day.steps.length) err(day.line, `${day.number}일차에 단계(## 제목)가 없습니다.`);
+    let last = null;
+    for (const step of day.steps) {
+      if (!step.time) continue;
+      if (last && step.time < last.time) err(step.line, `단계 시각 ${step.time}이 앞 단계(${last.time})보다 이릅니다.`);
+      last = step;
+    }
+  }
+}

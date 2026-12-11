@@ -5,7 +5,11 @@
 
 ## 현재 위치
 
-기획을 마쳤고 코드는 아직 없다. 설계([docs/plan.md](docs/plan.md))와 진행용 파일 형식([docs/format.md](docs/format.md)) 초안, 개발용 예시 파일([examples/sample-trip.md](examples/sample-trip.md))이 있다.
+개발 1단계(진행용 파일 해석, 형식 오류 표시, 자동 시험 틀)를 마쳤다 (2026-12-11). 설계는 [docs/plan.md](docs/plan.md), 형식은 [docs/format.md](docs/format.md), 개발용 예시 파일은 [examples/sample-trip.md](examples/sample-trip.md).
+
+- `js/trip-format.js`: 진행용 파일 해석. 오류는 줄 번호와 함께 모으고, 오류가 하나라도 있으면 파일을 쓰지 않는다. 알 수 없는 키도 오류로 본다 (오타를 잡으려고).
+- `index.html` + `js/app.js`: 1단계용 최소 화면. 파일을 불러와 버전·가공 시각·일정 요약을 보여주고 폰(localStorage)에 저장한다. 틀린 파일은 오류 목록만 보여주고 앞서 불러온 파일을 그대로 쓴다.
+- 시험: `npm test`로 해석 시험 35개가 통과하고, 시나리오 42개는 판정 코드가 생길 때까지 todo다. 시나리오 표는 정형 칸을 시험 코드가 직접 읽는다 (2026-12-11 결정, [docs/test-scenarios.md](docs/test-scenarios.md)).
 
 실제 여행의 진행용 파일은 4판까지 만들어 구글 드라이브의 별도 폴더에 두었다 (개인 일정이라 이 저장소에는 없음). 4판에는 `고정` 9곳, `마감` 11곳, 공통 정보의 숙소 좌표가 들어 있다.
 
@@ -27,10 +31,9 @@
 
 ## 다음 행동
 
-1. 완료: 개발 원본을 ai-workspace의 `projects/tour-guide/`로 subtree 이관하고(`--squash` 미사용), ai-workspace push와 공개 저장소 내보내기까지 마쳤다 (2026-12-11).
-   - 이후 공개 저장소 배포는 `git subtree push --prefix=projects/tour-guide tour-guide main`으로 하고, `git subtree split --prefix=projects/tour-guide`와 `git ls-remote tour-guide refs/heads/main`이 같은지 확인한다.
-   - 맥 Git의 커밋 이메일이 공개 저장소에 드러나는 것은 괜찮다고 사용자가 정했다 (2026-12-11).
-2. 개발 1단계: 예시 파일로 진행용 파일 해석 코드와 형식 오류 표시를 만든다 ([docs/plan.md](docs/plan.md) 개발 단계). 시험 시나리오 표를 시험 코드로 옮길지, 시험 코드가 표를 직접 읽게 할지 이때 정한다.
+1. 실제 진행용 파일 4판을 구글 드라이브에서 `.local/`로 받아 `js/trip-format.js`로 읽어 본다. 4판이 v0 형식을 쓰지만 해석 코드로 읽어 본 적은 없다. 오류가 나면 형식 문서·예시 파일·해석 코드 중 어느 쪽을 고칠지 정한다.
+2. 개발 2단계: 홈·타임라인·단계 상세 화면과 점검 모드 ([docs/plan.md](docs/plan.md) 개발 단계). 화면이 생기면 헤드리스 브라우저 시험(Playwright, 설치 필요)을 더한다. 1단계 화면은 맥의 헤드리스 Chrome으로 불러오기·오류 표시·다시 열기를 확인했다.
+- 공개 저장소 배포는 `git subtree push --prefix=projects/tour-guide tour-guide main`으로 하고, `git subtree split --prefix=projects/tour-guide`와 `git ls-remote tour-guide refs/heads/main`이 같은지 확인한다.
 
 ## 다음에 읽을 파일
 

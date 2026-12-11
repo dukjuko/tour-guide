@@ -1,0 +1,142 @@
+// 진행용 파일 해석 시험: 예시 파일과, 예시 파일을 일부러 틀리게 고친 글.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parseTrip } from '../js/trip-format.js';
+
+const SAMPLE = readFileSync(new URL('../examples/sample-trip.md', import.meta.url), 'utf8');
+const sample = parseTrip(SAMPLE);
+const step = (id) => sample.days.flatMap((d) => d.steps).find((s) => s.id === id);
+
+// 예시 파일에서 줄 하나를 바꾼 글을 해석한다. find는 정확히 한 번 나와야 한다.
+function broken(find, replace) {
+  assert.equal(SAMPLE.split(find).length, 2, `예시 파일에 "${find}"가 한 번만 있어야 합니다`);
+  return parseTrip(SAMPLE.replace(find, replace));
+}
+// 글이 시작하는 줄 번호. at이 null이면 find가 있는 줄을 쓴다.
+const lineOf = (text) => SAMPLE.slice(0, SAMPLE.indexOf(text)).split('\n').length;
+
+test('예시 파일은 오류 없이 읽힌다', () => {
+  assert.deepEqual(sample.errors, []);
+  assert.equal(sample.meta['형식'], 'tour-guide 진행용 파일 v0');
+  assert.equal(sample.meta['가공'], '2026-12-11 16:30 (Claude)');
+  assert.deepEqual(sample.days.map((d) => [d.number, d.date, d.steps.length]), [[1, '2030-01-01', 6], [2, '2030-01-02', 3]]);
+});
+
+test('공통 정보와 숙소 좌표', () => {
+  assert.deepEqual(sample.common.map((c) => c.title), ['숙소', '비상 연락처', '생활']);
+  assert.equal(sample.lodging.length, 1);
+  assert.equal(sample.lodging[0].lat, 35.714019);
+  assert.equal(sample.lodging[0].days, null);
+});
+
+test('날짜의 요약, 선택안, 날짜 메모', () => {
+  const [d1, d2] = sample.days;
+  assert.equal(d1.summary, '우에노 공원 → 아사쿠사 → 점심 → 스카이트리');
+  assert.deepEqual(d1.options.map((o) => o.label), ['결정 전']);
+  assert.deepEqual(d1.notes, ['오늘은 많이 걸어요. 편한 신발을 신으세요.']);
+  assert.equal(d2.notes.length, 2);
+  assert.equal(d2.options.length, 0);
+});
+
+test('체류 범위가 있는 체류 단계', () => {
+  const s = step('1-1');
+  assert.equal(s.time, '09:00');
+  assert.equal(s.kind, '체류');
+  assert.deepEqual([s.judgeCoord.lat, s.judgeCoord.lng], [35.714019, 139.773929]);
+  assert.equal(s.arrivalRadius, 80);
+  assert.equal(s.stayRange, 500);
+  assert.equal(s.photoNote, '직접 추가');
+});
+
+test('이동 단계는 도착 좌표로 판정한다', () => {
+  const s = step('1-2');
+  assert.equal(s.timing.exact, false);
+  assert.equal(s.judgeCoord.lat, 35.711133);
+  assert.equal(s.directions.length, 1);
+  assert.equal(s.photoNote, '없음');
+});
+
+test('좌표가 여러 줄이면 도착 판정 좌표를 고른다, 마감, 확인 필요, 사진', () => {
+  const s = step('1-3');
+  assert.equal(s.coords.length, 2);
+  assert.equal(s.judgeCoord.name, '가미나리몬');
+  assert.equal(s.judgeCoord.lat, 35.711133);
+  assert.deepEqual(s.deadlines, [{ time: '17:00', label: '본당, 예시' }]);
+  assert.equal(s.checks.length, 2);
+  assert.equal(s.photos.length, 1);
+  assert.equal(s.photos[0].credit, 'Daderot · 퍼블릭 도메인');
+});
+
+test('장소 후보 단계는 위치를 비교하지 않는다', () => {
+  const s = step('1-4');
+  assert.equal(s.placeCandidates.length, 2);
+  assert.equal(s.judgeCoord, null);
+  assert.equal(s.arrivalRadius, null);
+});
+
+test('고정 단계와 시각 없는 단계', () => {
+  assert.equal(step('1-5').fixed.reason, '입장 시간 예약, 예시');
+  assert.equal(step('1-5').directions[0].label, '센소지 → 스카이트리');
+  const s6 = step('1-6');
+  assert.equal(s6.time, null);
+  assert.equal(s6.timing.exact, false);
+  assert.equal(step('2-3').fixed.reason, '예매한 열차, 예시');
+  assert.equal(step('2-3').judgeCoord, null);
+  assert.equal(step('2-2').kind, '이동 + 체류');
+});
+
+test('줄바꿈이 CRLF이고 BOM이 있어도 같은 결과', () => {
+  const t = parseTrip('﻿' + SAMPLE.replace(/\n/g, '\r\n'));
+  assert.deepEqual(t.errors, []);
+  assert.equal(t.days[0].steps.length, 6);
+});
+
+// 형식 오류: [설명, 찾을 글, 바꿀 글, 오류가 나야 하는 줄의 글(null이면 찾을 글의 줄), 메시지에 들어갈 글]
+const ERROR_CASES = [
+  ['형식 버전이 다름', '형식: tour-guide 진행용 파일 v0', '형식: tour-guide 진행용 파일 v9', null, 'v0'],
+  ['날짜 제목 형식', '# 2일차 · 2030-01-02 (수) 도쿄역에서 출발', '# 2일차 2030-01-02 도쿄역에서 출발', null, '날짜 제목'],
+  ['요일이 날짜와 다름', '# 2일차 · 2030-01-02 (수)', '# 2일차 · 2030-01-02 (목)', null, '수요일'],
+  ['없는 날짜', '# 2일차 · 2030-01-02 (수)', '# 2일차 · 2030-02-30 (수)', null, '올바른 날짜'],
+  ['알 수 없는 키', '- 할 일: 산책', '- 할일: 산책', null, '알 수 없는 키'],
+  ['종류 값', '- 종류: 이동 + 체류', '- 종류: 구경', null, '종류는'],
+  ['시각 값', '- 시각: 정확 (입장 시간 예약 기준)', '- 시각: 1시 반', null, '"정확" 또는 "대략"'],
+  ['마감 형식', '- 마감: 17:00 (본당, 예시)', '- 마감: 오후 5시', null, '마감은'],
+  ['좌표 형식', '- 좌표: 35.710054, 139.810714 (OpenStreetMap)', '- 좌표: 35.710054 139.810714', null, '좌표는'],
+  ['위도 범위', '- 좌표: 35.710054, 139.810714 (OpenStreetMap)', '- 좌표: 135.710054, 139.810714 (OpenStreetMap)', null, '좌표는'],
+  ['도착 반경 단위', '- 도착 반경: 120m\n- 체류 범위: 반경 250m', '- 도착 반경: 120\n- 체류 범위: 반경 250m', null, '미터'],
+  ['사진 형식', '- 사진: https://upload', '- 사진: http://upload', null, '사진은'],
+  ['단계 시각 순서', '## 13:30 스카이트리 전망대', '## 11:30 스카이트리 전망대', null, '앞 단계'],
+  ['목록 형식이 아닌 줄', '- 할 일: 산책', '할 일: 산책', null, '목록 형식'],
+  ['종류 빠짐', '- 종류: 식사\n', '', '## 12:00 점심', '"종류"가 없습니다'],
+  ['좌표가 있는데 도착 반경 빠짐', '- 도착 반경: 80m\n- 체류 범위: 반경 500m', '- 체류 범위: 반경 500m', '## 09:00', '도착 반경'],
+  ['시각 없는 단계에 정확', '- 시각: 대략 (전망대 관람 후)', '- 시각: 정확', '## 숙소로 돌아가기', '대략'],
+  ['도착 판정 좌표 없이 여러 좌표', '- 좌표 (도착 판정: 가미나리몬)', '- 좌표 (가미나리몬)', null, '도착 판정'],
+];
+
+for (const [name, find, replace, at, message] of ERROR_CASES) {
+  test(`형식 오류: ${name}`, () => {
+    const t = broken(find, replace);
+    const line = lineOf(at ?? find);
+    assert.ok(t.errors.length > 0, '오류가 나야 합니다');
+    const hit = t.errors.find((e) => e.line === line);
+    assert.ok(hit, `${line}번째 줄 오류가 있어야 합니다. 실제: ${JSON.stringify(t.errors)}`);
+    assert.ok(hit.message.includes(message), `메시지에 "${message}"가 있어야 합니다. 실제: ${hit.message}`);
+  });
+}
+
+test('형식 오류: 머리말이 없음', () => {
+  const t = parseTrip(SAMPLE.slice(SAMPLE.indexOf('# 여행 공통 정보')));
+  assert.equal(t.errors[0].line, 1);
+  assert.match(t.errors[0].message, /머리말/);
+});
+
+test('형식 오류: 숙소 좌표가 없음', () => {
+  const t = broken('- 좌표: 35.714019, 139.773929 (OpenStreetMap, 예시로 우에노 공원 좌표를 씀)', '- 위치: 우에노');
+  assert.ok(t.errors.some((e) => e.message.includes('숙소')));
+});
+
+test('형식 오류: 빈 파일', () => {
+  const t = parseTrip('');
+  assert.ok(t.errors.length >= 1);
+});
