@@ -3,7 +3,7 @@
 import { el } from './dom.js';
 import { daysBetween, zonedEpoch, judgeRange, formatMinutes } from './progress.js';
 import { LOCATION_MODES, simulatedLocation } from './inspect.js';
-import { mapElement } from './map.js';
+import { mapElement, showAll, showFocus } from './map.js';
 
 const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 const dayLabel = (day) => `${day.number}일차 · ${shortDate(day.date)} (${day.weekday})`;
@@ -34,13 +34,14 @@ export function inspectBanner(ctx) {
 }
 
 export function tabBar(route) {
-  const tab = (hash, label, active) => el('a', { href: hash, class: active ? 'active' : null }, label);
+  // 아이콘은 CSS가 탭 이름(icon-*)에 맞춰 그린다. 글자는 그대로 둔다.
+  const tab = (hash, icon, label, active) => el('a', { href: hash, class: [`icon-${icon}`, active ? 'active' : ''].join(' ').trim() }, label);
   return el('nav', { class: 'tabs' },
-    tab('#home', '홈', route.name === 'home'),
-    tab('#timeline', '일정', route.name === 'timeline' || route.name === 'step'),
-    tab('#map', '지도', route.name === 'map'),
-    tab('#info', '정보', route.name === 'info'),
-    tab('#settings', '설정', route.name === 'settings'),
+    tab('#home', 'home', '홈', route.name === 'home'),
+    tab('#timeline', 'timeline', '일정', route.name === 'timeline' || route.name === 'step'),
+    tab('#map', 'map', '지도', route.name === 'map'),
+    tab('#info', 'info', '정보', route.name === 'info'),
+    tab('#settings', 'settings', '설정', route.name === 'settings'),
   );
 }
 
@@ -373,35 +374,59 @@ export function mapScreen(ctx, dayNumber) {
   const { trip, pos, location, inspect, actions } = ctx;
   const day = trip.days.find((d) => d.number === dayNumber) ?? pos.day ?? trip.days[0];
   const current = ctx.time.paused ? null : pos.current; // 안내를 멈춘 날에는 지금 단계를 표시하지 않는다
+  const order = (s) => day.steps.indexOf(s) + 1; // 번호는 그날 단계 순서 (일정 목록과 같은 순서)
   const points = [];
+  const numbered = new Map(); // 같은 곳의 단계는 한 점에 "3·4"로 모은다
   for (const s of day.steps) {
     for (const c of s.coords) {
-      const main = c === s.judgeCoord;
-      points.push({
-        lat: c.lat, lng: c.lng, main, current: main && s === current,
-        popup: () => el('div', { class: 'popup' },
-          el('strong', {}, s.title), el('br'), `${stepTime(s)}${c.name && !main ? ` · ${c.name}` : ''}`, el('br'),
-          el('a', { href: `#step/${s.id}` }, '상세 보기'), ' · ',
-          el('a', { href: directionsTo(c), target: '_blank', rel: 'noopener' }, '여기로 길찾기')),
-      });
+      if (c === s.judgeCoord) {
+        const key = `${c.lat},${c.lng}`;
+        if (!numbered.has(key)) numbered.set(key, { lat: c.lat, lng: c.lng, coord: c, steps: [] });
+        numbered.get(key).steps.push(s);
+      } else {
+        points.push({ lat: c.lat, lng: c.lng, popup: () => stepPopup([s], c, c.name) });
+      }
     }
   }
+  const listed = [];
+  for (const g of numbered.values()) {
+    points.push({ lat: g.lat, lng: g.lng, label: g.steps.map(order).join('·'), current: g.steps.includes(current), popup: () => stepPopup(g.steps, g.coord) });
+    listed.push(...g.steps);
+  }
+  listed.sort((a, b) => order(a) - order(b));
   const me = location && !location.error ? location : null;
+  const today = pos.day === day && current;
+  const next = today ? day.steps.slice(day.steps.indexOf(current) + 1).find((s) => s.judgeCoord) : null;
+  // 지금 단계와 내 위치가 보이게 연다. 지금 단계에 좌표가 없으면 다음 단계로 (다음 단계까지 넣으면 이동하는 날 너무 넓어진다)
+  const focus = today ? [current.judgeCoord ?? next?.judgeCoord, me].filter(Boolean) : [];
   const picking = inspect.enabled && inspect.location.mode === 'pick';
   return [
     el('nav', { class: 'day-tabs' }, trip.days.map((d) =>
       el('a', { href: `#map/${d.number}`, class: d === day ? 'active' : null }, `${d.number}일차`))),
     picking ? el('div', { class: 'banner-inline' }, '점검 모드: 지도를 누르면 그곳이 흉내 위치가 돼요.') : null,
-    pos.day === day && current ? el('p', { class: 'small map-current', 'data-test': 'map-current' }, `지금: ${stepTime(current)} ${current.title}`) : null,
+    today ? el('p', { class: 'small map-current', 'data-test': 'map-current' }, `지금: ${order(current)}. ${stepTime(current)} ${current.title}`) : null,
     mapElement({
-      points, me, fitKey: `day-${day.number}`,
+      points, me, focus, fitKey: `day-${day.number}`,
       onPick: picking ? (c) => actions.updateInspect((i) => { i.location.lat = c.lat; i.location.lng = c.lng; }) : null,
     }),
+    points.length ? el('div', { class: 'inline map-buttons' },
+      focus.length ? el('button', { type: 'button', class: 'small', 'data-test': 'map-focus', onclick: showFocus }, '지금 단계로') : null,
+      el('button', { type: 'button', class: 'small', 'data-test': 'map-all', onclick: showAll }, '하루 전체 보기')) : null,
+    listed.length ? el('ol', { class: 'map-list', 'data-test': 'map-list' }, listed.map((s) =>
+      el('li', { class: s === current ? 'current' : null },
+        el('a', { href: `#step/${s.id}` }, el('span', { class: 'num' }, String(order(s))), el('span', { class: 'step-time' }, stepTime(s)), el('span', {}, s.title))))) : null,
     el('p', { class: 'muted small' }, points.length
-      ? '파란 점: 단계 도착 위치(흰 테두리의 큰 점: 지금 단계), 회색 점: 함께 보는 곳, 초록 점: 내 위치. 점을 누르면 이름, 상세, 길찾기.'
+      ? '번호 점: 그날 단계 순서(흰 테두리: 지금 단계), 회색 점: 함께 보는 곳, 초록 점: 내 위치. 점을 누르면 이름, 상세, 길찾기.'
       : '이날 단계에는 좌표가 없어요.'),
     me ? null : el('p', { class: 'muted small' }, '내 위치는 아직 없어요. 홈에서 "위치 새로 고침"을 눌러 보세요.'),
   ];
+}
+
+// 지도 점을 누르면 뜨는 팝업. 같은 곳의 단계가 여럿이면 모두 보여준다.
+function stepPopup(steps, coord, placeName = null) {
+  return el('div', { class: 'popup' },
+    steps.map((s) => [el('strong', {}, s.title), el('br'), `${stepTime(s)}${placeName ? ` · ${placeName}` : ''} · `, el('a', { href: `#step/${s.id}` }, '상세 보기'), el('br')]),
+    el('a', { href: directionsTo(coord), target: '_blank', rel: 'noopener' }, '여기로 길찾기'));
 }
 
 // ── 공통 정보 ──

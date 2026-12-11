@@ -243,15 +243,22 @@ test('지도: 그날 단계 점과 내 위치, 점을 누르면 상세와 길찾
   await loadSample(page);
   await page.goto(`${base}#map`);
   await page.locator('[data-test=map] .leaflet-container, [data-test=map].leaflet-container').first().waitFor();
-  // 1일차 좌표: S1, S2, S3(도착 판정 + 센소지 본당), S5 = 점 5개 + 내 위치 점 1개 (정확도 원은 누를 수 없어 세지 않음)
-  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] path.leaflet-interactive').length >= 6);
-  assert.equal(await page.locator('[data-test=map] path.leaflet-interactive').count(), 6);
+  // 1일차 좌표: 단계 1, 2·3(같은 곳), 5는 번호 점 3개, 단계 3의 센소지 본당은 회색 점, 내 위치 점 1개 (정확도 원은 누를 수 없어 세지 않음)
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] .step-marker').length === 3);
+  assert.deepEqual(await page.locator('[data-test=map] .step-marker').allTextContents(), ['1', '2·3', '5']); // 그날 단계 순서 번호, 같은 곳은 한 점에
+  assert.equal(await text(page, '[data-test=map] .step-marker.current'), '2·3'); // 지금 단계(3)가 든 점
+  assert.equal(await page.locator('[data-test=map] path.leaflet-interactive').count(), 2);
+  assert.match(await text(page, '[data-test=map-list]'), /1\s*09:00\s*우에노 공원 산책[\s\S]*5\s*/); // 지도 아래 번호 목록
+  assert.equal(await page.locator('[data-test=map-focus]').count(), 1);
+  await page.locator('[data-test=map-all]').click(); // 하루 전체 보기
+  await page.locator('[data-test=map-focus]').click(); // 지금 단계로
   assert.match(await text(page, '.leaflet-control-attribution'), /OpenStreetMap/);
-  assert.match(await text(page, '[data-test=map-current]'), /지금: 10:30 아사쿠사/);
+  assert.match(await text(page, '[data-test=map-current]'), /지금: 3\. 10:30 아사쿠사/);
   assert.equal(await page.locator('.leaflet-tooltip-pane > *').count(), 0); // 지도 위에 늘 떠 있는 이름표 없음
   await page.getByRole('link', { name: '2일차' }).click();
-  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] path.leaflet-interactive').length === 3); // S7, S8 + 내 위치
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] .step-marker').length === 1); // 2일차 단계 1·2는 같은 곳
   assert.equal(await page.locator('[data-test=map-current]').count(), 0); // 2일차에는 지금 단계가 없다
+  assert.equal(await page.locator('[data-test=map-focus]').count(), 0); // 지금 단계가 없는 날은 하루 전체만
   await page.context().close();
 });
 
@@ -259,11 +266,12 @@ test('지도 점의 팝업에서 상세와 길찾기', async () => {
   const page = await openAt('2030-01-02T09:10');
   await loadSample(page);
   await page.goto(`${base}#map/2`);
-  await page.waitForFunction(() => window.L && document.querySelectorAll('[data-test=map] path.leaflet-interactive').length === 2);
-  await page.locator('[data-test=map] path.leaflet-interactive').first().click({ force: true });
+  await page.waitForFunction(() => window.L && document.querySelectorAll('[data-test=map] .step-marker').length === 1);
+  await page.locator('[data-test=map] .step-marker span').first().click(); // 보이는 번호를 누른다
   await page.locator('.popup').waitFor();
   assert.match(await page.locator('.popup a', { hasText: '여기로 길찾기' }).getAttribute('href'), /destination=35\.681151%2C139\.765977/);
-  await page.locator('.popup a', { hasText: '상세 보기' }).click();
+  assert.equal(await page.locator('.popup a', { hasText: '상세 보기' }).count(), 2); // 같은 곳의 단계 둘을 한 팝업에
+  await page.locator('.popup a', { hasText: '상세 보기' }).first().click();
   await page.locator('[data-test=step]').waitFor();
   await page.context().close();
 });
@@ -275,13 +283,13 @@ test('점검 모드: 지도에서 고른 위치로 판정한다', async () => {
   await page.locator('[data-test=inspect-location-mode]').selectOption('pick');
   assert.match(await text(page, '[data-test=inspect-banner]'), /지도 탭에서 위치를 고르세요/);
   await page.goto(`${base}#map/1`);
-  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] path.leaflet-interactive').length >= 5);
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] .step-marker').length === 3);
   const box = await page.locator('[data-test=map]').boundingBox();
   const tabs = await page.locator('nav.tabs').boundingBox();
   assert.ok(box.y + box.height <= tabs.y, '지도가 아래 탭에 가리지 않는다');
   await page.mouse.click(box.x + box.width - 30, box.y + 60); // 오른쪽 위, 점과 확대 버튼이 없는 곳
   await page.locator('[data-test=inspect-banner]', { hasText: '지도에서 고른 위치' }).waitFor();
-  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] path.leaflet-interactive').length === 6); // 내 위치가 지도에 생김
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] path.leaflet-interactive').length === 2); // 회색 점 + 내 위치가 지도에 생김
   await page.goto(`${base}#home`);
   assert.ok(['notYet', 'arrived'].includes(await judgement(page)));
   await page.context().close();
@@ -404,7 +412,7 @@ test('인터넷이 없어도 앱과 지도 화면이 열린다 (서비스 워커
   await page.goto(`${base}#home`);
   assert.match(await text(page, '[data-test=current]'), /아사쿠사/);
   await page.goto(`${base}#map`);
-  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] path.leaflet-interactive').length === 5); // 타일 없이 점만
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] .step-marker').length === 3); // 타일 없이 점만
   await page.goto(`${base}#settings`);
   assert.match(await text(page, '[data-test=app-version]'), /^\d{4}-\d{2}-\d{2}\.[0-9a-f]{8}$/);
   await page.context().close();

@@ -28,10 +28,12 @@ const view = { container: null, map: null, layer: null, fitKey: null, options: n
 
 /**
  * 지도 요소를 돌려준다. 같은 요소를 계속 쓴다.
- * @param options.points [{lat, lng, main, current, popup: () => Element}] main: 도착 판정 좌표(아니면 지도 표시용).
- *   지도 위에는 이름표를 늘 띄우지 않는다 (점이 많은 날 겹치고 내 위치를 가려서). 이름은 점을 누르면 팝업으로 본다.
+ * @param options.points [{lat, lng, label, current, popup: () => Element}] label: 단계 순서 번호("3", 같은 곳이면 "3·4").
+ *   label이 없으면 지도 표시용 작은 회색 점이다. 이름표는 늘 띄우지 않는다 (점이 많은 날 겹치고 내 위치를 가려서).
+ *   이름은 점을 누르면 팝업으로, 번호는 지도 아래 목록으로 본다.
  * @param options.me {lat, lng, accuracy} | null
- * @param options.fitKey 바뀌면 점들이 다 보이게 지도를 맞춘다 (같으면 사용자가 옮긴 지도를 그대로 둔다)
+ * @param options.focus [{lat, lng}] 처음에 이 점들이 보이게 맞춘다 (지금 단계와 내 위치). 없으면 점 전체.
+ * @param options.fitKey 바뀌면 지도를 다시 맞춘다 (같으면 사용자가 옮긴 지도를 그대로 둔다)
  * @param options.onPick 있으면 지도를 누른 곳의 좌표로 부른다 (점검 모드 위치 고르기)
  */
 export function mapElement(options) {
@@ -63,13 +65,14 @@ function update(L) {
 
   view.layer.clearLayers();
   for (const p of points) {
-    const marker = L.circleMarker([p.lat, p.lng], {
-      radius: p.main ? (p.current ? 11 : 8) : 5,
-      color: p.current ? '#ffffff' : '#0b1a2a',
-      weight: p.current ? 3 : 1,
-      fillColor: p.main ? '#6cb6ff' : '#9aa4af',
-      fillOpacity: 0.95,
-    }).addTo(view.layer);
+    // 번호 점: 글은 숫자와 "·"뿐이라 HTML로 넣어도 안전하지만, 그래도 글자만 남긴다.
+    const marker = p.label
+      ? L.marker([p.lat, p.lng], {
+        icon: L.divIcon({ className: `step-marker${p.current ? ' current' : ''}`, html: `<span>${String(p.label).replace(/[^0-9·]/g, '')}</span>`, iconSize: [0, 0] }),
+        zIndexOffset: p.current ? 1000 : 0,
+      })
+      : L.circleMarker([p.lat, p.lng], { radius: 5, color: '#0b1a2a', weight: 1, fillColor: '#9aa4af', fillOpacity: 0.95 });
+    marker.addTo(view.layer);
     if (p.popup) marker.bindPopup(() => p.popup());
   }
   if (me) {
@@ -80,9 +83,24 @@ function update(L) {
 
   if (fitKey !== view.fitKey) {
     view.fitKey = fitKey;
-    const all = points.map((p) => [p.lat, p.lng]);
-    if (me) all.push([me.lat, me.lng]);
-    if (all.length === 1) view.map.setView(all[0], 15);
-    else if (all.length) view.map.fitBounds(all, { padding: [30, 30], maxZoom: 16 });
+    if (view.options.focus?.length) showFocus();
+    else showAll();
   }
+}
+
+function fitTo(list) {
+  if (!view.map || !list.length) return;
+  if (list.length === 1) view.map.setView(list[0], 16);
+  else view.map.fitBounds(list, { padding: [40, 40], maxZoom: 16 });
+}
+
+// "하루 전체 보기": 그날 점과 내 위치가 다 보이게
+export function showAll() {
+  const { points, me } = view.options;
+  fitTo([...points.map((p) => [p.lat, p.lng]), ...(me ? [[me.lat, me.lng]] : [])]);
+}
+
+// "지금 단계로": 지금 단계, 다음 단계, 내 위치가 보이게
+export function showFocus() {
+  fitTo((view.options.focus ?? []).map((p) => [p.lat, p.lng]));
 }
