@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 상어투어 아이콘: 밤바다 위로 솟은 상어 지느러미(앞은 볼록, 끝은 뒤로 꺾임)와 물결. 가운데 80% 안에 그려서 마스크 아이콘으로도 쓴다. -->
+  <rect width="512" height="512" fill="#0e2a47"/>
+  <path d="M140 332 C 175 250, 250 150, 365 112 C 318 175, 312 260, 372 332 Z" fill="#9fb3c8"/>
+  <path d="M96 336 q 40 -26 80 0 t 80 0 t 80 0 t 80 0" fill="none" stroke="#6cb6ff" stroke-width="18" stroke-linecap="round"/>
+  <path d="M136 390 q 40 -26 80 0 t 80 0 t 80 0" fill="none" stroke="#3d7fc4" stroke-width="16" stroke-linecap="round"/>
+</svg>

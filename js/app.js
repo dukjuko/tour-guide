@@ -4,7 +4,7 @@ import { parseTrip } from './trip-format.js';
 import { findPosition, localParts, judgeLocation, timeInfo } from './progress.js';
 import { loadInspect, saveInspect, nowMs, setClock, fastForward, simulatedLocation } from './inspect.js';
 import { el } from './dom.js';
-import { inspectBanner, tabBar, homeScreen, timelineScreen, stepScreen, settingsScreen, mapScreen, infoScreen } from './screens.js';
+import { updateBanner, inspectBanner, tabBar, homeScreen, timelineScreen, stepScreen, settingsScreen, mapScreen, infoScreen } from './screens.js';
 
 const STORAGE_KEY = 'tour-guide.trip';
 const PAUSE_KEY = 'tour-guide.paused'; // 오늘 일정 안내를 멈춘 날짜. 폰마다 따로, 다음 날에는 자동으로 풀림
@@ -12,7 +12,7 @@ const DEFAULT_TZ = 'Asia/Tokyo';
 const REFRESH_MS = 30000;
 
 // realLocation: null(아직 안 받음) | {error: 'unavailable'|'denied'} | {lat, lng, accuracy, at}
-const state = { saved: loadSaved(), rejected: null, inspect: loadInspect(), realLocation: null, locating: false };
+const state = { saved: loadSaved(), rejected: null, inspect: loadInspect(), realLocation: null, locating: false, updateReady: false };
 
 // 위치는 앱을 열 때, 화면이 다시 보일 때, 사용자가 새로 고칠 때만 한 번씩 받는다 (연속 추적 안 함, docs/plan.md 배터리 원칙).
 // fresh: 사용자가 직접 새로 고칠 때는 브라우저가 앞서 받아 둔 위치를 쓰지 않는다.
@@ -74,6 +74,10 @@ const actions = {
     if (!simulatedLocation(i, state.saved?.trip) && !state.realLocation) requestLocation();
   },
   refreshLocation: () => requestLocation({ fresh: true }),
+  // 받아 둔 새 버전을 적용한다. 서비스 워커가 바뀌면 화면을 다시 읽는다.
+  applyUpdate() {
+    navigator.serviceWorker?.getRegistration().then((reg) => reg?.waiting?.postMessage('apply-update'));
+  },
   // 오늘 일정 안내 멈춤 / 다시 시작 (기능 10). date: 진행용 파일 시간대의 오늘
   setPaused(date) {
     if (date) localStorage.setItem(PAUSE_KEY, date);
@@ -100,6 +104,8 @@ function render() {
     tz, local, pos: trip ? findPosition(trip, local) : null, actions,
     location: simulatedLocation(state.inspect, trip) ?? state.realLocation,
     locating: state.locating,
+    updateReady: state.updateReady,
+    appVersion: self.APP_VERSION ?? '알 수 없음',
   };
   ctx.time = ctx.pos ? timeInfo(trip, ctx.pos, local, localStorage.getItem(PAUSE_KEY)) : null;
   // 안내를 멈춘 날에는 위치 판정과 도착 표시도 보여주지 않는다 (규칙 6)
@@ -112,6 +118,7 @@ function render() {
       : route.name === 'settings' ? settingsScreen(ctx)
         : homeScreen(ctx);
   document.body.replaceChildren(...[
+    updateBanner(ctx),
     inspectBanner(ctx),
     el('header', {}, el('h1', {}, '상어투어'), el('span', { class: 'muted clock', 'data-test': 'clock' }, `${local.date.slice(5).replace('-', '/')} ${local.time}`)),
     el('main', { id: 'app' }, screen),
@@ -134,6 +141,36 @@ document.addEventListener('visibilitychange', () => {
     requestLocation();
   }
 });
+
+// 서비스 워커 (기술 구조): 앱 화면 파일을 저장해 인터넷 없이도 열리게 한다. 없어도 앱은 동작한다 (WebView 앱 확장 대비).
+// 새 버전은 받아 두기만 하고, 맨 위 "새 버전 적용" 줄을 누르면 바꾼다 (2026-12-11 결정).
+function watchForUpdate(reg) {
+  const ready = () => {
+    if (reg.waiting && navigator.serviceWorker.controller) {
+      state.updateReady = true;
+      render();
+    }
+  };
+  ready();
+  reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', ready));
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    watchForUpdate(reg);
+    // 화면이 다시 보일 때 새 버전이 있는지 확인한다 (브라우저도 앱을 열 때 확인한다).
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch(() => {});
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (state.updateReady && !reloading) {
+      reloading = true;
+      location.reload();
+    }
+  });
+}
 
 render();
 requestLocation();

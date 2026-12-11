@@ -15,6 +15,11 @@ export const directionsTo = (c) => `https://www.google.com/maps/dir/?api=1&desti
 
 // ── 공통 조각 ──
 
+export function updateBanner(ctx) {
+  if (!ctx.updateReady) return null;
+  return el('button', { type: 'button', class: 'update-banner', 'data-test': 'update', onclick: ctx.actions.applyUpdate }, '새 버전이 있어요 · 눌러서 적용');
+}
+
 export function inspectBanner(ctx) {
   if (!ctx.inspect.enabled) return null;
   const loc = ctx.inspect.location;
@@ -330,8 +335,16 @@ function inspectSection(ctx) {
   );
 }
 
+function aboutSection(ctx) {
+  return el('section', { class: 'card' },
+    el('h2', {}, '앱'),
+    el('dl', {},
+      el('dt', {}, '버전'), el('dd', { 'data-test': 'app-version' }, ctx.appVersion)),
+    el('p', { class: 'muted small' }, '가족 폰끼리 버전과 진행용 파일의 가공 시각이 같은지 확인하세요. 지도 © OpenStreetMap contributors, Leaflet(BSD-2).'));
+}
+
 export function settingsScreen(ctx) {
-  return [fileSection(ctx), inspectSection(ctx)];
+  return [fileSection(ctx), inspectSection(ctx), aboutSection(ctx)];
 }
 
 // ── 지도 ──

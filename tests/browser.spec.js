@@ -13,15 +13,16 @@ const P = readPoints(); // docs/test-scenarios.md의 위치 점
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SAMPLE = join(ROOT, 'examples/sample-trip.md');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.md': 'text/markdown' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.md': 'text/markdown', '.json': 'application/json', '.png': 'image/png' };
 
 let server, browser, base;
+const overrides = new Map(); // 시험 중에 바꿔 내보낼 파일 (새 버전 배포 흉내)
 
 before(async () => {
   server = createServer(async (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^\/+/, '') || 'index.html';
     try {
-      const body = await readFile(join(ROOT, path));
+      const body = overrides.get(path) ?? await readFile(join(ROOT, path));
       res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
     } catch {
       res.writeHead(404).end();
@@ -378,5 +379,52 @@ test('안내 멈춤 확인 창에서 취소하면 멈추지 않는다', async ()
   page.once('dialog', (d) => d.dismiss());
   await page.locator('[data-test=pause]').click();
   assert.equal(await page.locator('[data-test=pause]').count(), 1);
+  await page.context().close();
+});
+
+// 서비스 워커가 앱 파일을 다 저장하고 이 페이지를 맡을 때까지 기다린다.
+async function waitForServiceWorker(page) {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
+  });
+}
+
+test('인터넷이 없어도 앱과 지도 화면이 열린다 (서비스 워커)', async () => {
+  const page = await openAt('2030-01-01T10:45');
+  await loadSample(page);
+  await waitForServiceWorker(page);
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.goto(`${base}#home`);
+  assert.match(await text(page, '[data-test=current]'), /아사쿠사/);
+  await page.goto(`${base}#map`);
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] path.leaflet-interactive').length === 5); // 타일 없이 점만
+  await page.goto(`${base}#settings`);
+  assert.match(await text(page, '[data-test=app-version]'), /^\d{4}-\d{2}-\d{2}\.[0-9a-f]{8}$/);
+  await page.context().close();
+});
+
+test('새 버전을 배포하면 받아 두고, 맨 위 줄을 눌러 적용한다', async () => {
+  const page = await openAt('2030-01-01T10:45');
+  await loadSample(page);
+  await waitForServiceWorker(page);
+  const before = await text(page, '[data-test=app-version]');
+  assert.equal(await page.locator('[data-test=update]').count(), 0);
+
+  const version = await readFile(join(ROOT, 'js/version.js'), 'utf8');
+  overrides.set('js/version.js', Buffer.from(version.replace(/APP_VERSION = '[^']*'/, "APP_VERSION = '2099-01-01.0123abcd'")));
+  try {
+    await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
+    await page.locator('[data-test=update]').waitFor();
+    assert.match(await text(page, '[data-test=app-version]'), new RegExp(before.replace('.', '\\.'))); // 누르기 전에는 그대로
+    await Promise.all([page.waitForEvent('load'), page.locator('[data-test=update]').click()]);
+    await page.goto(`${base}#settings`);
+    await page.locator('[data-test=app-version]', { hasText: '2099-01-01.0123abcd' }).waitFor();
+    assert.equal(await page.locator('[data-test=update]').count(), 0);
+    assert.match(await text(page, '[data-test=saved]'), /sample-trip\.md/); // 불러온 진행용 파일은 그대로
+  } finally {
+    overrides.delete('js/version.js');
+  }
   await page.context().close();
 });
