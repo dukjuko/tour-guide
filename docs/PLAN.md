@@ -2,7 +2,7 @@
 
 가족 일본 여행(3박 4일) 동안 가족 각자의 휴대폰에서 여행 계획표대로 진행되고 있는지 확인하고 길 안내를 돕는 웹 앱이다. 휴대폰에 앱처럼 설치하는 PWA로 만든다. 앱 코드는 공개 저장소와 GitHub Pages에 두고, 일정이 담긴 진행용 파일은 각 폰에서 불러와 폰 안에만 저장한다.
 
-진행용 파일의 형식은 [FORMAT.md](FORMAT.md), 실제 계획 문서 검토와 좌표 확보 방법은 [REVIEW-tokyo-plan.md](REVIEW-tokyo-plan.md)에 있다.
+진행용 파일의 형식은 [FORMAT.md](FORMAT.md), 실제 계획 문서 검토와 좌표 확보 방법은 [REVIEW-tokyo-plan.md](REVIEW-tokyo-plan.md), 트레킹 문서로 본 범용성 검토는 [REVIEW-generality-trekking.md](REVIEW-generality-trekking.md)에 있다.
 
 ## 목적 (2026-12-11 재정의)
 
