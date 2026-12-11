@@ -27,13 +27,12 @@
 
 ## 다음 행동
 
-1. 맥에서 개발 원본을 ai-workspace로 옮기기 (git subtree, 2026-12-11 결정). 맥의 Claude Code나 Codex에서 `~/dev/ai-workspace`를 열고 한다. 커밋과 push는 사용자 허락을 받고 한다.
-   1. `git status`로 ai-workspace에 남의 미커밋 변경이 없는지 보고, `git config core.hooksPath`가 `scripts/git_hooks`인지 확인한다.
-   2. `git remote add tour-guide https://github.com/dukjuko/tour-guide.git`
-   3. `git subtree add --prefix=projects/tour-guide tour-guide main` (이력을 유지하려고 `--squash`는 쓰지 않는다)
-   4. `git subtree split --prefix=projects/tour-guide` 결과가 `git ls-remote tour-guide refs/heads/main`의 커밋과 같은지 확인한다. 2026-12-11에 저장소 복사본으로 시험했을 때는 같았고, 이어서 만든 커밋도 공개 저장소에 그대로 이어 붙일 수 있었다.
-   5. ai-workspace 규칙에 따라 그쪽 기록(프로젝트 목록 등)을 갱신하고 ai-workspace를 push한다.
-   6. 이후 배포는 `git subtree push --prefix=projects/tour-guide tour-guide main`으로 한다.
+1. 완료: 맥에서 개발 원본을 ai-workspace로 subtree 이관했다 (2026-12-11).
+   - 시작 전 `git status --short`는 비어 있었고 `git config core.hooksPath`는 `scripts/git_hooks`였다.
+   - `tour-guide` 원격을 등록하고 `git subtree add --prefix=projects/tour-guide tour-guide main`을 실행했다 (`--squash` 미사용).
+   - `git subtree split --prefix=projects/tour-guide`와 `git ls-remote tour-guide refs/heads/main`이 모두 `53879177e4f5ae3b4e211ae9f3f73a19e305eb6e`로 일치했다.
+   - 작업 공간에는 프로젝트 색인 파일이 없어 별도 목록 갱신은 필요하지 않았다.
+   - 남은 일: 변경 사항을 확인한 뒤 사용자 허락을 받고 ai-workspace를 push한다. 이후 공개 저장소 배포는 `git subtree push --prefix=projects/tour-guide tour-guide main`으로 한다.
    - 맥 Git의 커밋 이메일이 공개 저장소에 드러나는 것은 괜찮다고 사용자가 정했다 (2026-12-11).
 2. 개발 1단계: 예시 파일로 진행용 파일 해석 코드와 형식 오류 표시를 만든다 ([docs/plan.md](docs/plan.md) 개발 단계). 시험 시나리오 표를 시험 코드로 옮길지, 시험 코드가 표를 직접 읽게 할지 이때 정한다.
 
