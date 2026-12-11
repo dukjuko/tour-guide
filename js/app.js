@@ -1,8 +1,8 @@
 // 앱 상태, 주소(#) 이동, 다시 그리기. 화면은 상태가 바뀌면 통째로 다시 그린다.
 // "지금"은 타이머 횟수를 세지 않고 그릴 때마다 현재 시각(점검 모드면 흉내 시각)으로 계산한다.
 import { parseTrip } from './trip-format.js';
-import { findPosition, localParts } from './progress.js';
-import { loadInspect, saveInspect, nowMs, setClock, fastForward } from './inspect.js';
+import { findPosition, localParts, judgeLocation } from './progress.js';
+import { loadInspect, saveInspect, nowMs, setClock, fastForward, simulatedLocation } from './inspect.js';
 import { el } from './dom.js';
 import { inspectBanner, tabBar, homeScreen, timelineScreen, stepScreen, settingsScreen } from './screens.js';
 
@@ -10,7 +10,34 @@ const STORAGE_KEY = 'tour-guide.trip';
 const DEFAULT_TZ = 'Asia/Tokyo';
 const REFRESH_MS = 30000;
 
-const state = { saved: loadSaved(), rejected: null, inspect: loadInspect() };
+// realLocation: null(아직 안 받음) | {error: 'unavailable'|'denied'} | {lat, lng, accuracy, at}
+const state = { saved: loadSaved(), rejected: null, inspect: loadInspect(), realLocation: null, locating: false };
+
+// 위치는 앱을 열 때, 화면이 다시 보일 때, 사용자가 새로 고칠 때만 한 번씩 받는다 (연속 추적 안 함, docs/plan.md 배터리 원칙).
+// fresh: 사용자가 직접 새로 고칠 때는 브라우저가 앞서 받아 둔 위치를 쓰지 않는다.
+function requestLocation({ fresh = false } = {}) {
+  if (simulatedLocation(state.inspect, state.saved?.trip) || state.locating) return;
+  if (!navigator.geolocation) {
+    state.realLocation = { error: 'unavailable' };
+    render();
+    return;
+  }
+  state.locating = true; // 앞서 받은 위치는 새 위치가 올 때까지 그대로 쓴다
+  render();
+  navigator.geolocation.getCurrentPosition(
+    (p) => {
+      state.locating = false;
+      state.realLocation = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, at: Date.now() };
+      render();
+    },
+    (e) => {
+      state.locating = false;
+      state.realLocation = { error: e.code === e.PERMISSION_DENIED ? 'denied' : 'unavailable' };
+      render();
+    },
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: fresh ? 0 : 30000 },
+  );
+}
 
 function loadSaved() {
   try {
@@ -43,7 +70,9 @@ const actions = {
     fn(i, { clock: (ms) => setClock(i, ms), forward: (ms) => fastForward(i, ms) });
     saveInspect(i);
     render();
+    if (!simulatedLocation(i, state.saved?.trip) && !state.realLocation) requestLocation();
   },
+  refreshLocation: () => requestLocation({ fresh: true }),
 };
 
 function parseRoute() {
@@ -61,7 +90,10 @@ function render() {
   const ctx = {
     trip, saved: state.saved, rejected: state.rejected, inspect: state.inspect,
     tz, local, pos: trip ? findPosition(trip, local) : null, actions,
+    location: simulatedLocation(state.inspect, trip) ?? state.realLocation,
+    locating: state.locating,
   };
+  ctx.judged = ctx.pos ? judgeLocation(ctx.pos, ctx.location) : null;
   const route = parseRoute();
   const screen = route.name === 'timeline' ? timelineScreen(ctx, route.day)
     : route.name === 'step' ? stepScreen(ctx, route.id)
@@ -85,7 +117,11 @@ setInterval(() => {
   if (document.visibilityState === 'visible' && parseRoute().name !== 'settings') render();
 }, REFRESH_MS);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') render();
+  if (document.visibilityState === 'visible') {
+    render();
+    requestLocation();
+  }
 });
 
 render();
+requestLocation();

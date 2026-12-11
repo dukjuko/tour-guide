@@ -7,6 +7,9 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { readPoints } from './scenario-table.js';
+
+const P = readPoints(); // docs/test-scenarios.md의 위치 점
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SAMPLE = join(ROOT, 'examples/sample-trip.md');
@@ -35,8 +38,10 @@ after(async () => {
 });
 
 // 도쿄 시각으로 시계를 맞춘 새 페이지. 외부 주소(사진 등)는 막는다.
-async function openAt(isoTokyo) {
-  const context = await browser.newContext({ timezoneId: 'Asia/Tokyo', locale: 'ko-KR', viewport: { width: 412, height: 915 } });
+// where: 위치 점 이름과 정확도를 주면 위치 권한을 주고 그 위치를 흉내 낸다. 없으면 위치 권한이 없다.
+async function openAt(isoTokyo, where = null) {
+  const geo = where ? { geolocation: { latitude: P[where.point].lat, longitude: P[where.point].lng, accuracy: where.accuracy }, permissions: ['geolocation'] } : {};
+  const context = await browser.newContext({ timezoneId: 'Asia/Tokyo', locale: 'ko-KR', viewport: { width: 412, height: 915 }, ...geo });
   const page = await context.newPage();
   await page.route(/^https:\/\//, (r) => r.abort());
   await page.clock.install({ time: new Date(`${isoTokyo}+09:00`) });
@@ -159,5 +164,71 @@ test('틀린 파일은 줄 번호와 함께 오류를 보여주고 앞 파일을
   await page.locator('[data-test=errors]').waitFor();
   assert.match(await text(page, '[data-test=errors]'), /38번째 줄[\s\S]*알 수 없는 키 "할일"/);
   assert.match(await text(page, '[data-test=saved]'), /sample-trip\.md/);
+  await page.context().close();
+});
+
+const judgement = (page) => page.locator('[data-test=judgement]').getAttribute('data-judgement');
+
+async function moveTo(page, point, accuracy) {
+  await page.context().setGeolocation({ latitude: P[point].lat, longitude: P[point].lng, accuracy });
+  await page.locator('[data-test=refresh-location]').click();
+  await page.locator('[data-test=refresh-location]:not([disabled])').waitFor();
+}
+
+test('위치 판정: 체류 범위 경계와 위치 정확도 (B5, B6, C1, C2)', async () => {
+  const page = await openAt('2030-01-01T10:45', { point: 'K290', accuracy: 20 });
+  await loadSample(page);
+  await page.goto(`${base}#home`);
+  await page.locator('[data-test=judgement][data-judgement=arrived]').waitFor();
+  assert.match(await text(page, '[data-test=current]'), /도착함[\s\S]*첫 번째 좌표\(도착 판정\) 기준/); // 도착하면 가이드도 보인다
+  await moveTo(page, 'K310', 20);
+  assert.equal(await judgement(page), 'notYet');
+  await moveTo(page, 'K0', 290);
+  assert.equal(await judgement(page), 'arrived');
+  await moveTo(page, 'K0', 350);
+  assert.equal(await judgement(page), 'lowAccuracy');
+  assert.match(await text(page, '[data-test=judgement]'), /오차 350m, 기준 300m/);
+  await page.context().close();
+});
+
+test('다음 단계 장소에 도착함 (B3, D4)', async () => {
+  const page = await openAt('2030-01-01T10:15', { point: 'K55', accuracy: 20 });
+  await loadSample(page);
+  await page.goto(`${base}#home`);
+  await page.locator('[data-test=next-arrived]').waitFor();
+  assert.match(await text(page, '[data-test=next-arrived]'), /아사쿠사: 가미나리몬, 센소지/);
+  assert.equal(await page.locator('[data-test=next-arrived] figure img').count(), 1); // 도착한 단계의 사진
+  assert.equal(await page.locator('[data-test=next]').count(), 0); // 같은 단계를 "다음"으로 또 보여주지 않는다
+  await page.clock.setFixedTime(new Date('2030-01-01T11:30+09:00'));
+  await moveTo(page, 'T240', 20);
+  assert.equal(await page.locator('[data-test=next-arrived]').count(), 0);
+  assert.equal(await judgement(page), 'notYet');
+  await page.context().close();
+});
+
+test('위치 권한이 없으면 "위치 권한 없음", 지금 단계는 그대로 (C6)', async () => {
+  const page = await openAt('2030-01-01T10:45');
+  await loadSample(page);
+  await page.goto(`${base}#home`);
+  await page.locator('[data-test=judgement][data-judgement=denied]').waitFor();
+  assert.match(await text(page, '[data-test=current]'), /아사쿠사/);
+  await page.context().close();
+});
+
+test('점검 모드 흉내 위치로 판정한다 (D1)', async () => {
+  const page = await openAt('2030-01-01T09:40');
+  await loadSample(page);
+  await page.locator('[data-test=inspect-toggle]').check();
+  await page.locator('[data-test=inspect-location-mode]').selectOption('step');
+  await page.locator('[data-test=inspect-location-step]').selectOption('1-2');
+  await page.goto(`${base}#home`);
+  await page.locator('[data-test=next-arrived]').waitFor();
+  assert.match(await text(page, '[data-test=next-arrived]'), /우에노 → 아사쿠사/);
+  assert.equal(await judgement(page), 'notYet');
+  assert.match(await text(page, '[data-test=location-status]'), /흉내 위치/);
+  await page.goto(`${base}#settings`);
+  await page.locator('[data-test=inspect-location-mode]').selectOption('unavailable');
+  await page.goto(`${base}#home`);
+  assert.equal(await judgement(page), 'unavailable');
   await page.context().close();
 });

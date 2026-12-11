@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseTrip } from '../js/trip-format.js';
 import { distanceMeters } from '../js/geo.js';
-import { findPosition } from '../js/progress.js';
+import { findPosition, judgeLocation } from '../js/progress.js';
 import { readTables, readPoints, readStepSymbols, readScenarios, readPauseSteps } from './scenario-table.js';
 
 const trip = parseTrip(readFileSync(new URL('../examples/sample-trip.md', import.meta.url), 'utf8'));
@@ -63,26 +63,53 @@ test('시나리오의 위치와 지금 단계가 표에 있는 이름이다', ()
   }
 });
 
-// "그 밖에" 칸 중 지금 만들어진 판정으로 확인할 수 있는 것: 다음 단계, 여행 전·끝
+// 표의 위치 판정 문구 → 판정 값
+const JUDGEMENT_LABEL = {
+  도착함: 'arrived', 아직: 'notYet', '정확도 낮음': 'lowAccuracy', '비교 안 함': 'noCompare',
+  '위치를 받지 못함': 'unavailable', '위치 권한 없음': 'denied', 없음: null,
+};
+
+// 표의 위치 칸 → judgeLocation이 받는 위치
+function locationOf(s) {
+  if (s.position === 'unavailable' || s.position === 'denied') return { error: s.position };
+  return { ...points[s.position], accuracy: s.accuracy };
+}
+
+// "그 밖에" 칸 중 지금 만들어진 판정으로 확인할 수 있는 것: 다음 단계, 여행 전·끝, 다음 단계 장소에 도착함
+const arrivedAt = (symbol) => (p, j) => assert.equal(j.nextArrived?.id ?? null, symbol ? stepOf(symbol).id : null);
 const EXTRA = {
   A1: (p) => assert.equal(p.next?.id, stepOf('S1').id),
   A7: (p) => assert.equal(p.next?.id, stepOf('S6').id),
   A8: (p) => assert.equal(p.next?.id, stepOf('S6').id),
+  B3: arrivedAt('S3'),
+  B4: arrivedAt(null),
+  C3: arrivedAt(null),
+  D1: arrivedAt('S2'),
+  D2: arrivedAt('S5'),
+  D3: arrivedAt('S5'),
+  D4: arrivedAt(null),
   F1: (p) => assert.equal(p.phase, 'before'),
   F2: (p) => assert.equal(p.phase, 'before'),
   F5: (p) => assert.equal(p.phase, 'after'),
   H1: (p) => assert.equal(p.next?.id, stepOf('S7').id),
+  H3: arrivedAt('S8'),
+  H4: arrivedAt(null),
 };
 
+// 마감·여유 시간·내일 카드는 5단계에서 만든다. 그때 이 목록의 todo를 EXTRA로 옮긴다.
+const LATER = ['A7', 'A8', 'B5', 'B6', 'C2', 'C5', 'C6', 'D2', 'D3', 'E1', 'E2', 'E3', 'E4', 'F1', 'F2', 'F3', 'F4', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7'];
+
 for (const s of scenarios) {
-  test(`${s.id} ${s.at} 지금 단계 → ${s.current ?? '없음'}`, () => {
+  test(`${s.id} ${s.at} ${s.position} ${s.accuracy ?? '-'}m → ${s.current ?? '없음'} / ${s.judgement}`, () => {
     const [date, time] = s.at.split('T');
     const p = findPosition(trip, { date, time });
-    assert.equal(p.current?.id ?? null, s.current ? stepOf(s.current).id : null);
-    EXTRA[s.id]?.(p);
+    assert.equal(p.current?.id ?? null, s.current ? stepOf(s.current).id : null, '지금 단계');
+    assert.ok(s.judgement in JUDGEMENT_LABEL, `표의 위치 판정 "${s.judgement}"`);
+    const j = judgeLocation(p, locationOf(s));
+    assert.equal(j.judgement, JUDGEMENT_LABEL[s.judgement], '위치 판정');
+    EXTRA[s.id]?.(p, j);
   });
-  // 위치 판정과 나머지 "그 밖에" 칸은 판정 코드가 생기면 실제 시험으로 바꾼다.
-  test.todo(`${s.id} ${s.position} ${s.accuracy ?? '-'}m → ${s.judgement}${s.extra ? ` / ${s.extra}` : ''}`);
+  if (LATER.includes(s.id)) test.todo(`${s.id} 그 밖에: ${s.extra}`);
 }
 
 test('G4: 날짜가 넘어가면 지금 단계 없이 다음 단계로 S7', () => {

@@ -1,5 +1,6 @@
-// 시각으로 지금 단계와 다음 단계를 고른다 (docs/plan.md 판정 규칙 1).
-// 상태를 남기지 않고 매번 현재 시각으로 계산한다. 위치 판정은 3단계에서 더한다.
+// 시각으로 지금 단계와 다음 단계를 고르고(docs/plan.md 판정 규칙 1), 위치를 판정한다(규칙 2~4).
+// 상태를 남기지 않고 매번 현재 시각·위치로 계산한다.
+import { distanceMeters } from './geo.js';
 
 // 시각(밀리초)을 진행용 파일 시간대의 날짜·시각으로 바꾼다.
 export function localParts(epochMs, timeZone) {
@@ -56,4 +57,55 @@ export function findPosition(trip, local) {
     current: index >= 0 ? day.steps[index] : null,
     next: day.steps[index + 1] ?? null,
   };
+}
+
+// ── 위치 판정 (docs/plan.md 판정 규칙 2~4) ──
+
+// 위치 판정 값. 화면 문구는 screens.js가 정한다.
+export const JUDGEMENT = {
+  arrived: 'arrived', // 도착함
+  notYet: 'notYet', // 아직
+  lowAccuracy: 'lowAccuracy', // 위치 정확도 낮음
+  noCompare: 'noCompare', // 위치 비교 안 함 (좌표 없음, 장소 후보)
+  unavailable: 'unavailable', // 위치를 받지 못함
+  denied: 'denied', // 위치 권한 없음
+  pending: 'pending', // 위치 확인 중
+};
+
+// 판정 범위: 체류 범위가 있으면 체류 범위, 없으면 도착 반경 (규칙 2)
+export function judgeRange(step) {
+  return step.stayRange ?? step.arrivalRadius;
+}
+
+/**
+ * 지금 단계의 위치 판정과 "다음 단계 장소에 도착함"을 고른다.
+ * @param pos findPosition 결과
+ * @param location null(아직 못 받음) | {error: 'unavailable'|'denied'} | {lat, lng, accuracy}
+ * @returns {{judgement: string|null, nextArrived: step|null}} judgement는 지금 단계가 없으면 null
+ */
+export function judgeLocation(pos, location) {
+  const out = { judgement: null, nextArrived: null };
+  if (pos.phase !== 'trip') return out;
+  const { current, day } = pos;
+
+  if (current) {
+    if (!current.judgeCoord) out.judgement = JUDGEMENT.noCompare;
+    else if (!location) out.judgement = JUDGEMENT.pending;
+    else if (location.error) out.judgement = location.error;
+    else {
+      const range = judgeRange(current);
+      if (location.accuracy > range) out.judgement = JUDGEMENT.lowAccuracy;
+      else out.judgement = distanceMeters(current.judgeCoord, location) <= range ? JUDGEMENT.arrived : JUDGEMENT.notYet;
+    }
+  }
+
+  // 다음 단계: 위치 비교를 하지 않는 단계는 건너뛴다. 도착 반경만 쓴다 (규칙 4)
+  if (location && !location.error) {
+    const start = current ? day.steps.indexOf(current) + 1 : 0;
+    const next = day.steps.slice(start).find((s) => s.judgeCoord);
+    if (next && location.accuracy <= next.arrivalRadius && distanceMeters(next.judgeCoord, location) <= next.arrivalRadius) {
+      out.nextArrived = next;
+    }
+  }
+  return out;
 }

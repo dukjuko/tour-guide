@@ -1,7 +1,7 @@
 // 화면: 홈, 타임라인(일정), 단계 상세, 설정. 각 함수는 ctx를 받아 화면 요소를 돌려준다.
 // ctx: { trip, saved, rejected, inspect, tz, local, pos, actions }
 import { el } from './dom.js';
-import { daysBetween, zonedEpoch } from './progress.js';
+import { daysBetween, zonedEpoch, judgeRange } from './progress.js';
 import { LOCATION_MODES, simulatedLocation } from './inspect.js';
 
 const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
@@ -32,8 +32,29 @@ export function tabBar(route) {
   );
 }
 
-function stepCard(step, label, { current = false } = {}) {
+const JUDGEMENT_TEXT = {
+  arrived: '도착함', notYet: '아직', lowAccuracy: '위치 정확도 낮음', noCompare: '위치 비교 안 함',
+  unavailable: '위치를 받지 못함', denied: '위치 권한 없음', pending: '위치 확인 중',
+};
+
+function judgementBadge(judgement, location, step) {
+  if (!judgement) return null;
+  let text = JUDGEMENT_TEXT[judgement];
+  if (judgement === 'lowAccuracy') text += ` (오차 ${Math.round(location.accuracy)}m, 기준 ${judgeRange(step)}m)`;
+  return el('div', { class: `badge ${judgement}`, 'data-test': 'judgement', 'data-judgement': judgement }, text);
+}
+
+// 도착했을 때 함께 보여주는 가이드와 사진 (사진은 이때만 받는다)
+function arrivalDetails(step) {
+  return [
+    step.guide.length ? el('ul', { class: 'guide' }, step.guide.map((g) => el('li', {}, g))) : null,
+    step.photos.map((p) => el('figure', {}, el('img', { src: p.url, alt: p.caption, loading: 'lazy' }), el('figcaption', {}, `${p.caption} · ${p.credit}`))),
+  ];
+}
+
+function stepCard(step, label, { current = false, judgement = null, location = null } = {}) {
   return el('a', { class: `card step-card${current ? ' current' : ''}`, href: `#step/${step.id}`, 'data-test': label === '지금' ? 'current' : 'next' },
+    judgementBadge(judgement, location, step),
     el('div', { class: 'card-label' }, label),
     el('div', { class: 'step-time' }, step.time ?? `시각 미정 · ${step.timing?.text ?? ''}`),
     el('div', { class: 'step-title' }, step.title),
@@ -41,7 +62,29 @@ function stepCard(step, label, { current = false } = {}) {
     step.placeCandidates.length ? el('div', { class: 'muted' }, `장소 후보 ${step.placeCandidates.length}곳`) : null,
     step.means ? el('div', { class: 'muted' }, step.means) : null,
     step.todo ? el('div', {}, step.todo) : null,
+    judgement === 'arrived' ? arrivalDetails(step) : null,
   );
+}
+
+function nextArrivedCard(step) {
+  return el('a', { class: 'card step-card arrived-card', href: `#step/${step.id}`, 'data-test': 'next-arrived' },
+    el('div', { class: 'card-label' }, '다음 단계 장소에 도착함'),
+    el('div', { class: 'step-time' }, stepTime(step)),
+    el('div', { class: 'step-title' }, step.title),
+    arrivalDetails(step));
+}
+
+function locationBar(ctx) {
+  const loc = ctx.location;
+  const simulated = ctx.inspect.enabled && ctx.inspect.location.mode !== 'real';
+  let status = '위치를 아직 받지 못했어요';
+  if (simulated) status = '점검 모드 흉내 위치';
+  else if (ctx.locating) status = '위치 확인 중…';
+  else if (loc?.at) status = `위치 ${new Date(loc.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}에 받음 · 오차 ${Math.round(loc.accuracy)}m`;
+  else if (loc?.error) status = JUDGEMENT_TEXT[loc.error];
+  return el('div', { class: 'location-bar' },
+    el('span', { class: 'muted', 'data-test': 'location-status' }, status),
+    simulated ? null : el('button', { type: 'button', class: 'small', 'data-test': 'refresh-location', onclick: ctx.actions.refreshLocation, disabled: ctx.locating }, '위치 새로 고침'));
 }
 
 // ── 홈 ──
@@ -74,15 +117,19 @@ export function homeScreen(ctx) {
     ];
   }
   const { day, current, next } = pos;
+  const { judgement, nextArrived } = ctx.judged;
   return [
     el('section', { class: 'day-head' },
       el('div', { class: 'muted' }, dayLabel(day)),
       el('h2', {}, day.title),
       day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null),
     current
-      ? stepCard(current, '지금', { current: true })
+      ? stepCard(current, '지금', { current: true, judgement, location: ctx.location })
       : el('section', { class: 'card', 'data-test': 'current' }, el('div', { class: 'card-label' }, '지금'), el('p', {}, '오늘 첫 단계 전이에요.')),
-    next ? stepCard(next, '다음') : el('section', { class: 'card muted', 'data-test': 'next' }, '오늘 남은 단계가 없어요.'),
+    nextArrived ? nextArrivedCard(nextArrived) : null,
+    next && next !== nextArrived ? stepCard(next, '다음') : null,
+    !next ? el('section', { class: 'card muted', 'data-test': 'next' }, '오늘 남은 단계가 없어요.') : null,
+    locationBar(ctx),
   ];
 }
 
@@ -215,7 +262,7 @@ function inspectSection(ctx) {
     mode,
     loc.mode === 'step' ? [stepPick, el('div', { class: 'inline' }, num('north', '북쪽으로 (m)'), num('accuracy', '위치 정확도 (m)'))] : null,
     sim && !sim.error ? el('p', { class: 'muted' }, `흉내 위치: ${sim.lat.toFixed(6)}, ${sim.lng.toFixed(6)}`) : null,
-    el('p', { class: 'muted' }, '흉내 낸 위치는 3단계(위치 판정)부터 화면에 쓰여요. 지도에서 고르기는 4단계(지도)에서 더해요.'),
+    el('p', { class: 'muted' }, '흉내 위치를 쓰는 동안에는 실제 위치를 받지 않아요. 지도에서 고르기는 4단계(지도)에서 더해요.'),
   );
 }
 
