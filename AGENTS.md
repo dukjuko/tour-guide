@@ -2,6 +2,7 @@
 
 어떤 AI 도구로 작업해도 이 저장소의 [README.md](README.md)와 [CONTEXT.md](CONTEXT.md)를 먼저 읽고, 작업 상태와 다음 행동은 CONTEXT.md 한 곳에만 갱신한다.
 공용 규칙은 `dukjuko/ai-workspace` 저장소의 AGENTS.md에 있다(맥에서는 `/Users/dukjuko/dev/ai-workspace/AGENTS.md`). 작업을 시작할 때 그 파일을 읽는다. 그 저장소에 접근할 수 없으면 아래 "공용 규칙 중 꼭 지킬 것"을 따르고, 둘이 다르면 공용 규칙이 우선한다.
+이 저장소는 GitHub Pages 배포를 위해 공개 저장소로 분리한 프로젝트라 ai-workspace 밖(맥에서는 `~/dev/tour-guide`)에 있지만, 상위 지침은 ai-workspace를 따른다.
 
 ## 이 저장소의 규칙
 
