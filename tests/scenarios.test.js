@@ -1,11 +1,12 @@
 // docs/test-scenarios.md 시나리오 시험의 틀.
-// 1단계: 표를 읽을 수 있는지, 표의 기호·위치 점·거리가 예시 파일과 맞는지 확인한다.
-// 판정 코드(지금 단계, 위치 판정, 마감·여유 시간)는 3·5단계에서 만들고, 그때 각 시나리오의 todo를 실제 시험으로 바꾼다.
+// 표를 읽을 수 있는지, 표의 기호·위치 점·거리가 예시 파일과 맞는지 확인하고,
+// 만들어진 판정부터 시나리오별로 시험한다. 지금 단계(시각)는 2단계, 위치 판정은 3단계, 마감·여유 시간·내일 카드·안내 멈춤은 5단계.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseTrip } from '../js/trip-format.js';
 import { distanceMeters } from '../js/geo.js';
+import { findPosition } from '../js/progress.js';
 import { readTables, readPoints, readStepSymbols, readScenarios, readPauseSteps } from './scenario-table.js';
 
 const trip = parseTrip(readFileSync(new URL('../examples/sample-trip.md', import.meta.url), 'utf8'));
@@ -62,7 +63,30 @@ test('시나리오의 위치와 지금 단계가 표에 있는 이름이다', ()
   }
 });
 
-// 판정 코드가 생기면 아래 todo를 실제 시험으로 바꾼다. "그 밖에" 칸의 확인은 번호별로 여기에 적는다.
+// "그 밖에" 칸 중 지금 만들어진 판정으로 확인할 수 있는 것: 다음 단계, 여행 전·끝
+const EXTRA = {
+  A1: (p) => assert.equal(p.next?.id, stepOf('S1').id),
+  A7: (p) => assert.equal(p.next?.id, stepOf('S6').id),
+  A8: (p) => assert.equal(p.next?.id, stepOf('S6').id),
+  F1: (p) => assert.equal(p.phase, 'before'),
+  F2: (p) => assert.equal(p.phase, 'before'),
+  F5: (p) => assert.equal(p.phase, 'after'),
+  H1: (p) => assert.equal(p.next?.id, stepOf('S7').id),
+};
+
 for (const s of scenarios) {
-  test.todo(`${s.id} ${s.at} ${s.position} → ${s.current ?? '없음'} / ${s.judgement}`);
+  test(`${s.id} ${s.at} 지금 단계 → ${s.current ?? '없음'}`, () => {
+    const [date, time] = s.at.split('T');
+    const p = findPosition(trip, { date, time });
+    assert.equal(p.current?.id ?? null, s.current ? stepOf(s.current).id : null);
+    EXTRA[s.id]?.(p);
+  });
+  // 위치 판정과 나머지 "그 밖에" 칸은 판정 코드가 생기면 실제 시험으로 바꾼다.
+  test.todo(`${s.id} ${s.position} ${s.accuracy ?? '-'}m → ${s.judgement}${s.extra ? ` / ${s.extra}` : ''}`);
 }
+
+test('G4: 날짜가 넘어가면 지금 단계 없이 다음 단계로 S7', () => {
+  const p = findPosition(trip, { date: '2030-01-02', time: '00:00' });
+  assert.equal(p.current, null);
+  assert.equal(p.next.id, stepOf('S7').id);
+});

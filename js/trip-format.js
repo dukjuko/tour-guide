@@ -144,6 +144,13 @@ function parseFrontMatter(lines, trip, err) {
   for (const key of ['여행', '가공', '시간대']) {
     if (!trip.meta[key]) err(start + 1, `머리말에 "${key}"가 없습니다.`);
   }
+  if (trip.meta['시간대']) {
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: trip.meta['시간대'] });
+    } catch {
+      err(start + 1, `시간대 "${trip.meta['시간대']}"를 알 수 없습니다. 예: Asia/Tokyo`);
+    }
+  }
   return i + 1;
 }
 

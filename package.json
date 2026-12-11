@@ -4,6 +4,10 @@
   "type": "module",
   "description": "상어투어: 여행 계획표대로 진행되는지 확인하고 길 안내를 돕는 PWA",
   "scripts": {
-    "test": "node --test \"tests/*.test.js\""
+    "test": "node --test \"tests/*.test.js\"",
+    "test:browser": "node --test tests/browser.spec.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
   }
 }

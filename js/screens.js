@@ -1,0 +1,224 @@
+// 화면: 홈, 타임라인(일정), 단계 상세, 설정. 각 함수는 ctx를 받아 화면 요소를 돌려준다.
+// ctx: { trip, saved, rejected, inspect, tz, local, pos, actions }
+import { el } from './dom.js';
+import { daysBetween, zonedEpoch } from './progress.js';
+import { LOCATION_MODES, simulatedLocation } from './inspect.js';
+
+const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+const dayLabel = (day) => `${day.number}일차 · ${shortDate(day.date)} (${day.weekday})`;
+const stepTime = (step) => step.time ?? '시각 미정';
+const allSteps = (trip) => trip.days.flatMap((d) => d.steps);
+
+// ── 공통 조각 ──
+
+export function inspectBanner(ctx) {
+  if (!ctx.inspect.enabled) return null;
+  const loc = ctx.inspect.location;
+  let where = LOCATION_MODES[loc.mode];
+  if (loc.mode === 'step') {
+    const step = ctx.trip && allSteps(ctx.trip).find((s) => s.id === loc.stepId);
+    where = step ? `${step.title}에서 북쪽 ${loc.north}m, 정확도 ${loc.accuracy}m` : '단계를 고르세요';
+  }
+  return el('div', { class: 'banner', 'data-test': 'inspect-banner' },
+    el('strong', {}, '점검 모드'), ` ${ctx.local.date} ${ctx.local.time} · 위치: ${where}`);
+}
+
+export function tabBar(route) {
+  const tab = (hash, label, active) => el('a', { href: hash, class: active ? 'active' : null }, label);
+  return el('nav', { class: 'tabs' },
+    tab('#home', '홈', route.name === 'home'),
+    tab('#timeline', '일정', route.name === 'timeline' || route.name === 'step'),
+    tab('#settings', '설정', route.name === 'settings'),
+  );
+}
+
+function stepCard(step, label, { current = false } = {}) {
+  return el('a', { class: `card step-card${current ? ' current' : ''}`, href: `#step/${step.id}`, 'data-test': label === '지금' ? 'current' : 'next' },
+    el('div', { class: 'card-label' }, label),
+    el('div', { class: 'step-time' }, step.time ?? `시각 미정 · ${step.timing?.text ?? ''}`),
+    el('div', { class: 'step-title' }, step.title),
+    step.place && step.place !== step.title ? el('div', { class: 'muted' }, step.place) : null,
+    step.placeCandidates.length ? el('div', { class: 'muted' }, `장소 후보 ${step.placeCandidates.length}곳`) : null,
+    step.means ? el('div', { class: 'muted' }, step.means) : null,
+    step.todo ? el('div', {}, step.todo) : null,
+  );
+}
+
+// ── 홈 ──
+
+export function homeScreen(ctx) {
+  if (!ctx.trip) {
+    return el('section', { class: 'card' },
+      el('h2', {}, '진행용 파일이 없어요'),
+      el('p', { class: 'muted' }, '설정에서 진행용 파일을 불러오세요.'),
+      el('a', { class: 'button', href: '#settings' }, '설정으로'));
+  }
+  const { pos, trip, local } = ctx;
+  if (pos.phase === 'before') {
+    const first = trip.days[0];
+    const n = daysBetween(local.date, first.date);
+    return [
+      el('section', { class: 'card', 'data-test': 'phase' },
+        el('h2', {}, '여행 전'),
+        el('p', {}, `${dayLabel(first)} 출발까지 ${n}일 남았어요.`)),
+      pos.next ? stepCard(pos.next, '첫 단계') : null,
+    ];
+  }
+  if (pos.phase === 'after') {
+    return el('section', { class: 'card', 'data-test': 'phase' }, el('h2', {}, '여행 끝'), el('p', { class: 'muted' }, '일정은 "일정" 탭에서 다시 볼 수 있어요.'));
+  }
+  if (pos.phase === 'gap') {
+    return [
+      el('section', { class: 'card', 'data-test': 'phase' }, el('h2', {}, '오늘은 일정이 없어요')),
+      pos.next ? stepCard(pos.next, '다음 일정') : null,
+    ];
+  }
+  const { day, current, next } = pos;
+  return [
+    el('section', { class: 'day-head' },
+      el('div', { class: 'muted' }, dayLabel(day)),
+      el('h2', {}, day.title),
+      day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null),
+    current
+      ? stepCard(current, '지금', { current: true })
+      : el('section', { class: 'card', 'data-test': 'current' }, el('div', { class: 'card-label' }, '지금'), el('p', {}, '오늘 첫 단계 전이에요.')),
+    next ? stepCard(next, '다음') : el('section', { class: 'card muted', 'data-test': 'next' }, '오늘 남은 단계가 없어요.'),
+  ];
+}
+
+// ── 타임라인 ──
+
+export function timelineScreen(ctx, dayNumber) {
+  if (!ctx.trip) return homeScreen(ctx);
+  const { trip, pos, local } = ctx;
+  const day = trip.days.find((d) => d.number === dayNumber) ?? pos.day ?? trip.days[0];
+  const currentIndex = pos.day === day && pos.current ? day.steps.indexOf(pos.current) : -1;
+  const isPast = (i) => day.date < local.date || (day.date === local.date && i < currentIndex);
+  return [
+    el('nav', { class: 'day-tabs' }, trip.days.map((d) =>
+      el('a', { href: `#timeline/${d.number}`, class: d === day ? 'active' : null }, `${d.number}일차`))),
+    el('section', { class: 'day-head' },
+      el('div', { class: 'muted' }, dayLabel(day)),
+      el('h2', {}, day.title),
+      day.summary ? el('p', {}, day.summary) : null,
+      day.options.length ? el('ul', { class: 'notes' }, day.options.map((o) => el('li', {}, `선택안 (${o.label}): ${o.text}`))) : null,
+      day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null),
+    el('ol', { class: 'timeline', 'data-test': 'timeline' }, day.steps.map((s, i) =>
+      el('li', { class: [isPast(i) ? 'past' : '', i === currentIndex ? 'current' : ''].join(' ').trim() || null },
+        el('a', { href: `#step/${s.id}` },
+          el('span', { class: 'step-time' }, s.time ?? '—'),
+          el('span', { class: 'step-title' }, s.title),
+          el('span', { class: 'muted kind' }, s.kind ?? ''))))),
+  ];
+}
+
+// ── 단계 상세 ──
+
+function section(title, ...children) {
+  const body = children.flat().filter(Boolean);
+  if (!body.length) return null;
+  return el('section', { class: 'card' }, el('h3', {}, title), body);
+}
+
+const list = (items) => (items.length ? el('ul', {}, items.map((t) => el('li', {}, t))) : null);
+const row = (label, value) => (value ? el('div', { class: 'row' }, el('span', { class: 'muted' }, label), el('span', {}, value)) : null);
+
+export function stepScreen(ctx, stepId) {
+  const step = ctx.trip && allSteps(ctx.trip).find((s) => s.id === stepId);
+  if (!step) return el('section', { class: 'card' }, el('p', {}, '단계를 찾을 수 없어요.'), el('a', { class: 'button', href: '#timeline' }, '일정으로'));
+  const day = ctx.trip.days.find((d) => d.number === step.day);
+  return [
+    el('a', { class: 'back', href: `#timeline/${day.number}` }, `← ${dayLabel(day)}`),
+    el('section', { class: 'step-head', 'data-test': 'step' },
+      el('div', { class: 'step-time' }, `${stepTime(step)} · ${step.kind ?? ''}`),
+      el('h2', {}, step.title),
+      step.timing && !step.timing.exact ? el('div', { class: 'muted' }, `시각: ${step.timing.text}`) : null,
+      step.fixed ? el('div', { class: 'tag' }, `고정: ${step.fixed.reason || '시간을 맞춰야 해요'}`) : null,
+      step.deadlines.map((d) => el('div', { class: 'tag' }, `마감 ${d.time} (${d.label})`))),
+    step.directions.map((d) => el('a', { class: 'button', href: d.url, target: '_blank', rel: 'noopener' }, d.label ? `길찾기 (${d.label})` : '길찾기')),
+    section('정보',
+      row('장소', step.place !== step.title ? step.place : null),
+      row('출발', step.from), row('경유', step.via), row('도착', step.to), row('수단', step.means), row('할 일', step.todo)),
+    step.placeCandidates.length ? section('장소 후보', list(step.placeCandidates)) : null,
+    step.guide.length ? section('가이드', list(step.guide)) : null,
+    step.checks.length ? el('section', { class: 'card checks' }, el('h3', {}, `확인 필요 ${step.checks.length}개`), list(step.checks)) : null,
+    step.photos.length ? section('사진', step.photos.map((p) =>
+      el('figure', {},
+        el('img', { src: p.url, alt: p.caption, loading: 'lazy' }),
+        el('figcaption', {}, p.caption, ' · ', el('a', { href: p.page, target: '_blank', rel: 'noopener' }, p.credit))))) : null,
+  ];
+}
+
+// ── 설정 ──
+
+function fileSection(ctx) {
+  const { saved, rejected, actions } = ctx;
+  const input = el('input', { type: 'file', accept: '.md,.txt,text/markdown,text/plain', onchange: (ev) => {
+    const file = ev.target.files[0];
+    if (file) actions.loadFile(file);
+  } });
+  return [
+    rejected ? el('section', { class: 'card', 'data-test': 'errors' },
+      el('h2', { class: 'error' }, `형식 오류 ${rejected.trip.errors.length}개`),
+      el('p', { class: 'muted' }, `"${rejected.name}"을 불러오지 않았어요. ${saved ? '앞서 불러온 파일을 그대로 써요.' : ''}`),
+      el('ol', { class: 'errors' }, rejected.trip.errors.map((e) => el('li', {}, el('span', { class: 'line' }, `${e.line}번째 줄`), e.message)))) : null,
+    saved ? el('section', { class: 'card', 'data-test': 'saved' },
+      el('h2', {}, '진행용 파일'),
+      el('dl', {},
+        el('dt', {}, '여행'), el('dd', {}, saved.trip.meta['여행']),
+        el('dt', {}, '형식'), el('dd', { 'data-test': 'format' }, saved.trip.meta['형식']),
+        el('dt', {}, '가공'), el('dd', { 'data-test': 'processed' }, saved.trip.meta['가공']),
+        el('dt', {}, '원본'), el('dd', {}, saved.trip.meta['원본'] ?? '없음'),
+        el('dt', {}, '일정'), el('dd', {}, `${saved.trip.days[0].date} ~ ${saved.trip.days.at(-1).date}, ${saved.trip.days.length}일, 단계 ${allSteps(saved.trip).length}개`),
+        el('dt', {}, '파일'), el('dd', {}, saved.name),
+        el('dt', {}, '불러옴'), el('dd', {}, new Date(saved.loadedAt).toLocaleString('ko-KR'))))
+      : el('section', { class: 'card' }, el('h2', {}, '진행용 파일'), el('p', { class: 'muted' }, '아직 불러온 파일이 없어요.')),
+    el('label', { class: 'button' }, '진행용 파일 불러오기', input),
+  ];
+}
+
+function inspectSection(ctx) {
+  const { inspect, actions, trip, tz, local } = ctx;
+  const toggle = el('label', { class: 'switch' },
+    el('input', { type: 'checkbox', checked: inspect.enabled, 'data-test': 'inspect-toggle', onchange: (ev) => actions.updateInspect((i) => { i.enabled = ev.target.checked; }) }),
+    ' 점검 모드 켜기');
+  if (!inspect.enabled) {
+    return el('section', { class: 'card' }, el('h2', {}, '점검 모드'),
+      el('p', { class: 'muted' }, '여행 전에 날짜·시각과 위치를 흉내 내 화면을 미리 보는 기능이에요.'), toggle);
+  }
+
+  const date = el('input', { type: 'date', value: local.date, 'data-test': 'inspect-date' });
+  const time = el('input', { type: 'time', value: local.time, 'data-test': 'inspect-time' });
+  const applyTime = () => actions.updateInspect((i, set) => set.clock(zonedEpoch(date.value, time.value, tz)));
+  const ff = (label, ms) => el('button', { type: 'button', class: 'small', onclick: () => actions.updateInspect((i, set) => set.forward(ms)) }, label);
+
+  const loc = inspect.location;
+  const steps = trip ? allSteps(trip).filter((s) => s.judgeCoord) : [];
+  const mode = el('select', { 'data-test': 'inspect-location-mode', onchange: (ev) => actions.updateInspect((i) => {
+    i.location.mode = ev.target.value;
+    if (i.location.mode === 'step' && !i.location.stepId) i.location.stepId = steps[0]?.id ?? null;
+  }) }, Object.entries(LOCATION_MODES).map(([k, v]) => el('option', { value: k, selected: k === loc.mode }, v)));
+  const stepPick = el('select', { 'data-test': 'inspect-location-step', onchange: (ev) => actions.updateInspect((i) => { i.location.stepId = ev.target.value; }) },
+    steps.map((s) => el('option', { value: s.id, selected: s.id === loc.stepId }, `${s.day}일차 ${s.time ?? ''} ${s.title}`)));
+  const num = (key, label) => el('label', { class: 'field' }, label,
+    el('input', { type: 'number', inputmode: 'numeric', value: loc[key], 'data-test': `inspect-${key}`,
+      onchange: (ev) => actions.updateInspect((i) => { i.location[key] = Number(ev.target.value) || 0; }) }));
+  const sim = simulatedLocation(inspect, trip);
+
+  return el('section', { class: 'card', 'data-test': 'inspect' },
+    el('h2', {}, '점검 모드'), toggle,
+    el('h3', {}, '날짜·시각 미리보기'),
+    el('div', { class: 'inline' }, date, time, el('button', { type: 'button', class: 'small', 'data-test': 'inspect-apply', onclick: applyTime }, '적용')),
+    el('div', { class: 'inline' }, ff('+10분', 600000), ff('+1시간', 3600000), ff('+1일', 86400000), ff('−1시간', -3600000)),
+    el('button', { type: 'button', class: 'small', onclick: () => actions.updateInspect((i) => { i.clock = null; }) }, '실제 시각으로'),
+    el('h3', {}, '위치 흉내'),
+    mode,
+    loc.mode === 'step' ? [stepPick, el('div', { class: 'inline' }, num('north', '북쪽으로 (m)'), num('accuracy', '위치 정확도 (m)'))] : null,
+    sim && !sim.error ? el('p', { class: 'muted' }, `흉내 위치: ${sim.lat.toFixed(6)}, ${sim.lng.toFixed(6)}`) : null,
+    el('p', { class: 'muted' }, '흉내 낸 위치는 3단계(위치 판정)부터 화면에 쓰여요. 지도에서 고르기는 4단계(지도)에서 더해요.'),
+  );
+}
+
+export function settingsScreen(ctx) {
+  return [fileSection(ctx), inspectSection(ctx)];
+}
