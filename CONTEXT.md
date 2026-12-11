@@ -14,6 +14,7 @@
 - 좌표: 실제 여행 장소 33곳으로 시험. 랜드마크는 OpenStreetMap 이름 검색, 가게·숙소는 주소로 국토지리원 주소 검색이 맞았다 ([docs/review-tokyo-plan.md](docs/review-tokyo-plan.md) 7절).
 - 진행용 파일 4판: 좌표 48개가 모두 예상 지역 안, 길찾기 링크 25개, 날짜별 시각 순서 정상, 개인 정보 패턴 없음, `마감` 11줄 형식 정상. 사진 주소 19개가 열리는 것은 3판 때 확인했다.
 - 사진과 Leaflet: 사진은 폰에 저장하지 않고, Leaflet은 저장소에 함께 두기로 정했다 ([docs/plan.md](docs/plan.md) 기술 구조). 진행용 파일의 사진 크기는 확인된 10장 기준 한 장 153~302KB였다.
+- 판정 규칙과 시험 시나리오: 지금 단계 고르기, 체류 범위, 여유 시간, 내일 카드 규칙을 정했고([docs/plan.md](docs/plan.md) 판정 규칙), 예시 파일 기준 시나리오 38개를 썼다([docs/test-scenarios.md](docs/test-scenarios.md)).
 - 헤드리스 브라우저 시험: 시각·시간대·빨리 감기·위치·위치 정확도·권한 거부 흉내가 동작한다 ([docs/plan.md](docs/plan.md) 시험 방법). 안드로이드 폰에서의 확인은 7단계.
 - 지도·길찾기 서비스의 키 필요 여부와 이용 조건(OSM 타일, Nominatim, Google Maps URLs)을 공식 문서로 확인했다.
 
@@ -27,11 +28,11 @@
 
 ## 다음 행동
 
-1. 개발 1단계: 예시 파일로 진행용 파일 해석 코드와 형식 오류 표시를 만든다 ([docs/plan.md](docs/plan.md) 개발 단계).
+1. 개발 1단계: 예시 파일로 진행용 파일 해석 코드와 형식 오류 표시를 만든다 ([docs/plan.md](docs/plan.md) 개발 단계). 시험 시나리오 표를 시험 코드로 옮길지, 시험 코드가 표를 직접 읽게 할지 이때 정한다.
 
 ## 다음에 읽을 파일
 
 - [README.md](README.md)
-- [docs/plan.md](docs/plan.md), [docs/format.md](docs/format.md)
+- [docs/plan.md](docs/plan.md), [docs/format.md](docs/format.md), [docs/test-scenarios.md](docs/test-scenarios.md)
 
 이 문서는 현재 상태로 갱신한다. 해결된 할 일과 긴 대화 기록을 계속 쌓지 않는다.

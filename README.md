@@ -39,4 +39,4 @@
 - 저장소: `dukjuko/tour-guide` (공개). GitHub Pages 무료 배포에 공개 저장소가 필요해 비공개 작업 공간 저장소 `ai-workspace`와 따로 둔다.
 - 배포: GitHub Pages (아직 켜지 않음)
 - 진행용 파일 원본: 구글 드라이브의 별도 폴더. 개인 일정이라 이 저장소에는 두지 않는다.
-- 문서: [docs/plan.md](docs/plan.md) 설계, [docs/format.md](docs/format.md) 진행용 파일 형식, [docs/review-tokyo-plan.md](docs/review-tokyo-plan.md) 실제 계획 문서 검토와 좌표 확보 방법, [docs/review-generality-trekking.md](docs/review-generality-trekking.md) 범용성 검토
+- 문서: [docs/plan.md](docs/plan.md) 설계, [docs/format.md](docs/format.md) 진행용 파일 형식, [docs/test-scenarios.md](docs/test-scenarios.md) 시험 시나리오, [docs/review-tokyo-plan.md](docs/review-tokyo-plan.md) 실제 계획 문서 검토와 좌표 확보 방법, [docs/review-generality-trekking.md](docs/review-generality-trekking.md) 범용성 검토
