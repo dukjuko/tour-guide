@@ -86,6 +86,24 @@ test('고정 단계와 시각 없는 단계', () => {
   assert.equal(step('2-2').kind, '이동 + 체류');
 });
 
+test('체류 범위에 설명이 붙어 있어도 "반경 Nm"을 읽는다', () => {
+  const t = broken('- 체류 범위: 반경 500m', '- 체류 범위: 공원 입구에서 반경 700m (넓어요)');
+  assert.deepEqual(t.errors, []);
+  assert.equal(t.days[0].steps[0].stayRange, 700);
+});
+
+test('좌표가 한 줄뿐이면 이름이 붙어 있어도 도착 판정 좌표다', () => {
+  const t = broken('- 좌표: 35.714019, 139.773929 (OpenStreetMap)\n- 도착 반경: 80m', '- 좌표 (분수대): 35.714019, 139.773929 (OpenStreetMap)\n- 도착 반경: 80m');
+  assert.deepEqual(t.errors, []);
+  assert.equal(t.days[0].steps[0].judgeCoord.name, '분수대');
+});
+
+test('장소가 없는 체류 단계는 단계 제목을 장소 이름으로 쓴다', () => {
+  const t = broken('- 장소: 우에노 공원 (上野恩賜公園)\n', '');
+  assert.deepEqual(t.errors, []);
+  assert.equal(t.days[0].steps[0].place, '우에노 공원 산책');
+});
+
 test('줄바꿈이 CRLF이고 BOM이 있어도 같은 결과', () => {
   const t = parseTrip('﻿' + SAMPLE.replace(/\n/g, '\r\n'));
   assert.deepEqual(t.errors, []);
@@ -111,6 +129,7 @@ const ERROR_CASES = [
   ['종류 빠짐', '- 종류: 식사\n', '', '## 12:00 점심', '"종류"가 없습니다'],
   ['좌표가 있는데 도착 반경 빠짐', '- 도착 반경: 80m\n- 체류 범위: 반경 500m', '- 체류 범위: 반경 500m', '## 09:00', '도착 반경'],
   ['시각 없는 단계에 정확', '- 시각: 대략 (전망대 관람 후)', '- 시각: 정확', '## 숙소로 돌아가기', '대략'],
+  ['체류 범위에 반경이 두 번', '- 체류 범위: 반경 500m', '- 체류 범위: 반경 500m 또는 반경 700m', null, '체류 범위는'],
   ['도착 판정 좌표 없이 여러 좌표', '- 좌표 (도착 판정: 가미나리몬)', '- 좌표 (가미나리몬)', null, '도착 판정'],
 ];
 

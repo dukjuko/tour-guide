@@ -241,7 +241,9 @@ function readStepItem(line, n, step, err) {
     }
     case '도착 반경':
     case '체류 범위': {
-      const r = value.match(RE_METERS);
+      // 체류 범위는 "하라주쿠역에서 본전까지 반경 700m (참도가 길어요)"처럼 설명을 붙일 수 있다. "반경 Nm"이 한 번만 있어야 한다.
+      const found = key === '체류 범위' ? [...value.matchAll(/반경 (\d+(?:\.\d+)?)\s*m/g)] : [];
+      const r = value.match(RE_METERS) ?? (found.length === 1 ? found[0] : null);
       if (!r) { err(n, key === '도착 반경' ? '도착 반경은 "80m"처럼 미터로 적습니다.' : '체류 범위는 "반경 500m"처럼 미터로 적습니다.'); break; }
       step[key === '도착 반경' ? 'arrivalRadius' : 'stayRange'] = Number(r[1]);
       break;
@@ -306,8 +308,9 @@ function finishStep(step, err) {
   if (!step.seen['종류']) err(n, `"${step.title}" 단계에 "종류"가 없습니다.`);
   if (!step.seen['시각']) err(n, `"${step.title}" 단계에 "시각"이 없습니다.`);
   if (!step.time && step.timing?.exact) err(n, `"${step.title}" 단계는 제목에 시각이 없으므로 "시각: 대략 (설명)"으로 적습니다.`);
-  if ((step.kind === '체류' || step.kind === '식사') && !step.place && !step.placeCandidates.length) {
-    err(n, `"${step.title}" 단계(${step.kind})에 "장소"나 "장소 후보"가 없습니다.`);
+  // 장소는 선택 항목이다. 체류·식사 단계에 없으면 단계 제목을 장소 이름으로 쓴다 (2026-12-11 결정).
+  if ((step.kind === '체류' || step.kind === '식사' || step.kind === '이동 + 체류') && !step.place && !step.placeCandidates.length) {
+    step.place = step.title;
   }
   if (step.place && step.placeCandidates.length) err(n, `"${step.title}" 단계에 "장소"와 "장소 후보"가 함께 있습니다.`);
 
@@ -317,7 +320,9 @@ function finishStep(step, err) {
     if (step.arrivalRadius !== null) err(step.seen['도착 반경'], '장소 후보 단계에는 "도착 반경"을 적지 않습니다.');
   } else {
     if (judges.length > 1) err(judges[1].line, '도착 판정 좌표가 두 개 이상입니다. 하나만 "좌표" 또는 "좌표 (도착 판정: 이름)"으로 적습니다.');
-    if (!judges.length && step.coords.length) err(step.coords[0].line, '좌표가 여러 줄이면 하나를 "좌표 (도착 판정: 이름)"으로 적습니다.');
+    // 좌표가 한 줄뿐이면 이름이 붙어 있어도(예: "좌표 (본전)") 그 줄이 도착 판정 좌표다.
+    if (!judges.length && step.coords.length === 1) { step.coords[0].judge = true; judges.push(step.coords[0]); }
+    if (!judges.length && step.coords.length > 1) err(step.coords[0].line, '좌표가 여러 줄이면 하나를 "좌표 (도착 판정: 이름)"으로 적습니다.');
     step.judgeCoord = judges[0] ?? null;
     if (step.judgeCoord && step.arrivalRadius === null) err(n, `"${step.title}" 단계에 좌표가 있는데 "도착 반경"이 없습니다.`);
     if (!step.judgeCoord && step.arrivalRadius !== null) err(step.seen['도착 반경'], '판정 좌표 없이 "도착 반경"이 있습니다.');
