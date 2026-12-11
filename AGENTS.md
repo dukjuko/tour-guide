@@ -2,7 +2,7 @@
 
 어떤 AI 도구로 작업해도 이 저장소의 [README.md](README.md)와 [CONTEXT.md](CONTEXT.md)를 먼저 읽고, 작업 상태와 다음 행동은 CONTEXT.md 한 곳에만 갱신한다.
 공용 규칙은 `dukjuko/ai-workspace` 저장소의 AGENTS.md에 있다(맥에서는 `/Users/dukjuko/dev/ai-workspace/AGENTS.md`). 작업을 시작할 때 그 파일을 읽는다. 그 저장소에 접근할 수 없으면 아래 "공용 규칙 중 꼭 지킬 것"을 따르고, 둘이 다르면 공용 규칙이 우선한다.
-이 저장소는 GitHub Pages 배포를 위해 공개 저장소로 분리한 프로젝트라 ai-workspace 밖(맥에서는 `~/dev/tour-guide`)에 있지만, 상위 지침은 ai-workspace를 따른다.
+개발 원본은 ai-workspace의 `projects/tour-guide/`로 옮기기로 했다 (git subtree, 2026-12-11 결정). 옮긴 뒤에는 그곳에서 개발하고, 이 공개 저장소는 GitHub Pages 배포용으로 `git subtree push`로만 갱신한다. 옮기기 전인지는 CONTEXT.md를 본다.
 
 ## 이 저장소의 규칙
 
@@ -16,6 +16,8 @@
 - 이 저장소는 공개 저장소다. 예약 번호, 항공권 정보, 연락처 같은 개인 정보와 여행 날짜·숙소 이름을 어떤 파일에도 커밋하지 않는다.
 - 휴대폰 세로 화면, 큰 글씨, 한 손 조작을 기준으로 만든다.
 - 대화와 문서, 커밋 메시지는 한국어로 쓴다.
+- tour-guide를 바꾸는 커밋에는 ai-workspace의 다른 폴더 변경을 섞지 않는다. 내보낼 때 그 커밋의 메시지와 작성자 정보가 공개 저장소로 그대로 넘어가므로, 메시지에 비공개 내용을 쓰지 않는다.
+- 공개 저장소에서 직접 고친 것(여행 중 긴급 수정 등)은 맥의 ai-workspace에서 `git subtree pull`로 가져온 뒤 개발을 이어 간다.
 
 ## 공용 규칙 중 꼭 지킬 것
 
