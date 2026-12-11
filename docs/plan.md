@@ -4,6 +4,11 @@
 
 진행용 파일의 형식은 [format.md](format.md), 실제 계획 문서 검토와 좌표 확보 방법은 [review-tokyo-plan.md](review-tokyo-plan.md), 트레킹 문서로 본 범용성 검토는 [review-generality-trekking.md](review-generality-trekking.md)에 있다.
 
+## 이름 (2026-12-11 결정)
+
+- 앱 표시 이름: **상어투어** (홈 화면 아이콘과 앱 제목에 쓰는 이름. 딸이 아빠를 부르는 별명 "상어"에서 따옴)
+- 저장소·폴더 이름은 그대로 `tour-guide`를 쓴다.
+
 ## 목적 (2026-12-11 재정의)
 
 이미 작성해 둔 여행 계획표(md 파일)를 읽어서, 실제 여행 중에 일정과 계획대로 진행되고 있는지 확인하고 길 안내를 돕는다.
