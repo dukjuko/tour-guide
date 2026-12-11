@@ -32,7 +32,7 @@
 - 화면 시험: `npm install` 한 번 뒤 `npm run test:browser` (Playwright가 맥에 설치된 Chrome을 헤드리스로 띄움. 시각·위치는 Playwright로 흉내 내고, 지도 타일과 사진 같은 바깥 주소는 막는다)
 - 화면: `python3 -m http.server 8000` 뒤 브라우저에서 `http://localhost:8000/` 를 열고, 설정 탭에서 `examples/sample-trip.md`를 불러온다. 점검 모드도 설정 탭에 있다. ES 모듈을 쓰므로 `index.html`을 파일로 직접 열면 동작하지 않는다.
 - 배포: 앱 파일(`js/version.js`의 `APP_FILES`)을 고쳤으면 `node scripts/update-version.mjs`로 앱 버전을 다시 계산한다 (`npm test`가 맞는지 확인한다. 버전이 바뀌어야 폰의 앱이 새 버전을 받는다). 커밋한 뒤 ai-workspace에서 `git subtree push --prefix=projects/tour-guide tour-guide main`으로 공개 저장소에 내보내면 GitHub Pages가 1~2분 안에 다시 배포한다.
-- 폰: Android Chrome으로 https://dukjuko.github.io/tour-guide/ 를 열고 메뉴의 "홈 화면에 추가"(또는 "앱 설치")로 설치한다. 새 버전이 나오면 앱 맨 위의 "새 버전이 있어요 · 눌러서 적용"을 누른다. 설정 탭 "앱"에서 버전을 본다.
+- 폰: Android Chrome으로 https://dukjuko.github.io/tour-guide/ 를 열고 (삼성 인터넷으로 열리면 Chrome으로 다시 연다) 메뉴의 "홈 화면에 추가"(또는 "앱 설치")로 설치한다. 새 버전이 나오면 앱 맨 위의 "새 버전이 있어요 · 눌러서 적용"을 누른다. 설정 탭 "앱"에서 버전을 본다.
 - 아이콘: `icons/icon.svg`를 고친 뒤 `node scripts/make-icons.mjs`로 PNG를 다시 만든다.
 
 코드 위치: 진행용 파일 해석 `js/trip-format.js`, 지금 단계 고르기와 시각 계산 `js/progress.js`, 점검 모드 `js/inspect.js`, 지도 `js/map.js`(Leaflet 1.9.4는 `lib/leaflet/`, BSD-2 라이선스 파일 포함, npm 등록 무결성 값으로 확인해 복사), 화면 `js/screens.js`, 상태·주소 이동 `js/app.js`, 서비스 워커 `sw.js`와 앱 버전·저장 목록 `js/version.js`, 시험 `tests/`.
