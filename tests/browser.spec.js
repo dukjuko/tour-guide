@@ -69,6 +69,7 @@ test('홈: 지금 단계와 다음 단계, 시간이 지나면 바뀐다', async
   await loadSample(page);
   await page.goto(`${base}#home`);
   assert.match(await text(page, '[data-test=current]'), /우에노 공원 산책/);
+  assert.match(await text(page, '[data-test=current] [data-test=todo]'), /^할 일\s*산책$/); // 할 일은 이름표가 붙은 상자로
   assert.match(await text(page, '[data-test=next]'), /우에노 → 아사쿠사/);
   assert.match(await text(page, 'main'), /편한 신발/); // 날짜 메모
   await page.clock.runFor('01:00:00'); // 10:30. 30초마다 다시 그린다
@@ -95,6 +96,8 @@ test('타임라인: 지난 단계는 흐리게, 지금 단계 강조, 날짜 탭
   await page.goto(`${base}#timeline`);
   assert.equal(await page.locator('[data-test=timeline] li.past').count(), 2);
   assert.match(await text(page, '[data-test=timeline] li.current'), /아사쿠사/);
+  assert.match(await text(page, '[data-test=timeline] li.current [data-test=marks]'), /마감 17:00/); // 시간을 맞춰야 하는 곳 표시
+  assert.match(await text(page, '[data-test=timeline] li:first-child [data-test=marks]'), /할 일/);
   await page.getByRole('link', { name: '2일차' }).click();
   await page.locator('[data-test=timeline]', { hasText: '도쿄역' }).waitFor(); // 주소가 바뀐 뒤 다시 그려질 때까지
   assert.match(await text(page, '[data-test=timeline]'), /열차 출발/);
@@ -198,7 +201,8 @@ test('다음 단계 장소에 도착함 (B3, D4)', async () => {
   await page.goto(`${base}#home`);
   await page.locator('[data-test=next-arrived]').waitFor();
   assert.match(await text(page, '[data-test=next-arrived]'), /아사쿠사: 가미나리몬, 센소지/);
-  assert.equal(await page.locator('[data-test=next-arrived] figure img').count(), 1); // 도착한 단계의 사진
+  assert.equal(await page.locator('[data-test=next-arrived] figure img').count(), 0); // 사진은 홈에서 받지 않고 단계 상세에서 본다
+  assert.match(await text(page, '[data-test=next-arrived] [data-test=more]'), /사진 1장 · 눌러서 보기/);
   assert.equal(await page.locator('[data-test=next]').count(), 0); // 같은 단계를 "다음"으로 또 보여주지 않는다
   await page.clock.setFixedTime(new Date('2030-01-01T11:30+09:00'));
   await moveTo(page, 'T240', 20);
@@ -291,6 +295,7 @@ test('정보: 공통 정보와 숙소로 돌아가기, 단계 상세의 여기�
   assert.match(await page.locator('[data-test=go-lodging]').getAttribute('href'), /destination=35\.714019%2C139\.773929&travelmode=transit$/);
   const body = await text(page, 'main');
   assert.match(body, /비상 연락처[\s\S]*경찰 110/);
+  assert.deepEqual(await page.locator('[data-test=tel]').evaluateAll((as) => as.map((a) => a.getAttribute('href'))).then((h) => h.slice(0, 2)), ['tel:110', 'tel:119']); // 누르면 전화
   assert.doesNotMatch(body, /좌표:/); // 숙소 좌표 줄은 길찾기 버튼으로 대신한다
   await page.goto(`${base}#step/1-1`); // 길찾기 줄이 없는 단계
   assert.match(await page.locator('[data-test=directions-here]').getAttribute('href'), /destination=35\.714019%2C139\.773929$/);
@@ -301,7 +306,7 @@ test('마감까지 남은 시간과 고정 일정까지 여유 시간 (B5, D2, E
   const page = await openAt('2030-01-01T10:45', { point: 'K290', accuracy: 20 });
   await loadSample(page);
   await page.goto(`${base}#home`);
-  assert.match(await text(page, '[data-test=deadline]'), /본당, 예시 17:00까지 6시간 15분/);
+  assert.match(await text(page, '[data-test=deadline]'), /^마감 17:00까지 6시간 15분\s*본당, 예시$/); // 시각과 남은 시간이 먼저, 무엇이 닫히는지는 아래에
   assert.equal(await page.locator('[data-test=slack]').count(), 0);
   await page.clock.setFixedTime(new Date('2030-01-01T12:29+09:00'));
   await page.clock.runFor(30000);

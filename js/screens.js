@@ -56,18 +56,25 @@ function judgementBadge(judgement, location, step) {
   return el('div', { class: `badge ${judgement}`, 'data-test': 'judgement', 'data-judgement': judgement }, text);
 }
 
-// 도착했을 때 함께 보여주는 가이드와 사진 (사진은 이때만 받는다)
+// 도착했을 때 홈 카드에 보여주는 가이드 앞부분. 나머지 가이드와 사진은 단계 상세에서 본다 (2026-12-11 결정: 다음 단계 카드가 밀려나지 않게).
+const GUIDE_PREVIEW = 3;
 function arrivalDetails(step) {
+  const rest = step.guide.length - GUIDE_PREVIEW;
+  const more = [rest > 0 ? `가이드 ${rest}줄 더` : null, step.photos.length ? `사진 ${step.photos.length}장` : null].filter(Boolean);
   return [
-    step.guide.length ? el('ul', { class: 'guide' }, step.guide.map((g) => el('li', {}, g))) : null,
-    step.photos.map((p) => el('figure', {}, el('img', { src: p.url, alt: p.caption, loading: 'lazy' }), el('figcaption', {}, `${p.caption} · ${p.credit}`))),
+    step.guide.length ? el('ul', { class: 'guide' }, step.guide.slice(0, GUIDE_PREVIEW).map((g) => el('li', {}, g))) : null,
+    more.length ? el('div', { class: 'more', 'data-test': 'more' }, `${more.join(', ')} · 눌러서 보기 ›`) : null,
   ];
 }
+
+// 할 일: 그 시점에 바로 해야 하는 일이라 단계 카드에서 눈에 띄게 둔다.
+const todoBox = (todo) => (todo ? el('div', { class: 'todo', 'data-test': 'todo' }, el('span', { class: 'todo-label' }, '할 일'), el('span', {}, todo)) : null);
 
 // 마감까지 남은 시간 (기능 8). 예측 경고는 하지 않는다.
 function deadlineLines(deadlines) {
   return deadlines.map((d) => el('div', { class: `deadline${d.minutes <= 0 ? ' passed' : ''}`, 'data-test': 'deadline' },
-    d.minutes > 0 ? `${d.label} ${d.time}까지 ${formatMinutes(d.minutes)}` : `${d.label} ${d.time} 지남`));
+    el('div', {}, d.minutes > 0 ? `마감 ${d.time}까지 ${formatMinutes(d.minutes)}` : `마감 ${d.time} 지남`),
+    el('div', { class: 'deadline-label' }, d.label)));
 }
 
 function stepCard(step, label, { current = false, judgement = null, location = null, deadlines = [] } = {}) {
@@ -79,7 +86,7 @@ function stepCard(step, label, { current = false, judgement = null, location = n
     step.place && step.place !== step.title ? el('div', { class: 'muted' }, step.place) : null,
     step.placeCandidates.length ? el('div', { class: 'muted' }, `장소 후보 ${step.placeCandidates.length}곳`) : null,
     step.means ? el('div', { class: 'muted' }, step.means) : null,
-    step.todo ? el('div', {}, step.todo) : null,
+    todoBox(step.todo),
     deadlineLines(deadlines),
     judgement === 'arrived' ? arrivalDetails(step) : null,
   );
@@ -210,8 +217,19 @@ export function timelineScreen(ctx, dayNumber) {
         el('a', { href: `#step/${s.id}` },
           el('span', { class: 'step-time' }, s.time ?? '—'),
           el('span', { class: 'step-title' }, s.title),
-          el('span', { class: 'muted kind' }, s.kind ?? ''))))),
+          el('span', { class: 'muted kind' }, s.kind ?? ''),
+          stepMarks(s))))),
   ];
+}
+
+// 일정 목록에서 시간을 맞춰야 하는 곳이 보이게 붙이는 작은 표시
+function stepMarks(s) {
+  const marks = [
+    s.fixed ? el('span', { class: 'mark fixed' }, '고정') : null,
+    s.deadlines.map((d) => el('span', { class: 'mark deadline-mark' }, `마감 ${d.time}`)),
+    s.todo ? el('span', { class: 'mark todo-mark' }, '할 일') : null,
+  ].flat().filter(Boolean);
+  return marks.length ? el('span', { class: 'marks', 'data-test': 'marks' }, marks) : null;
 }
 
 // 오늘 일정 안내 멈춤 / 다시 시작 (기능 10). 실수로 누르지 않게 멈출 때만 한 번 묻는다.
@@ -246,14 +264,15 @@ export function stepScreen(ctx, stepId) {
       el('h2', {}, step.title),
       step.timing && !step.timing.exact ? el('div', { class: 'muted' }, `시각: ${step.timing.text}`) : null,
       step.fixed ? el('div', { class: 'tag' }, `고정: ${step.fixed.reason || '시간을 맞춰야 해요'}`) : null,
-      step.deadlines.map((d) => el('div', { class: 'tag' }, `마감 ${d.time} (${d.label})`))),
+      step.deadlines.map((d) => el('div', { class: 'tag' }, `마감 ${d.time} (${d.label})`)),
+      todoBox(step.todo)),
     step.directions.map((d) => el('a', { class: 'button', href: d.url, target: '_blank', rel: 'noopener' }, d.label ? `길찾기 (${d.label})` : '길찾기')),
     !step.directions.length && step.judgeCoord
       ? el('a', { class: 'button', href: directionsTo(step.judgeCoord), target: '_blank', rel: 'noopener', 'data-test': 'directions-here' }, '여기로 길찾기 (현재 위치에서)') : null,
     step.coords.length ? el('a', { class: 'button secondary', href: `#map/${step.day}` }, '지도에서 보기') : null,
     section('정보',
       row('장소', step.place !== step.title ? step.place : null),
-      row('출발', step.from), row('경유', step.via), row('도착', step.to), row('수단', step.means), row('할 일', step.todo)),
+      row('출발', step.from), row('경유', step.via), row('도착', step.to), row('수단', step.means)),
     step.placeCandidates.length ? section('장소 후보', list(step.placeCandidates)) : null,
     step.guide.length ? section('가이드', list(step.guide)) : null,
     step.checks.length ? el('section', { class: 'card checks' }, el('h3', {}, `확인 필요 ${step.checks.length}개`), list(step.checks)) : null,
@@ -392,6 +411,19 @@ function lodgingFor(trip, dayNumber) {
   return trip.lodging.find((l) => !l.days || (dayNumber && l.days.from <= dayNumber && dayNumber <= l.days.to)) ?? trip.lodging[0];
 }
 
+// 비상 연락처의 전화번호(+81-3-3455-2601, 050-3816-2787, 110, 119)를 누르면 전화가 걸리게 한다.
+const PHONE = /\+?\d{2,4}(?:-\d{1,4}){1,3}|\b11[09]\b/g;
+export function withTelLinks(text) {
+  const parts = [];
+  let last = 0;
+  for (const m of text.matchAll(PHONE)) {
+    parts.push(text.slice(last, m.index), el('a', { href: `tel:${m[0].replace(/-/g, '')}`, 'data-test': 'tel' }, m[0]));
+    last = m.index + m[0].length;
+  }
+  parts.push(text.slice(last));
+  return parts.filter((p) => p !== '');
+}
+
 export function infoScreen(ctx) {
   if (!ctx.trip) return homeScreen(ctx);
   const { trip, pos } = ctx;
@@ -403,6 +435,7 @@ export function infoScreen(ctx) {
       el('h2', {}, part.title),
       lodgingPart && lodging
         ? el('a', { class: 'button', href: `${directionsTo(lodging)}&travelmode=transit`, target: '_blank', rel: 'noopener', 'data-test': 'go-lodging' }, '숙소로 돌아가기 (현재 위치에서)') : null,
-      items.length ? el('ul', {}, items.map((it) => el('li', {}, it.text, it.sub.length ? el('ul', {}, it.sub.map((t) => el('li', {}, t))) : null))) : null);
+      items.length ? el('ul', {}, items.map((it) => el('li', {}, part.title === '비상 연락처' ? withTelLinks(it.text) : it.text,
+        it.sub.length ? el('ul', {}, it.sub.map((t) => el('li', {}, t))) : null))) : null);
   });
 }
