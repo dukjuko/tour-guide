@@ -68,6 +68,12 @@ test('좌표가 여러 줄이면 도착 판정 좌표를 고른다, 마감, 확�
   assert.equal(s.photos[0].credit, 'Daderot · 퍼블릭 도메인');
 });
 
+test('구글맵 검색어: 이름 없는 줄과 후보 이름이 붙은 줄', () => {
+  assert.deepEqual(step('1-3').mapSearches, [{ query: '浅草寺', label: null }]);
+  assert.deepEqual(step('1-4').mapSearches, [{ query: '東京ソラマチ レストラン', label: '스카이트리 안 식당가' }]);
+  assert.deepEqual(step('1-1').mapSearches, []);
+});
+
 test('장소 후보 단계는 위치를 비교하지 않는다', () => {
   const s = step('1-4');
   assert.equal(s.placeCandidates.length, 2);
@@ -124,6 +130,8 @@ const ERROR_CASES = [
   ['위도 범위', '- 좌표: 35.710054, 139.810714 (OpenStreetMap)', '- 좌표: 135.710054, 139.810714 (OpenStreetMap)', null, '좌표는'],
   ['도착 반경 단위', '- 도착 반경: 120m\n- 체류 범위: 반경 250m', '- 도착 반경: 120\n- 체류 범위: 반경 250m', null, '미터'],
   ['사진 형식', '- 사진: https://upload', '- 사진: http://upload', null, '사진은'],
+  ['구글맵 검색에 주소', '- 구글맵 검색: 浅草寺', '- 구글맵 검색: https://maps.google.com/?q=浅草寺', null, '검색어를 적습니다'],
+  ['구글맵 검색이 비어 있음', '- 구글맵 검색: 浅草寺', '- 구글맵 검색:', null, '검색어를 적어야'],
   ['단계 시각 순서', '## 13:30 스카이트리 전망대', '## 11:30 스카이트리 전망대', null, '앞 단계'],
   ['목록 형식이 아닌 줄', '- 할 일: 산책', '할 일: 산책', null, '목록 형식'],
   ['종류 빠짐', '- 종류: 식사\n', '', '## 12:00 점심', '"종류"가 없습니다'],

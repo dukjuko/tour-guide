@@ -117,6 +117,7 @@ test('단계 상세: 가이드, 확인 필요, 마감, 사진, 길찾기', async
   assert.match(body, /확인 필요 2개/);
   assert.match(body, /첫 번째 좌표\(도착 판정\) 기준/);
   assert.equal(await page.locator('figure img').count(), 1);
+  assert.equal(await page.locator('[data-test=map-search]').getAttribute('href'), 'https://www.google.com/maps/search/?api=1&query=%E6%B5%85%E8%8D%89%E5%AF%BA'); // 구글맵에서 사진·리뷰 보기
   await page.goto(`${base}#step/1-5`);
   const link = page.getByRole('link', { name: /길찾기/ });
   assert.match(await link.getAttribute('href'), /^https:\/\/www\.google\.com\/maps\/dir\//);

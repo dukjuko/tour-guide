@@ -12,6 +12,8 @@ const allSteps = (trip) => trip.days.flatMap((d) => d.steps);
 
 // 현재 위치에서 그곳까지 구글맵 길찾기 (Google Maps URLs, 키 불필요). 출발지를 비우면 구글맵이 현재 위치를 쓴다.
 export const directionsTo = (c) => `https://www.google.com/maps/dir/?api=1&destination=${c.lat}%2C${c.lng}`;
+// 구글맵에서 그 장소를 검색해 사진·리뷰를 본다 (Google Maps URLs, 키 불필요). 사진을 앱에 가져오지 않고 구글맵으로 넘긴다.
+export const mapSearchUrl = (query) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 
 // ── 공통 조각 ──
 
@@ -271,6 +273,8 @@ export function stepScreen(ctx, stepId) {
     !step.directions.length && step.judgeCoord
       ? el('a', { class: 'button', href: directionsTo(step.judgeCoord), target: '_blank', rel: 'noopener', 'data-test': 'directions-here' }, '여기로 길찾기 (현재 위치에서)') : null,
     step.coords.length ? el('a', { class: 'button secondary', href: `#map/${step.day}` }, '지도에서 보기') : null,
+    step.mapSearches.map((q) => el('a', { class: 'button secondary', href: mapSearchUrl(q.query), target: '_blank', rel: 'noopener', 'data-test': 'map-search' },
+      q.label ? `구글맵에서 보기: ${q.label}` : '구글맵에서 이 장소 보기 (사진·리뷰)')),
     section('정보',
       row('장소', step.place !== step.title ? step.place : null),
       row('출발', step.from), row('경유', step.via), row('도착', step.to), row('수단', step.means)),

@@ -11,7 +11,7 @@ const STEP_KEYS = {
   '종류': {}, '시각': {}, '마감': { multi: true }, '고정': {},
   '장소': {}, '장소 후보': { list: true }, '수단': {}, '경유': {},
   '출발 장소': {}, '도착 장소': {}, '좌표': { multi: true }, '도착 좌표': {},
-  '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '할 일': {},
+  '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '구글맵 검색': { multi: true }, '할 일': {},
   '가이드': { list: true }, '확인 필요': { list: true }, '사진': { multi: true },
 };
 
@@ -191,7 +191,7 @@ function makeStep(line, n, day, err) {
     kind: null, timing: null, deadlines: [], fixed: null,
     place: null, placeCandidates: [], means: null, via: null, from: null, to: null,
     coords: [], judgeCoord: null, arrivalRadius: null, stayRange: null,
-    directions: [], todo: null, guide: [], checks: [], photos: [], photoNote: null,
+    directions: [], mapSearches: [], todo: null, guide: [], checks: [], photos: [], photoNote: null,
     seen: {},
   };
 }
@@ -258,6 +258,12 @@ function readStepItem(line, n, step, err) {
     case '길찾기':
       if (!/^https:\/\/\S+$/.test(value)) err(n, '길찾기는 https로 시작하는 주소 하나여야 합니다.');
       else step.directions.push({ url: value, label });
+      break;
+    case '구글맵 검색':
+      // 구글맵에서 그 장소의 사진·리뷰를 열어 보는 검색어. 주소(URL)가 아니라 검색어를 적는다.
+      if (!value) err(n, '구글맵 검색에는 검색어를 적어야 합니다.');
+      else if (/^https?:/.test(value)) err(n, '구글맵 검색에는 주소(URL)가 아니라 검색어를 적습니다. 예: 一由そば 西日暮里');
+      else step.mapSearches.push({ query: value, label });
       break;
     case '사진': readPhoto(value, n, step, err); break;
     case '장소 후보':
