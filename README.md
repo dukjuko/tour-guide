@@ -1,0 +1,38 @@
+# 투어 진행 가이드
+
+- 프로젝트 이름: `tour-guide`
+- 시작일: 2026-12-11
+
+## 목적
+
+가족 일본 여행(3박 4일) 동안 가족 각자의 휴대폰에서, 미리 작성한 여행 계획표대로 진행되고 있는지 확인하고 길 안내를 돕는 웹 앱(PWA)이다. 자세한 설계는 [docs/plan.md](docs/plan.md)에 있다.
+
+## 완료 조건
+
+- [ ] 진행용 파일([docs/format.md](docs/format.md))을 불러와 지금·다음 단계와 단계 상세를 보여준다 (예시 파일과 실제 파일 모두)
+- [ ] 위치 판정, 고정 일정까지 여유 시간, 마감까지 남은 시간, 전날 밤 브리핑, 오늘 일정 안내 멈춤이 동작한다
+- [ ] GitHub Pages로 배포하고 가족 폰 세 대에 설치해, 인터넷 없이도 앱이 열린다
+- [ ] 집 근처 장소로 만든 작은 파일로 위치 판정과 배터리 소모를 실제로 확인한다
+- [ ] 출발 전에 실제 진행용 파일을 최종 검수하고 세 대에 불러온다
+
+## 범위
+
+- 포함: [docs/plan.md](docs/plan.md) "기능 정리"의 기능 11개
+- 제외: 서버·데이터베이스·폰 사이 동기화, 트레킹용 범용 기능(GPX 진행률 등), plan.md에서 뺀 기능
+
+## 실행과 확인
+
+아직 코드가 없다. 개발을 시작하면 로컬에서 띄우는 방법과 폰에서 확인하는 방법을 여기에 적는다.
+
+큰 데이터나 임시 결과가 필요하면 `.local/`에 둔다. `.local/`은 git-safe 백업에서 제외된다.
+
+## 현재 작업 메모
+
+현재 상태와 다음 행동은 [CONTEXT.md](CONTEXT.md)에 있다.
+
+## 운영과 이력
+
+- 저장소: `dukjuko/tour-guide` (공개). GitHub Pages 무료 배포에 공개 저장소가 필요해 비공개 작업 공간 저장소 `ai-workspace`와 따로 둔다.
+- 배포: GitHub Pages (아직 켜지 않음)
+- 진행용 파일 원본: 구글 드라이브의 별도 폴더. 개인 일정이라 이 저장소에는 두지 않는다.
+- 문서: [docs/plan.md](docs/plan.md) 설계, [docs/format.md](docs/format.md) 진행용 파일 형식, [docs/review-tokyo-plan.md](docs/review-tokyo-plan.md) 실제 계획 문서 검토와 좌표 확보 방법, [docs/review-generality-trekking.md](docs/review-generality-trekking.md) 범용성 검토

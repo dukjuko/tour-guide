@@ -1,0 +1,71 @@
+# Local-only scratch, datasets, weights and generated experiments at any depth.
+# Files here are NOT backed up by git-safe.
+.local/
+
+# Secrets. git-safe also applies its own independent filename deny-list.
+.env
+.env.*
+*.env
+.envrc
+.netrc
+.git-credentials
+.npmrc
+.pypirc
+.aws/
+.ssh/
+.gnupg/
+.kube/
+**/.config/gcloud/
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+*.tfstate
+*.tfvars
+credentials
+credentials.*
+secrets
+secrets.*
+tokens
+tokens.*
+service-account*.json
+service_account*.json
+
+# Reproducible dependencies, caches and build output.
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.next/
+.nuxt/
+build/
+dist/
+coverage/
+# Xcode, SwiftPM, CocoaPods, Gradle (git-safe의 dev/.gitignore와 같은 항목)
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.build/
+Pods/
+.gradle/
+.coverage
+htmlcov/
+.DS_Store
+.localized
+
+# Do not globally exclude CSV, PDF, images or notebooks: they can be deliverables.
+# Put large or temporary files under .local/ explicitly.
