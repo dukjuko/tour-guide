@@ -27,12 +27,8 @@
 
 ## 다음 행동
 
-1. 완료: 맥에서 개발 원본을 ai-workspace로 subtree 이관했다 (2026-12-11).
-   - 시작 전 `git status --short`는 비어 있었고 `git config core.hooksPath`는 `scripts/git_hooks`였다.
-   - `tour-guide` 원격을 등록하고 `git subtree add --prefix=projects/tour-guide tour-guide main`을 실행했다 (`--squash` 미사용).
-   - `git subtree split --prefix=projects/tour-guide`와 `git ls-remote tour-guide refs/heads/main`이 모두 `53879177e4f5ae3b4e211ae9f3f73a19e305eb6e`로 일치했다.
-   - 작업 공간에는 프로젝트 색인 파일이 없어 별도 목록 갱신은 필요하지 않았다.
-   - 남은 일: 변경 사항을 확인한 뒤 사용자 허락을 받고 ai-workspace를 push한다. 이후 공개 저장소 배포는 `git subtree push --prefix=projects/tour-guide tour-guide main`으로 한다.
+1. 완료: 개발 원본을 ai-workspace의 `projects/tour-guide/`로 subtree 이관하고(`--squash` 미사용), ai-workspace push와 공개 저장소 내보내기까지 마쳤다 (2026-12-11).
+   - 이후 공개 저장소 배포는 `git subtree push --prefix=projects/tour-guide tour-guide main`으로 하고, `git subtree split --prefix=projects/tour-guide`와 `git ls-remote tour-guide refs/heads/main`이 같은지 확인한다.
    - 맥 Git의 커밋 이메일이 공개 저장소에 드러나는 것은 괜찮다고 사용자가 정했다 (2026-12-11).
 2. 개발 1단계: 예시 파일로 진행용 파일 해석 코드와 형식 오류 표시를 만든다 ([docs/plan.md](docs/plan.md) 개발 단계). 시험 시나리오 표를 시험 코드로 옮길지, 시험 코드가 표를 직접 읽게 할지 이때 정한다.
 
