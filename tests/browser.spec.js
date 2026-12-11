@@ -232,3 +232,66 @@ test('점검 모드 흉내 위치로 판정한다 (D1)', async () => {
   assert.equal(await judgement(page), 'unavailable');
   await page.context().close();
 });
+
+test('지도: 그날 단계 점과 내 위치, 점을 누르면 상세와 길찾기', async () => {
+  const page = await openAt('2030-01-01T10:45', { point: 'K290', accuracy: 20 });
+  await loadSample(page);
+  await page.goto(`${base}#map`);
+  await page.locator('[data-test=map] .leaflet-container, [data-test=map].leaflet-container').first().waitFor();
+  // 1일차 좌표: S1, S2, S3(도착 판정 + 센소지 본당), S5 = 점 5개 + 내 위치 점 1개 (정확도 원은 누를 수 없어 세지 않음)
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] path.leaflet-interactive').length >= 6);
+  assert.equal(await page.locator('[data-test=map] path.leaflet-interactive').count(), 6);
+  assert.match(await text(page, '.leaflet-control-attribution'), /OpenStreetMap/);
+  assert.match(await text(page, '[data-test=map-current]'), /지금: 10:30 아사쿠사/);
+  assert.equal(await page.locator('.leaflet-tooltip-pane > *').count(), 0); // 지도 위에 늘 떠 있는 이름표 없음
+  await page.getByRole('link', { name: '2일차' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] path.leaflet-interactive').length === 3); // S7, S8 + 내 위치
+  assert.equal(await page.locator('[data-test=map-current]').count(), 0); // 2일차에는 지금 단계가 없다
+  await page.context().close();
+});
+
+test('지도 점의 팝업에서 상세와 길찾기', async () => {
+  const page = await openAt('2030-01-02T09:10');
+  await loadSample(page);
+  await page.goto(`${base}#map/2`);
+  await page.waitForFunction(() => window.L && document.querySelectorAll('[data-test=map] path.leaflet-interactive').length === 2);
+  await page.locator('[data-test=map] path.leaflet-interactive').first().click({ force: true });
+  await page.locator('.popup').waitFor();
+  assert.match(await page.locator('.popup a', { hasText: '여기로 길찾기' }).getAttribute('href'), /destination=35\.681151%2C139\.765977/);
+  await page.locator('.popup a', { hasText: '상세 보기' }).click();
+  await page.locator('[data-test=step]').waitFor();
+  await page.context().close();
+});
+
+test('점검 모드: 지도에서 고른 위치로 판정한다', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await loadSample(page);
+  await page.locator('[data-test=inspect-toggle]').check();
+  await page.locator('[data-test=inspect-location-mode]').selectOption('pick');
+  assert.match(await text(page, '[data-test=inspect-banner]'), /지도 탭에서 위치를 고르세요/);
+  await page.goto(`${base}#map/1`);
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] path.leaflet-interactive').length >= 5);
+  const box = await page.locator('[data-test=map]').boundingBox();
+  const tabs = await page.locator('nav.tabs').boundingBox();
+  assert.ok(box.y + box.height <= tabs.y, '지도가 아래 탭에 가리지 않는다');
+  await page.mouse.click(box.x + box.width - 30, box.y + 60); // 오른쪽 위, 점과 확대 버튼이 없는 곳
+  await page.locator('[data-test=inspect-banner]', { hasText: '지도에서 고른 위치' }).waitFor();
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] path.leaflet-interactive').length === 6); // 내 위치가 지도에 생김
+  await page.goto(`${base}#home`);
+  assert.ok(['notYet', 'arrived'].includes(await judgement(page)));
+  await page.context().close();
+});
+
+test('정보: 공통 정보와 숙소로 돌아가기, 단계 상세의 여기로 길찾기', async () => {
+  const page = await openAt('2030-01-01T10:45');
+  await loadSample(page);
+  await page.goto(`${base}#info`);
+  await page.locator('[data-test=lodging]').waitFor();
+  assert.match(await page.locator('[data-test=go-lodging]').getAttribute('href'), /destination=35\.714019%2C139\.773929&travelmode=transit$/);
+  const body = await text(page, 'main');
+  assert.match(body, /비상 연락처[\s\S]*경찰 110/);
+  assert.doesNotMatch(body, /좌표:/); // 숙소 좌표 줄은 길찾기 버튼으로 대신한다
+  await page.goto(`${base}#step/1-1`); // 길찾기 줄이 없는 단계
+  assert.match(await page.locator('[data-test=directions-here]').getAttribute('href'), /destination=35\.714019%2C139\.773929$/);
+  await page.context().close();
+});

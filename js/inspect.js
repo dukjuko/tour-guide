@@ -7,6 +7,7 @@ const METERS_PER_DEGREE_LAT = (6371000 * Math.PI) / 180; // geo.js의 하버사�
 export const LOCATION_MODES = {
   real: '실제 위치',
   step: '단계 위치로 이동',
+  pick: '지도에서 고른 위치',
   unavailable: '위치를 받지 못함',
   denied: '위치 권한 없음',
 };
@@ -15,7 +16,7 @@ function defaults() {
   return {
     enabled: false,
     clock: null, // { base: 흉내 시각(ms), anchor: 그 값을 정한 실제 시각(ms) }. null이면 실제 시각
-    location: { mode: 'real', stepId: null, north: 0, accuracy: 20 },
+    location: { mode: 'real', stepId: null, north: 0, accuracy: 20, lat: null, lng: null },
   };
 }
 
@@ -52,8 +53,9 @@ export function fastForward(inspect, deltaMs, realNow = Date.now()) {
  */
 export function simulatedLocation(inspect, trip) {
   if (!inspect.enabled || inspect.location.mode === 'real') return null;
-  const { mode, stepId, north, accuracy } = inspect.location;
+  const { mode, stepId, north, accuracy, lat, lng } = inspect.location;
   if (mode === 'unavailable' || mode === 'denied') return { error: mode };
+  if (mode === 'pick') return lat === null ? null : { lat, lng, accuracy: Number(accuracy) };
   const step = trip?.days.flatMap((d) => d.steps).find((s) => s.id === stepId);
   if (!step?.judgeCoord) return null;
   return { lat: step.judgeCoord.lat + Number(north) / METERS_PER_DEGREE_LAT, lng: step.judgeCoord.lng, accuracy: Number(accuracy) };

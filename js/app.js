@@ -4,7 +4,7 @@ import { parseTrip } from './trip-format.js';
 import { findPosition, localParts, judgeLocation } from './progress.js';
 import { loadInspect, saveInspect, nowMs, setClock, fastForward, simulatedLocation } from './inspect.js';
 import { el } from './dom.js';
-import { inspectBanner, tabBar, homeScreen, timelineScreen, stepScreen, settingsScreen } from './screens.js';
+import { inspectBanner, tabBar, homeScreen, timelineScreen, stepScreen, settingsScreen, mapScreen, infoScreen } from './screens.js';
 
 const STORAGE_KEY = 'tour-guide.trip';
 const DEFAULT_TZ = 'Asia/Tokyo';
@@ -77,7 +77,8 @@ const actions = {
 
 function parseRoute() {
   const [name, arg] = location.hash.replace(/^#/, '').split('/');
-  if (name === 'timeline') return { name, day: arg ? Number(arg) : null };
+  if (name === 'timeline' || name === 'map') return { name, day: arg ? Number(arg) : null };
+  if (name === 'info') return { name };
   if (name === 'step') return { name, id: arg };
   if (name === 'settings') return { name };
   return { name: 'home' };
@@ -96,6 +97,8 @@ function render() {
   ctx.judged = ctx.pos ? judgeLocation(ctx.pos, ctx.location) : null;
   const route = parseRoute();
   const screen = route.name === 'timeline' ? timelineScreen(ctx, route.day)
+    : route.name === 'map' ? mapScreen(ctx, route.day)
+    : route.name === 'info' ? infoScreen(ctx)
     : route.name === 'step' ? stepScreen(ctx, route.id)
       : route.name === 'settings' ? settingsScreen(ctx)
         : homeScreen(ctx);

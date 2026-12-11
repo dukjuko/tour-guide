@@ -29,11 +29,11 @@
 앱에는 빌드 과정과 외부 패키지가 없다. Node 24로 시험하고, 화면은 정적 파일 서버로 띄운다.
 
 - 자동 시험: `npm test` (`node --test`, 외부 패키지 없음. 진행용 파일 해석, 형식 오류, 시나리오 표의 지금 단계, 점검 모드 계산)
-- 화면 시험: `npm install` 한 번 뒤 `npm run test:browser` (Playwright가 맥에 설치된 Chrome을 헤드리스로 띄움. 시각은 Playwright 시계로 흉내)
+- 화면 시험: `npm install` 한 번 뒤 `npm run test:browser` (Playwright가 맥에 설치된 Chrome을 헤드리스로 띄움. 시각·위치는 Playwright로 흉내 내고, 지도 타일과 사진 같은 바깥 주소는 막는다)
 - 화면: `python3 -m http.server 8000` 뒤 브라우저에서 `http://localhost:8000/` 를 열고, 설정 탭에서 `examples/sample-trip.md`를 불러온다. 점검 모드도 설정 탭에 있다. ES 모듈을 쓰므로 `index.html`을 파일로 직접 열면 동작하지 않는다.
 - 폰에서 확인하는 방법은 6단계(GitHub Pages 배포) 때 적는다.
 
-코드 위치: 진행용 파일 해석 `js/trip-format.js`, 지금 단계 고르기와 시각 계산 `js/progress.js`, 점검 모드 `js/inspect.js`, 화면 `js/screens.js`, 상태·주소 이동 `js/app.js`, 시험 `tests/`.
+코드 위치: 진행용 파일 해석 `js/trip-format.js`, 지금 단계 고르기와 시각 계산 `js/progress.js`, 점검 모드 `js/inspect.js`, 지도 `js/map.js`(Leaflet 1.9.4는 `lib/leaflet/`, BSD-2 라이선스 파일 포함, npm 등록 무결성 값으로 확인해 복사), 화면 `js/screens.js`, 상태·주소 이동 `js/app.js`, 시험 `tests/`.
 
 큰 데이터나 임시 결과가 필요하면 `.local/`에 둔다. `.local/`은 git-safe 백업에서 제외된다.
 

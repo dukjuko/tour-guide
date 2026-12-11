@@ -3,11 +3,15 @@
 import { el } from './dom.js';
 import { daysBetween, zonedEpoch, judgeRange } from './progress.js';
 import { LOCATION_MODES, simulatedLocation } from './inspect.js';
+import { mapElement } from './map.js';
 
 const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 const dayLabel = (day) => `${day.number}일차 · ${shortDate(day.date)} (${day.weekday})`;
 const stepTime = (step) => step.time ?? '시각 미정';
 const allSteps = (trip) => trip.days.flatMap((d) => d.steps);
+
+// 현재 위치에서 그곳까지 구글맵 길찾기 (Google Maps URLs, 키 불필요). 출발지를 비우면 구글맵이 현재 위치를 쓴다.
+export const directionsTo = (c) => `https://www.google.com/maps/dir/?api=1&destination=${c.lat}%2C${c.lng}`;
 
 // ── 공통 조각 ──
 
@@ -19,6 +23,7 @@ export function inspectBanner(ctx) {
     const step = ctx.trip && allSteps(ctx.trip).find((s) => s.id === loc.stepId);
     where = step ? `${step.title}에서 북쪽 ${loc.north}m, 정확도 ${loc.accuracy}m` : '단계를 고르세요';
   }
+  if (loc.mode === 'pick') where = loc.lat === null ? '지도 탭에서 위치를 고르세요' : `지도에서 고른 위치, 정확도 ${loc.accuracy}m`;
   return el('div', { class: 'banner', 'data-test': 'inspect-banner' },
     el('strong', {}, '점검 모드'), ` ${ctx.local.date} ${ctx.local.time} · 위치: ${where}`);
 }
@@ -28,6 +33,8 @@ export function tabBar(route) {
   return el('nav', { class: 'tabs' },
     tab('#home', '홈', route.name === 'home'),
     tab('#timeline', '일정', route.name === 'timeline' || route.name === 'step'),
+    tab('#map', '지도', route.name === 'map'),
+    tab('#info', '정보', route.name === 'info'),
     tab('#settings', '설정', route.name === 'settings'),
   );
 }
@@ -183,6 +190,9 @@ export function stepScreen(ctx, stepId) {
       step.fixed ? el('div', { class: 'tag' }, `고정: ${step.fixed.reason || '시간을 맞춰야 해요'}`) : null,
       step.deadlines.map((d) => el('div', { class: 'tag' }, `마감 ${d.time} (${d.label})`))),
     step.directions.map((d) => el('a', { class: 'button', href: d.url, target: '_blank', rel: 'noopener' }, d.label ? `길찾기 (${d.label})` : '길찾기')),
+    !step.directions.length && step.judgeCoord
+      ? el('a', { class: 'button', href: directionsTo(step.judgeCoord), target: '_blank', rel: 'noopener', 'data-test': 'directions-here' }, '여기로 길찾기 (현재 위치에서)') : null,
+    step.coords.length ? el('a', { class: 'button secondary', href: `#map/${step.day}` }, '지도에서 보기') : null,
     section('정보',
       row('장소', step.place !== step.title ? step.place : null),
       row('출발', step.from), row('경유', step.via), row('도착', step.to), row('수단', step.means), row('할 일', step.todo)),
@@ -261,11 +271,71 @@ function inspectSection(ctx) {
     el('h3', {}, '위치 흉내'),
     mode,
     loc.mode === 'step' ? [stepPick, el('div', { class: 'inline' }, num('north', '북쪽으로 (m)'), num('accuracy', '위치 정확도 (m)'))] : null,
+    loc.mode === 'pick' ? [el('p', { class: 'muted' }, '지도 탭에서 지도를 누르면 그곳이 흉내 위치가 돼요.'), num('accuracy', '위치 정확도 (m)')] : null,
     sim && !sim.error ? el('p', { class: 'muted' }, `흉내 위치: ${sim.lat.toFixed(6)}, ${sim.lng.toFixed(6)}`) : null,
-    el('p', { class: 'muted' }, '흉내 위치를 쓰는 동안에는 실제 위치를 받지 않아요. 지도에서 고르기는 4단계(지도)에서 더해요.'),
+    el('p', { class: 'muted' }, '흉내 위치를 쓰는 동안에는 실제 위치를 받지 않아요.'),
   );
 }
 
 export function settingsScreen(ctx) {
   return [fileSection(ctx), inspectSection(ctx)];
+}
+
+// ── 지도 ──
+
+export function mapScreen(ctx, dayNumber) {
+  if (!ctx.trip) return homeScreen(ctx);
+  const { trip, pos, location, inspect, actions } = ctx;
+  const day = trip.days.find((d) => d.number === dayNumber) ?? pos.day ?? trip.days[0];
+  const points = [];
+  for (const s of day.steps) {
+    for (const c of s.coords) {
+      const main = c === s.judgeCoord;
+      points.push({
+        lat: c.lat, lng: c.lng, main, current: main && s === pos.current,
+        popup: () => el('div', { class: 'popup' },
+          el('strong', {}, s.title), el('br'), `${stepTime(s)}${c.name && !main ? ` · ${c.name}` : ''}`, el('br'),
+          el('a', { href: `#step/${s.id}` }, '상세 보기'), ' · ',
+          el('a', { href: directionsTo(c), target: '_blank', rel: 'noopener' }, '여기로 길찾기')),
+      });
+    }
+  }
+  const me = location && !location.error ? location : null;
+  const picking = inspect.enabled && inspect.location.mode === 'pick';
+  return [
+    el('nav', { class: 'day-tabs' }, trip.days.map((d) =>
+      el('a', { href: `#map/${d.number}`, class: d === day ? 'active' : null }, `${d.number}일차`))),
+    picking ? el('div', { class: 'banner-inline' }, '점검 모드: 지도를 누르면 그곳이 흉내 위치가 돼요.') : null,
+    pos.day === day && pos.current ? el('p', { class: 'small map-current', 'data-test': 'map-current' }, `지금: ${stepTime(pos.current)} ${pos.current.title}`) : null,
+    mapElement({
+      points, me, fitKey: `day-${day.number}`,
+      onPick: picking ? (c) => actions.updateInspect((i) => { i.location.lat = c.lat; i.location.lng = c.lng; }) : null,
+    }),
+    el('p', { class: 'muted small' }, points.length
+      ? '파란 점: 단계 도착 위치(흰 테두리의 큰 점: 지금 단계), 회색 점: 함께 보는 곳, 초록 점: 내 위치. 점을 누르면 이름, 상세, 길찾기.'
+      : '이날 단계에는 좌표가 없어요.'),
+    me ? null : el('p', { class: 'muted small' }, '내 위치는 아직 없어요. 홈에서 "위치 새로 고침"을 눌러 보세요.'),
+  ];
+}
+
+// ── 공통 정보 ──
+
+// 숙소가 바뀌는 여행이면 오늘 일차에 맞는 숙소 좌표를 고른다.
+function lodgingFor(trip, dayNumber) {
+  return trip.lodging.find((l) => !l.days || (dayNumber && l.days.from <= dayNumber && dayNumber <= l.days.to)) ?? trip.lodging[0];
+}
+
+export function infoScreen(ctx) {
+  if (!ctx.trip) return homeScreen(ctx);
+  const { trip, pos } = ctx;
+  const lodging = lodgingFor(trip, pos.day?.number ?? null);
+  return trip.common.map((part) => {
+    const lodgingPart = part.title === '숙소';
+    const items = part.items.filter((it) => !(lodgingPart && it.text.startsWith('좌표')));
+    return el('section', { class: 'card', 'data-test': lodgingPart ? 'lodging' : null },
+      el('h2', {}, part.title),
+      lodgingPart && lodging
+        ? el('a', { class: 'button', href: `${directionsTo(lodging)}&travelmode=transit`, target: '_blank', rel: 'noopener', 'data-test': 'go-lodging' }, '숙소로 돌아가기 (현재 위치에서)') : null,
+      items.length ? el('ul', {}, items.map((it) => el('li', {}, it.text, it.sub.length ? el('ul', {}, it.sub.map((t) => el('li', {}, t))) : null))) : null);
+  });
 }
