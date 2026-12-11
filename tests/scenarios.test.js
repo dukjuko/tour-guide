@@ -1,12 +1,12 @@
 // docs/test-scenarios.md 시나리오 시험의 틀.
 // 표를 읽을 수 있는지, 표의 기호·위치 점·거리가 예시 파일과 맞는지 확인하고,
-// 만들어진 판정부터 시나리오별로 시험한다. 지금 단계(시각)는 2단계, 위치 판정은 3단계, 마감·여유 시간·내일 카드·안내 멈춤은 5단계.
+// 시나리오별로 지금 단계, 위치 판정, "그 밖에" 칸(다음 단계, 도착 표시, 마감, 여유 시간, 내일 카드)을 시험한다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseTrip } from '../js/trip-format.js';
 import { distanceMeters } from '../js/geo.js';
-import { findPosition, judgeLocation } from '../js/progress.js';
+import { findPosition, judgeLocation, timeInfo } from '../js/progress.js';
 import { readTables, readPoints, readStepSymbols, readScenarios, readPauseSteps } from './scenario-table.js';
 
 const trip = parseTrip(readFileSync(new URL('../examples/sample-trip.md', import.meta.url), 'utf8'));
@@ -75,29 +75,62 @@ function locationOf(s) {
   return { ...points[s.position], accuracy: s.accuracy };
 }
 
-// "그 밖에" 칸 중 지금 만들어진 판정으로 확인할 수 있는 것: 다음 단계, 여행 전·끝, 다음 단계 장소에 도착함
+// "그 밖에" 칸의 확인. p: findPosition, j: judgeLocation, t: timeInfo 결과
 const arrivedAt = (symbol) => (p, j) => assert.equal(j.nextArrived?.id ?? null, symbol ? stepOf(symbol).id : null);
+const nextIs = (symbol) => (p) => assert.equal(p.next?.id, stepOf(symbol).id);
+const deadline = (minutes) => (p, j, t) => {
+  assert.equal(t.deadlines.length, 1, '마감 표시');
+  assert.ok(t.deadlines[0].label.startsWith('본당'));
+  assert.equal(t.deadlines[0].minutes, minutes);
+};
+const slack = (symbol, minutes) => (p, j, t) => {
+  if (symbol === null) return assert.equal(t.slack, null, '여유 시간 없음');
+  assert.equal(t.slack?.step.id, stepOf(symbol).id, '여유 시간 대상');
+  assert.equal(t.slack.minutes, minutes);
+};
+const tomorrow = (dayNumber, notes, firstTime) => (p, j, t) => {
+  if (dayNumber === null) return assert.equal(t.tomorrow, null, '내일 카드 없음');
+  assert.equal(t.tomorrow?.day.number, dayNumber, '내일 카드');
+  assert.ok(t.tomorrow.day.summary, '요약');
+  assert.equal(t.tomorrow.day.notes.length, notes, '날짜 메모 수');
+  assert.equal(t.tomorrow.firstTime, firstTime, '첫 출발');
+};
+const all = (...checks) => (...args) => checks.forEach((c) => c(...args));
+const phase = (name) => (p) => assert.equal(p.phase, name);
+
 const EXTRA = {
-  A1: (p) => assert.equal(p.next?.id, stepOf('S1').id),
-  A7: (p) => assert.equal(p.next?.id, stepOf('S6').id),
-  A8: (p) => assert.equal(p.next?.id, stepOf('S6').id),
+  A1: nextIs('S1'),
+  A7: all(nextIs('S6'), tomorrow(2, 2, '08:30')),
+  A8: all(nextIs('S6'), tomorrow(2, 2, '08:30')),
   B3: arrivedAt('S3'),
   B4: arrivedAt(null),
+  B5: deadline(375),
+  B6: deadline(375),
+  C2: deadline(375),
   C3: arrivedAt(null),
+  C5: deadline(375),
+  C6: deadline(375),
   D1: arrivedAt('S2'),
-  D2: arrivedAt('S5'),
-  D3: arrivedAt('S5'),
+  D2: all(arrivedAt('S5'), slack('S5', 50)),
+  D3: all(arrivedAt('S5'), deadline(330)),
   D4: arrivedAt(null),
-  F1: (p) => assert.equal(p.phase, 'before'),
-  F2: (p) => assert.equal(p.phase, 'before'),
-  F5: (p) => assert.equal(p.phase, 'after'),
-  H1: (p) => assert.equal(p.next?.id, stepOf('S7').id),
-  H3: arrivedAt('S8'),
-  H4: arrivedAt(null),
+  E1: slack(null),
+  E2: slack('S5', 60),
+  E3: slack('S5', 1),
+  E4: slack(null),
+  F1: all(phase('before'), tomorrow(null)),
+  F2: all(phase('before'), tomorrow(1, 1, '09:00')),
+  F3: tomorrow(null),
+  F4: tomorrow(null),
+  F5: phase('after'),
+  H1: all(nextIs('S7'), slack(null)),
+  H2: slack('S9', 60),
+  H3: all(arrivedAt('S8'), slack('S9', 50)),
+  H4: all(arrivedAt(null), slack('S9', 50)),
+  H5: slack('S9', 30),
+  H6: slack('S9', 30),
+  H7: slack(null),
 };
-
-// 마감·여유 시간·내일 카드는 5단계에서 만든다. 그때 이 목록의 todo를 EXTRA로 옮긴다.
-const LATER = ['A7', 'A8', 'B5', 'B6', 'C2', 'C5', 'C6', 'D2', 'D3', 'E1', 'E2', 'E3', 'E4', 'F1', 'F2', 'F3', 'F4', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7'];
 
 for (const s of scenarios) {
   test(`${s.id} ${s.at} ${s.position} ${s.accuracy ?? '-'}m → ${s.current ?? '없음'} / ${s.judgement}`, () => {
@@ -107,13 +140,42 @@ for (const s of scenarios) {
     assert.ok(s.judgement in JUDGEMENT_LABEL, `표의 위치 판정 "${s.judgement}"`);
     const j = judgeLocation(p, locationOf(s));
     assert.equal(j.judgement, JUDGEMENT_LABEL[s.judgement], '위치 판정');
-    EXTRA[s.id]?.(p, j);
+    EXTRA[s.id]?.(p, j, timeInfo(trip, p, { date, time }));
   });
-  if (LATER.includes(s.id)) test.todo(`${s.id} 그 밖에: ${s.extra}`);
 }
 
-test('G4: 날짜가 넘어가면 지금 단계 없이 다음 단계로 S7', () => {
-  const p = findPosition(trip, { date: '2030-01-02', time: '00:00' });
+test('"그 밖에" 칸이 있는 시나리오는 모두 확인 코드가 있다', () => {
+  // A4, B1, C1은 판정 이유를 적은 설명만 있다 (위치 판정 칸에서 이미 확인한다).
+  const EXPLANATION_ONLY = ['A4', 'B1', 'C1'];
+  const missing = scenarios.filter((s) => s.extra && !EXTRA[s.id] && !EXPLANATION_ONLY.includes(s.id)).map((s) => s.id);
+  assert.deepEqual(missing, []);
+});
+
+// G. 오늘 일정 안내 멈춤: 차례로 이어서. 멈춘 날짜만 폰에 저장한다.
+test('G1~G4: 안내 멈춤은 그날만, 다음 날 자동으로 풀린다', () => {
+  const at = (date, time) => ({ date, time });
+  let local = at('2030-01-01', '11:00');
+  const pausedDate = local.date; // G1 멈춤 누름
+  let p = findPosition(trip, local);
+  let t = timeInfo(trip, p, local, pausedDate);
+  assert.equal(t.paused, true);
+  assert.deepEqual(t.deadlines, []);
+
+  local = at('2030-01-01', '12:40'); // G2: 다시 열어도 멈춤 유지, 여유 시간 없음
+  p = findPosition(trip, local);
+  t = timeInfo(trip, p, local, pausedDate);
+  assert.equal(t.paused, true);
+  assert.equal(t.slack, null);
+
+  t = timeInfo(trip, p, local, null); // G3: 다시 시작하면 D2와 같다
+  assert.equal(t.paused, false);
+  assert.equal(t.slack.minutes, 50);
+
+  local = at('2030-01-02', '00:00'); // G4: 1일차에 멈춘 채로 날짜가 넘어감
+  p = findPosition(trip, local);
+  t = timeInfo(trip, p, local, '2030-01-01');
+  assert.equal(t.paused, false);
   assert.equal(p.current, null);
   assert.equal(p.next.id, stepOf('S7').id);
 });
+

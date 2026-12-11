@@ -115,3 +115,13 @@ select { width: 100%; margin-bottom: 8px; }
 .banner-inline { background: var(--warn); color: #2b2000; padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; font-size: 15px; }
 .small { font-size: 15px; }
 .button.secondary { background: var(--line); color: var(--text); }
+
+/* 마감, 여유 시간, 내일 카드, 안내 멈춤 */
+.deadline { margin-top: 6px; font-weight: 700; color: var(--warn); }
+.deadline.passed { color: var(--muted); font-weight: 400; }
+.slack { outline: 2px solid var(--warn); }
+.slack .card-label { color: var(--warn); }
+.slack-text { font-size: 21px; font-weight: 700; }
+.tomorrow .card-label { color: #c8a2ff; }
+.tomorrow p { margin: 4px 0; }
+.paused { outline: 2px solid var(--muted); }

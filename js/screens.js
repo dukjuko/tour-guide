@@ -1,7 +1,7 @@
 // 화면: 홈, 타임라인(일정), 단계 상세, 설정. 각 함수는 ctx를 받아 화면 요소를 돌려준다.
 // ctx: { trip, saved, rejected, inspect, tz, local, pos, actions }
 import { el } from './dom.js';
-import { daysBetween, zonedEpoch, judgeRange } from './progress.js';
+import { daysBetween, zonedEpoch, judgeRange, formatMinutes } from './progress.js';
 import { LOCATION_MODES, simulatedLocation } from './inspect.js';
 import { mapElement } from './map.js';
 
@@ -59,7 +59,13 @@ function arrivalDetails(step) {
   ];
 }
 
-function stepCard(step, label, { current = false, judgement = null, location = null } = {}) {
+// 마감까지 남은 시간 (기능 8). 예측 경고는 하지 않는다.
+function deadlineLines(deadlines) {
+  return deadlines.map((d) => el('div', { class: `deadline${d.minutes <= 0 ? ' passed' : ''}`, 'data-test': 'deadline' },
+    d.minutes > 0 ? `${d.label} ${d.time}까지 ${formatMinutes(d.minutes)}` : `${d.label} ${d.time} 지남`));
+}
+
+function stepCard(step, label, { current = false, judgement = null, location = null, deadlines = [] } = {}) {
   return el('a', { class: `card step-card${current ? ' current' : ''}`, href: `#step/${step.id}`, 'data-test': label === '지금' ? 'current' : 'next' },
     judgementBadge(judgement, location, step),
     el('div', { class: 'card-label' }, label),
@@ -69,6 +75,7 @@ function stepCard(step, label, { current = false, judgement = null, location = n
     step.placeCandidates.length ? el('div', { class: 'muted' }, `장소 후보 ${step.placeCandidates.length}곳`) : null,
     step.means ? el('div', { class: 'muted' }, step.means) : null,
     step.todo ? el('div', {}, step.todo) : null,
+    deadlineLines(deadlines),
     judgement === 'arrived' ? arrivalDetails(step) : null,
   );
 }
@@ -96,6 +103,34 @@ function locationBar(ctx) {
 
 // ── 홈 ──
 
+// 다음 고정 일정까지 여유 시간 (기능 7). 60분 안일 때만 timeInfo가 돌려준다.
+function slackCard(slack) {
+  if (!slack) return null;
+  return el('a', { class: 'card slack', href: `#step/${slack.step.id}`, 'data-test': 'slack' },
+    el('div', { class: 'card-label' }, '고정 일정'),
+    el('div', { class: 'slack-text' }, `${slack.step.time} ${slack.step.title}까지 ${formatMinutes(slack.minutes)}`),
+    slack.step.fixed.reason ? el('div', { class: 'muted' }, slack.step.fixed.reason) : null);
+}
+
+// 전날 밤 브리핑 (기능 9): 저녁 6시 이후 지금 단계 아래에 붙는다.
+function tomorrowCard(tomorrow) {
+  if (!tomorrow) return null;
+  const { day, firstTime } = tomorrow;
+  return el('a', { class: 'card tomorrow', href: `#timeline/${day.number}`, 'data-test': 'tomorrow' },
+    el('div', { class: 'card-label' }, `내일 · ${dayLabel(day)}`),
+    el('div', { class: 'step-title' }, day.title),
+    day.summary ? el('p', {}, day.summary) : null,
+    firstTime ? el('p', {}, `첫 출발 ${firstTime}`) : null,
+    day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null);
+}
+
+function pausedCard(ctx) {
+  return el('section', { class: 'card paused', 'data-test': 'paused' },
+    el('h2', {}, '오늘 일정 안내 멈춤'),
+    el('p', { class: 'muted' }, '지금 할 일과 남은 시간을 보여주지 않아요. 내일이 되면 자동으로 다시 안내해요.'),
+    el('button', { type: 'button', class: 'button', 'data-test': 'resume', onclick: () => ctx.actions.setPaused(null) }, '다시 시작'));
+}
+
 export function homeScreen(ctx) {
   if (!ctx.trip) {
     return el('section', { class: 'card' },
@@ -111,7 +146,8 @@ export function homeScreen(ctx) {
       el('section', { class: 'card', 'data-test': 'phase' },
         el('h2', {}, '여행 전'),
         el('p', {}, `${dayLabel(first)} 출발까지 ${n}일 남았어요.`)),
-      pos.next ? stepCard(pos.next, '첫 단계') : null,
+      tomorrowCard(ctx.time.tomorrow),
+      pos.next && !ctx.time.tomorrow ? stepCard(pos.next, '첫 단계') : null,
     ];
   }
   if (pos.phase === 'after') {
@@ -120,22 +156,27 @@ export function homeScreen(ctx) {
   if (pos.phase === 'gap') {
     return [
       el('section', { class: 'card', 'data-test': 'phase' }, el('h2', {}, '오늘은 일정이 없어요')),
-      pos.next ? stepCard(pos.next, '다음 일정') : null,
+      tomorrowCard(ctx.time.tomorrow),
+      pos.next && !ctx.time.tomorrow ? stepCard(pos.next, '다음 일정') : null,
     ];
   }
   const { day, current, next } = pos;
   const { judgement, nextArrived } = ctx.judged;
+  const head = el('section', { class: 'day-head' },
+    el('div', { class: 'muted' }, dayLabel(day)),
+    el('h2', {}, day.title),
+    day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null);
+  if (ctx.time.paused) return [head, pausedCard(ctx), tomorrowCard(ctx.time.tomorrow)];
   return [
-    el('section', { class: 'day-head' },
-      el('div', { class: 'muted' }, dayLabel(day)),
-      el('h2', {}, day.title),
-      day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null),
+    head,
+    slackCard(ctx.time.slack),
     current
-      ? stepCard(current, '지금', { current: true, judgement, location: ctx.location })
+      ? stepCard(current, '지금', { current: true, judgement, location: ctx.location, deadlines: ctx.time.deadlines })
       : el('section', { class: 'card', 'data-test': 'current' }, el('div', { class: 'card-label' }, '지금'), el('p', {}, '오늘 첫 단계 전이에요.')),
     nextArrived ? nextArrivedCard(nextArrived) : null,
     next && next !== nextArrived ? stepCard(next, '다음') : null,
     !next ? el('section', { class: 'card muted', 'data-test': 'next' }, '오늘 남은 단계가 없어요.') : null,
+    tomorrowCard(ctx.time.tomorrow),
     locationBar(ctx),
   ];
 }
@@ -146,7 +187,8 @@ export function timelineScreen(ctx, dayNumber) {
   if (!ctx.trip) return homeScreen(ctx);
   const { trip, pos, local } = ctx;
   const day = trip.days.find((d) => d.number === dayNumber) ?? pos.day ?? trip.days[0];
-  const currentIndex = pos.day === day && pos.current ? day.steps.indexOf(pos.current) : -1;
+  // 안내를 멈춘 날에는 지금 단계를 강조하지 않는다 (규칙 6)
+  const currentIndex = pos.day === day && pos.current && !ctx.time.paused ? day.steps.indexOf(pos.current) : -1;
   const isPast = (i) => day.date < local.date || (day.date === local.date && i < currentIndex);
   return [
     el('nav', { class: 'day-tabs' }, trip.days.map((d) =>
@@ -157,6 +199,7 @@ export function timelineScreen(ctx, dayNumber) {
       day.summary ? el('p', {}, day.summary) : null,
       day.options.length ? el('ul', { class: 'notes' }, day.options.map((o) => el('li', {}, `선택안 (${o.label}): ${o.text}`))) : null,
       day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null),
+    day.date === local.date ? pauseButton(ctx) : null,
     el('ol', { class: 'timeline', 'data-test': 'timeline' }, day.steps.map((s, i) =>
       el('li', { class: [isPast(i) ? 'past' : '', i === currentIndex ? 'current' : ''].join(' ').trim() || null },
         el('a', { href: `#step/${s.id}` },
@@ -164,6 +207,16 @@ export function timelineScreen(ctx, dayNumber) {
           el('span', { class: 'step-title' }, s.title),
           el('span', { class: 'muted kind' }, s.kind ?? ''))))),
   ];
+}
+
+// 오늘 일정 안내 멈춤 / 다시 시작 (기능 10). 실수로 누르지 않게 멈출 때만 한 번 묻는다.
+function pauseButton(ctx) {
+  if (ctx.time.paused) {
+    return el('button', { type: 'button', class: 'button secondary', 'data-test': 'resume', onclick: () => ctx.actions.setPaused(null) }, '오늘 일정 안내 다시 시작');
+  }
+  return el('button', { type: 'button', class: 'button secondary', 'data-test': 'pause', onclick: () => {
+    if (confirm('오늘 일정 안내를 멈출까요? 지금 할 일과 남은 시간이 오늘은 보이지 않고, 내일 자동으로 다시 안내해요.')) ctx.actions.setPaused(ctx.local.date);
+  } }, '오늘 일정 안내 멈춤');
 }
 
 // ── 단계 상세 ──
@@ -287,12 +340,13 @@ export function mapScreen(ctx, dayNumber) {
   if (!ctx.trip) return homeScreen(ctx);
   const { trip, pos, location, inspect, actions } = ctx;
   const day = trip.days.find((d) => d.number === dayNumber) ?? pos.day ?? trip.days[0];
+  const current = ctx.time.paused ? null : pos.current; // 안내를 멈춘 날에는 지금 단계를 표시하지 않는다
   const points = [];
   for (const s of day.steps) {
     for (const c of s.coords) {
       const main = c === s.judgeCoord;
       points.push({
-        lat: c.lat, lng: c.lng, main, current: main && s === pos.current,
+        lat: c.lat, lng: c.lng, main, current: main && s === current,
         popup: () => el('div', { class: 'popup' },
           el('strong', {}, s.title), el('br'), `${stepTime(s)}${c.name && !main ? ` · ${c.name}` : ''}`, el('br'),
           el('a', { href: `#step/${s.id}` }, '상세 보기'), ' · ',
@@ -306,7 +360,7 @@ export function mapScreen(ctx, dayNumber) {
     el('nav', { class: 'day-tabs' }, trip.days.map((d) =>
       el('a', { href: `#map/${d.number}`, class: d === day ? 'active' : null }, `${d.number}일차`))),
     picking ? el('div', { class: 'banner-inline' }, '점검 모드: 지도를 누르면 그곳이 흉내 위치가 돼요.') : null,
-    pos.day === day && pos.current ? el('p', { class: 'small map-current', 'data-test': 'map-current' }, `지금: ${stepTime(pos.current)} ${pos.current.title}`) : null,
+    pos.day === day && current ? el('p', { class: 'small map-current', 'data-test': 'map-current' }, `지금: ${stepTime(current)} ${current.title}`) : null,
     mapElement({
       points, me, fitKey: `day-${day.number}`,
       onPick: picking ? (c) => actions.updateInspect((i) => { i.location.lat = c.lat; i.location.lng = c.lng; }) : null,

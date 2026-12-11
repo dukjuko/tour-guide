@@ -295,3 +295,88 @@ test('정보: 공통 정보와 숙소로 돌아가기, 단계 상세의 여기�
   assert.match(await page.locator('[data-test=directions-here]').getAttribute('href'), /destination=35\.714019%2C139\.773929$/);
   await page.context().close();
 });
+
+test('마감까지 남은 시간과 고정 일정까지 여유 시간 (B5, D2, E1)', async () => {
+  const page = await openAt('2030-01-01T10:45', { point: 'K290', accuracy: 20 });
+  await loadSample(page);
+  await page.goto(`${base}#home`);
+  assert.match(await text(page, '[data-test=deadline]'), /본당, 예시 17:00까지 6시간 15분/);
+  assert.equal(await page.locator('[data-test=slack]').count(), 0);
+  await page.clock.setFixedTime(new Date('2030-01-01T12:29+09:00'));
+  await page.clock.runFor(30000);
+  assert.equal(await page.locator('[data-test=slack]').count(), 0); // E1: 61분 남음
+  await page.clock.setFixedTime(new Date('2030-01-01T12:40+09:00'));
+  await page.clock.runFor(30000);
+  assert.match(await text(page, '[data-test=slack]'), /13:30 스카이트리 전망대까지 50분/);
+  await page.context().close();
+});
+
+test('전날 밤 브리핑: 저녁 6시 이후 내일 카드, 여행 전날 밤에도 (A7, F2, F4)', async () => {
+  let page = await openAt('2030-01-01T18:00');
+  await loadSample(page);
+  await page.goto(`${base}#home`);
+  const card = await text(page, '[data-test=tomorrow]');
+  assert.match(card, /내일 · 2일차 · 1\/2 \(수\)[\s\S]*첫 출발 08:30[\s\S]*짐을 모두 들고[\s\S]*방을 한 번 더/);
+  assert.match(await text(page, '[data-test=current]'), /스카이트리/); // 지금 단계를 밀어내지 않는다
+  await page.context().close();
+
+  page = await openAt('2029-12-31T18:00');
+  await loadSample(page);
+  await page.goto(`${base}#home`);
+  assert.match(await text(page, '[data-test=tomorrow]'), /1일차[\s\S]*첫 출발 09:00/);
+  await page.context().close();
+
+  page = await openAt('2030-01-02T18:00');
+  await loadSample(page);
+  await page.goto(`${base}#home`);
+  assert.equal(await page.locator('[data-test=tomorrow]').count(), 0); // 마지막 날
+  await page.context().close();
+});
+
+test('오늘 일정 안내 멈춤: 그날만 멈추고, 다시 시작, 다음 날 자동으로 풀림 (G1~G4)', async () => {
+  const page = await openAt('2030-01-01T11:00', { point: 'K0', accuracy: 20 });
+  await loadSample(page);
+  await page.goto(`${base}#timeline`);
+  page.once('dialog', (d) => d.accept());
+  await page.locator('[data-test=pause]').click();
+  await page.locator('[data-test=resume]').waitFor();
+  assert.equal(await page.locator('[data-test=timeline] li.current').count(), 0);
+
+  await page.goto(`${base}#home`); // G1
+  await page.locator('[data-test=paused]').waitFor();
+  for (const sel of ['current', 'next', 'judgement', 'deadline', 'slack', 'next-arrived']) {
+    assert.equal(await page.locator(`[data-test=${sel}]`).count(), 0, sel);
+  }
+
+  await page.clock.setFixedTime(new Date('2030-01-01T12:40+09:00')); // G2: 다시 열어도 멈춤 유지
+  await page.context().setGeolocation({ latitude: P.T0.lat, longitude: P.T0.lng, accuracy: 20 });
+  await page.reload();
+  await page.locator('[data-test=paused]').waitFor();
+  assert.equal(await page.locator('[data-test=slack]').count(), 0);
+
+  await page.locator('[data-test=resume]').click(); // G3: D2와 같은 화면
+  await page.locator('[data-test=next-arrived]').waitFor();
+  assert.match(await text(page, '[data-test=slack]'), /까지 50분/);
+
+  page.once('dialog', (d) => d.accept()); // G4: 1일차에 다시 멈춘 채로 날짜가 넘어감
+  await page.goto(`${base}#timeline`);
+  await page.locator('[data-test=pause]').click();
+  await page.locator('[data-test=resume]').waitFor();
+  await page.clock.setFixedTime(new Date('2030-01-02T00:00+09:00'));
+  await page.goto(`${base}#home`);
+  await page.reload();
+  assert.equal(await page.locator('[data-test=paused]').count(), 0);
+  assert.match(await text(page, '[data-test=current]'), /첫 단계 전/);
+  assert.match(await text(page, '[data-test=next]'), /숙소 → 도쿄역/);
+  await page.context().close();
+});
+
+test('안내 멈춤 확인 창에서 취소하면 멈추지 않는다', async () => {
+  const page = await openAt('2030-01-01T11:00');
+  await loadSample(page);
+  await page.goto(`${base}#timeline`);
+  page.once('dialog', (d) => d.dismiss());
+  await page.locator('[data-test=pause]').click();
+  assert.equal(await page.locator('[data-test=pause]').count(), 1);
+  await page.context().close();
+});

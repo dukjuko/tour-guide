@@ -109,3 +109,50 @@ export function judgeLocation(pos, location) {
   }
   return out;
 }
+
+// ── 마감, 여유 시간, 내일 카드, 안내 멈춤 (docs/plan.md 판정 규칙 5~7, 기능 7~10) ──
+
+export const SLACK_WINDOW_MIN = 60; // 고정 일정이 이 시간 안으로 다가왔을 때만 여유 시간을 보여준다 (7단계 시험에서 조정)
+export const BRIEFING_FROM = '18:00'; // 이 시각부터 내일 카드를 붙인다
+
+const toMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+function nextDate(date) {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * 홈에 붙는 시간 정보를 고른다. 상태 없이 지금 시각으로만 계산한다 (안내 멈춤 날짜만 폰에 저장).
+ * @param pausedDate 안내를 멈춘 날짜(YYYY-MM-DD) | null. 오늘과 같을 때만 멈춤이고, 다음 날에는 자동으로 풀린다.
+ * @returns {{paused, deadlines: [{time, label, minutes}], slack: {step, minutes}|null, tomorrow: {day, firstTime}|null}}
+ *   minutes: 남은 분 (음수면 지남)
+ */
+export function timeInfo(trip, pos, local, pausedDate = null) {
+  const now = toMin(local.time);
+  const paused = pos.phase === 'trip' && pausedDate === local.date;
+  const out = { paused, deadlines: [], slack: null, tomorrow: null };
+
+  if (pos.phase === 'trip' && !paused) {
+    if (pos.current) out.deadlines = pos.current.deadlines.map((d) => ({ ...d, minutes: toMin(d.time) - now }));
+    // 다음 고정 단계: 오늘, 시각이 지금보다 뒤인 첫 고정 단계. 0분 초과 60분 이하일 때만 (규칙 5)
+    const fixed = pos.day.steps.find((s) => s.fixed && s.time && toMin(s.time) > now);
+    if (fixed && toMin(fixed.time) - now <= SLACK_WINDOW_MIN) out.slack = { step: fixed, minutes: toMin(fixed.time) - now };
+  }
+
+  // 내일 카드: 저녁 6시 이후, 다음 날이 여행 날일 때만 (규칙 7). 여행 전날 밤에도 붙는다.
+  if (local.time >= BRIEFING_FROM) {
+    const day = trip.days.find((d) => d.date === nextDate(local.date));
+    if (day) out.tomorrow = { day, firstTime: day.steps.find((s) => s.time)?.time ?? null };
+  }
+  return out;
+}
+
+// "6시간 15분", "50분", "2시간"
+export function formatMinutes(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (!h) return `${m}분`;
+  return m ? `${h}시간 ${m}분` : `${h}시간`;
+}

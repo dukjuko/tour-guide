@@ -1,12 +1,13 @@
 // 앱 상태, 주소(#) 이동, 다시 그리기. 화면은 상태가 바뀌면 통째로 다시 그린다.
 // "지금"은 타이머 횟수를 세지 않고 그릴 때마다 현재 시각(점검 모드면 흉내 시각)으로 계산한다.
 import { parseTrip } from './trip-format.js';
-import { findPosition, localParts, judgeLocation } from './progress.js';
+import { findPosition, localParts, judgeLocation, timeInfo } from './progress.js';
 import { loadInspect, saveInspect, nowMs, setClock, fastForward, simulatedLocation } from './inspect.js';
 import { el } from './dom.js';
 import { inspectBanner, tabBar, homeScreen, timelineScreen, stepScreen, settingsScreen, mapScreen, infoScreen } from './screens.js';
 
 const STORAGE_KEY = 'tour-guide.trip';
+const PAUSE_KEY = 'tour-guide.paused'; // 오늘 일정 안내를 멈춘 날짜. 폰마다 따로, 다음 날에는 자동으로 풀림
 const DEFAULT_TZ = 'Asia/Tokyo';
 const REFRESH_MS = 30000;
 
@@ -73,6 +74,12 @@ const actions = {
     if (!simulatedLocation(i, state.saved?.trip) && !state.realLocation) requestLocation();
   },
   refreshLocation: () => requestLocation({ fresh: true }),
+  // 오늘 일정 안내 멈춤 / 다시 시작 (기능 10). date: 진행용 파일 시간대의 오늘
+  setPaused(date) {
+    if (date) localStorage.setItem(PAUSE_KEY, date);
+    else localStorage.removeItem(PAUSE_KEY);
+    render();
+  },
 };
 
 function parseRoute() {
@@ -94,7 +101,9 @@ function render() {
     location: simulatedLocation(state.inspect, trip) ?? state.realLocation,
     locating: state.locating,
   };
-  ctx.judged = ctx.pos ? judgeLocation(ctx.pos, ctx.location) : null;
+  ctx.time = ctx.pos ? timeInfo(trip, ctx.pos, local, localStorage.getItem(PAUSE_KEY)) : null;
+  // 안내를 멈춘 날에는 위치 판정과 도착 표시도 보여주지 않는다 (규칙 6)
+  ctx.judged = ctx.pos && !ctx.time.paused ? judgeLocation(ctx.pos, ctx.location) : { judgement: null, nextArrived: null };
   const route = parseRoute();
   const screen = route.name === 'timeline' ? timelineScreen(ctx, route.day)
     : route.name === 'map' ? mapScreen(ctx, route.day)
