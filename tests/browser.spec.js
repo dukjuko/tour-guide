@@ -180,19 +180,22 @@ async function moveTo(page, point, accuracy) {
   await page.locator('[data-test=refresh-location]:not([disabled])').waitFor();
 }
 
-test('위치 판정: 체류 범위 경계와 위치 정확도 (B5, B6, C1, C2)', async () => {
+test('위치 판정: 체류 범위 경계와 위치 정확도 (B5, B6, C1, C2, C7)', async () => {
   const page = await openAt('2030-01-01T10:45', { point: 'K290', accuracy: 20 });
   await loadSample(page);
   await page.goto(`${base}#home`);
   await page.locator('[data-test=judgement][data-judgement=arrived]').waitFor();
   assert.match(await text(page, '[data-test=current]'), /도착함[\s\S]*첫 번째 좌표\(도착 판정\) 기준/); // 도착하면 가이드도 보인다
-  await moveTo(page, 'K310', 20);
+  await moveTo(page, 'K310', 3);
   assert.equal(await judgement(page), 'notYet');
+  await moveTo(page, 'K310', 20); // 오차를 빼면 범위 안일 수도 있어 "아직"이라 하지 않는다 (C7)
+  assert.equal(await judgement(page), 'lowAccuracy');
+  assert.match(await text(page, '[data-test=judgement]'), /오차 20m, 거리 310m, 기준 300m/);
   await moveTo(page, 'K0', 290);
   assert.equal(await judgement(page), 'arrived');
   await moveTo(page, 'K0', 350);
   assert.equal(await judgement(page), 'lowAccuracy');
-  assert.match(await text(page, '[data-test=judgement]'), /오차 350m, 기준 300m/);
+  assert.match(await text(page, '[data-test=judgement]'), /오차 350m, 거리 0m, 기준 300m/);
   await page.context().close();
 });
 

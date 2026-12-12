@@ -22,10 +22,10 @@ function stepOf(symbol) {
   return day.steps.find((st) => (s.time ? st.time === s.time : st.title.startsWith(s.title)));
 }
 
-test('표를 모두 읽는다: 시나리오 42개 + 안내 멈춤 4개', () => {
-  assert.equal(scenarios.length, 42);
+test('표를 모두 읽는다: 시나리오 43개 + 안내 멈춤 4개', () => {
+  assert.equal(scenarios.length, 43);
   assert.equal(readPauseSteps(tables).length, 4);
-  assert.equal(new Set(scenarios.map((s) => s.id)).size, 42);
+  assert.equal(new Set(scenarios.map((s) => s.id)).size, 43);
 });
 
 test('단계 기호 S1~S9가 예시 파일의 단계와 하나씩 맞는다', () => {
@@ -145,8 +145,8 @@ for (const s of scenarios) {
 }
 
 test('"그 밖에" 칸이 있는 시나리오는 모두 확인 코드가 있다', () => {
-  // A4, B1, C1은 판정 이유를 적은 설명만 있다 (위치 판정 칸에서 이미 확인한다).
-  const EXPLANATION_ONLY = ['A4', 'B1', 'C1'];
+  // A4, B1, C1, C7은 판정 이유를 적은 설명만 있다 (위치 판정 칸에서 이미 확인한다).
+  const EXPLANATION_ONLY = ['A4', 'B1', 'C1', 'C7'];
   const missing = scenarios.filter((s) => s.extra && !EXTRA[s.id] && !EXPLANATION_ONLY.includes(s.id)).map((s) => s.id);
   assert.deepEqual(missing, []);
 });

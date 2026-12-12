@@ -94,8 +94,12 @@ export function judgeLocation(pos, location) {
     else if (location.error) out.judgement = location.error;
     else {
       const range = judgeRange(current);
+      const distance = distanceMeters(current.judgeCoord, location);
       if (location.accuracy > range) out.judgement = JUDGEMENT.lowAccuracy;
-      else out.judgement = distanceMeters(current.judgeCoord, location) <= range ? JUDGEMENT.arrived : JUDGEMENT.notYet;
+      else if (distance <= range) out.judgement = JUDGEMENT.arrived;
+      // 오차만큼 가까울 수도 있으면 "아직"이라 하지 않는다 (2026-12-12 결정: 실내에서 틀린 "아직"이 나왔다)
+      else if (distance - location.accuracy <= range) out.judgement = JUDGEMENT.lowAccuracy;
+      else out.judgement = JUDGEMENT.notYet;
     }
   }
 

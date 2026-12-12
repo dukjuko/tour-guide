@@ -2,6 +2,7 @@
 // ctx: { trip, saved, rejected, inspect, tz, local, pos, actions }
 import { el } from './dom.js';
 import { daysBetween, zonedEpoch, judgeRange, formatMinutes } from './progress.js';
+import { distanceMeters } from './geo.js';
 import { LOCATION_MODES, simulatedLocation } from './inspect.js';
 import { mapElement, showAll, showFocus } from './map.js';
 
@@ -55,7 +56,7 @@ const JUDGEMENT_TEXT = {
 function judgementBadge(judgement, location, step) {
   if (!judgement) return null;
   let text = JUDGEMENT_TEXT[judgement];
-  if (judgement === 'lowAccuracy') text += ` (오차 ${Math.round(location.accuracy)}m, 기준 ${judgeRange(step)}m)`;
+  if (judgement === 'lowAccuracy') text += ` (오차 ${Math.round(location.accuracy)}m, 거리 ${Math.round(distanceMeters(step.judgeCoord, location))}m, 기준 ${judgeRange(step)}m)`;
   return el('div', { class: `badge ${judgement}`, 'data-test': 'judgement', 'data-judgement': judgement }, text);
 }
 
