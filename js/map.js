@@ -32,7 +32,7 @@ const view = { container: null, map: null, layer: null, fitKey: null, options: n
  *   label이 없으면 지도 표시용 작은 회색 점이다. 이름표는 늘 띄우지 않는다 (점이 많은 날 겹치고 내 위치를 가려서).
  *   이름은 점을 누르면 팝업으로, 번호는 지도 아래 목록으로 본다.
  * @param options.me {lat, lng, accuracy} | null
- * @param options.focus [{lat, lng}] 처음에 이 점들이 보이게 맞춘다 (지금 단계와 내 위치). 없으면 점 전체.
+ * @param options.focus [{lat, lng}] "지금 단계로" 버튼이 보이게 맞추는 점들 (지금 단계와 가까이 있는 내 위치).
  * @param options.fitKey 바뀌면 지도를 다시 맞춘다 (같으면 사용자가 옮긴 지도를 그대로 둔다)
  * @param options.onPick 있으면 지도를 누른 곳의 좌표로 부른다 (점검 모드 위치 고르기)
  */
@@ -83,8 +83,8 @@ function update(L) {
 
   if (fitKey !== view.fitKey) {
     view.fitKey = fitKey;
-    if (view.options.focus?.length) showFocus();
-    else showAll();
+    // 날짜를 고르면 그날 장소들이 한 화면에 들어오게 연다 (2026-12-14 덕주 요청).
+    showAll();
   }
 }
 
@@ -94,10 +94,10 @@ function fitTo(list) {
   else view.map.fitBounds(list, { padding: [40, 40], maxZoom: 16 });
 }
 
-// "하루 전체 보기": 그날 점과 내 위치가 다 보이게
+// "하루 전체 보기": 그날 장소들만 다 보이게. 내 위치는 점으로만 그리고 맞추는 데 넣지 않는다
+// (여행 전 한국에서 열면 한국까지 넣느라 일본 전체가 보였다, 2026-12-14).
 export function showAll() {
-  const { points, me } = view.options;
-  fitTo([...points.map((p) => [p.lat, p.lng]), ...(me ? [[me.lat, me.lng]] : [])]);
+  fitTo(view.options.points.map((p) => [p.lat, p.lng]));
 }
 
 // "지금 단계로": 지금 단계, 다음 단계, 내 위치가 보이게

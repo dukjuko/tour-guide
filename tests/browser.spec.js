@@ -273,6 +273,21 @@ test('지도: 그날 단계 점과 내 위치, 점을 누르면 상세와 길찾
   await page.context().close();
 });
 
+test('지도: 내 위치가 멀어도(여행 전 한국) 그날 장소들만 한 화면에 맞춰 연다 (2026-12-14)', async () => {
+  const page = await openAt('2029-12-30T12:00');
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({ latitude: 37.5665, longitude: 126.978, accuracy: 20 }); // 서울
+  await loadSample(page);
+  await page.goto(`${base}#home`);
+  await page.goto(`${base}#map/1`);
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] .step-marker').length === 3);
+  await page.waitForTimeout(500);
+  const xs = await page.locator('[data-test=map] .step-marker').evaluateAll((es) => es.map((e) => e.getBoundingClientRect().x));
+  // 서울까지 넣어 맞추면 세 점이 한 픽셀에 겹친다 (고치기 전 0px). 그날 장소만 맞추면 화면 너비만큼 퍼진다.
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 150, `점이 퍼져 있어야 한다: ${xs}`);
+  await page.context().close();
+});
+
 test('지도 점의 팝업에서 상세와 길찾기', async () => {
   const page = await openAt('2030-01-02T09:10');
   await loadSample(page);

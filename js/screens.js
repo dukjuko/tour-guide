@@ -416,6 +416,7 @@ export function settingsScreen(ctx) {
 
 // ── 지도 ──
 
+const FOCUS_ME_MAX_M = 30000;
 export function mapScreen(ctx, dayNumber) {
   if (!ctx.trip) return homeScreen(ctx);
   const { trip, pos, location, inspect, actions } = ctx;
@@ -444,8 +445,11 @@ export function mapScreen(ctx, dayNumber) {
   const me = location && !location.error ? location : null;
   const today = pos.day === day && current;
   const next = today ? day.steps.slice(day.steps.indexOf(current) + 1).find((s) => s.judgeCoord) : null;
-  // 지금 단계와 내 위치가 보이게 연다. 지금 단계에 좌표가 없으면 다음 단계로 (다음 단계까지 넣으면 이동하는 날 너무 넓어진다)
-  const focus = today ? [current.judgeCoord ?? next?.judgeCoord, me].filter(Boolean) : [];
+  // "지금 단계로": 지금 단계와 내 위치가 보이게. 지금 단계에 좌표가 없으면 다음 단계로 (다음 단계까지 넣으면 이동하는 날 너무 넓어진다).
+  // 내 위치가 그 단계에서 30km보다 멀면 넣지 않는다 (지도가 너무 넓어져서).
+  const target = today ? current.judgeCoord ?? next?.judgeCoord : null;
+  const meNear = me && target && distanceMeters(me, target) <= FOCUS_ME_MAX_M ? me : null;
+  const focus = target ? [target, meNear].filter(Boolean) : [];
   const picking = inspect.enabled && inspect.location.mode === 'pick';
   return [
     el('nav', { class: 'day-tabs' }, trip.days.map((d) =>
