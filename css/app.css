@@ -197,3 +197,11 @@ a[href^="tel:"] { white-space: nowrap; }
 .timeline li[data-kind] a::after { content: ''; position: absolute; left: 81px; top: 18px; width: 14px; height: 14px; background: var(--k); -webkit-mask: var(--ki) center / contain no-repeat; mask: var(--ki) center / contain no-repeat; z-index: 1; }
 .timeline .kind { color: var(--k, var(--muted)); }
 .timeline li.current a { background: var(--current); border-radius: 14px; }
+
+/* 다가오는 예약 (여행 전 홈) */
+.card .booking-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.booking-list li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.booking-list li:first-child { border-top: 0; }
+.booking-left { flex: none; min-width: 52px; padding: 3px 8px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; }
+.booking-date { color: var(--muted); font-size: 15px; }
+.booking-more { display: block; margin-top: 6px; color: var(--muted); }

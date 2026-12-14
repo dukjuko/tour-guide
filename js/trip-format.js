@@ -25,14 +25,14 @@ const RE_METERS = /^(?:반경 )?(\d+(?:\.\d+)?)\s*m$/;
 
 /**
  * 진행용 파일 글을 해석한다.
- * @returns {{meta, common, lodging, days, errors: {line:number, message:string}[]}}
+ * @returns {{meta, common, lodging, bookings, days, errors: {line:number, message:string}[]}}
  * errors가 비어 있지 않으면 화면은 결과를 쓰지 말고 오류만 보여준다.
  */
 export function parseTrip(text) {
   const lines = String(text).replace(/^﻿/, '').split(/\r?\n/);
   const errors = [];
   const err = (line, message) => errors.push({ line, message });
-  const trip = { meta: {}, common: [], lodging: [], days: [], errors };
+  const trip = { meta: {}, common: [], lodging: [], bookings: [], days: [], errors };
 
   let i = parseFrontMatter(lines, trip, err);
   let section = null; // 'common' | 'day'
@@ -104,6 +104,7 @@ export function parseTrip(text) {
       if (!commonPart) { err(n, '공통 정보 항목이 "## 소제목" 아래에 있지 않습니다.'); continue; }
       commonPart.items.push({ text: line.slice(2).trim(), line: n, sub: [] });
       if (commonPart.title === '숙소') readLodging(line, n, trip, err);
+      if (commonPart.title === '예약 일정') readBooking(line, n, trip, err);
       continue;
     }
     if (section !== 'day') { err(n, '목록이 공통 정보나 날짜 제목 아래에 있지 않습니다.'); continue; }
@@ -299,6 +300,19 @@ function parseCoord(value) {
   const lng = Number(m[2]);
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return { lat, lng, source: m[3]?.trim() ?? null };
+}
+
+// "## 예약 일정"의 한 줄: "- YYYY-MM-DD[ HH:MM]: 내용" 또는 "- 날짜 미정: 내용" (2026-12-14 결정)
+function readBooking(line, n, trip, err) {
+  const text = line.slice(2).trim();
+  const undated = text.match(/^날짜 미정:\s*(.+)$/);
+  if (undated) { trip.bookings.push({ date: null, time: null, text: undated[1].trim(), line: n }); return; }
+  const m = text.match(/^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?:\s*(.+)$/);
+  if (!m) { err(n, '예약 일정은 "- YYYY-MM-DD HH:MM: 내용", "- YYYY-MM-DD: 내용" 또는 "- 날짜 미정: 내용" 형식이어야 합니다.'); return; }
+  const d = new Date(`${m[1]}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== m[1]) { err(n, `예약 일정의 날짜 ${m[1]}가 없는 날짜입니다.`); return; }
+  if (m[2] && !(m[2] >= '00:00' && m[2] <= '23:59' && Number(m[2].slice(3)) < 60)) { err(n, `예약 일정의 시각 ${m[2]}가 잘못되었습니다.`); return; }
+  trip.bookings.push({ date: m[1], time: m[2] ?? null, text: m[3].trim(), line: n });
 }
 
 function readLodging(line, n, trip, err) {

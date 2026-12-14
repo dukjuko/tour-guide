@@ -44,3 +44,9 @@ test('형식 오류: 알 수 없는 시간대', () => {
   const t = parseTrip(readFileSync(new URL('../examples/sample-trip.md', import.meta.url), 'utf8').replace('시간대: Asia/Tokyo', '시간대: Asia/Tokio'));
   assert.ok(t.errors.some((e) => e.message.includes('시간대')));
 });
+
+test('다가오는 예약: 지난 것은 빼고 날짜·시각 순서', async () => {
+  const { upcomingBookings } = await import('../js/screens.js');
+  const list = upcomingBookings(trip.bookings, { date: '2029-12-30', time: '21:00' });
+  assert.deepEqual(list.map((b) => `${b.date} ${b.time}`), ['2029-12-31 null', '2029-12-31 18:00']);
+});

@@ -82,6 +82,13 @@ test('여행 전과 여행 끝', async () => {
   await loadSample(page);
   await page.goto(`${base}#home`);
   assert.match(await text(page, '[data-test=phase]'), /여행 전[\s\S]*2일 남았어요/);
+  // 다가오는 예약: 지난 것(12/1, 12/29)은 숨기고 가까운 3개, 나머지와 날짜 미정은 정보 탭 안내 (2026-12-14)
+  const items = await page.locator('[data-test=booking]').allInnerTexts();
+  assert.equal(items.length, 3);
+  assert.match(items[0], /오늘[\s\S]*12\/30 \(일\) 20:00[\s\S]*전망대 예매/);
+  assert.match(items[1], /내일[\s\S]*12\/31 \(월\)[\s\S]*열차 지정석/);
+  assert.match(items[2], /내일[\s\S]*18:00[\s\S]*숙소 무료 취소/);
+  assert.match(await text(page, '[data-test=bookings]'), /날짜 미정 1개는 정보 탭/);
   await page.context().close();
   page = await openAt('2030-01-03T09:00');
   await loadSample(page);
@@ -167,7 +174,7 @@ test('틀린 파일은 줄 번호와 함께 오류를 보여주고 앞 파일을
   const broken = (await readFile(SAMPLE, 'utf8')).replace('- 할 일: 산책', '- 할일: 산책');
   await page.setInputFiles('input[type=file]', { name: 'broken.md', mimeType: 'text/markdown', buffer: Buffer.from(broken) });
   await page.locator('[data-test=errors]').waitFor();
-  assert.match(await text(page, '[data-test=errors]'), /38번째 줄[\s\S]*알 수 없는 키 "할일"/);
+  assert.match(await text(page, '[data-test=errors]'), /47번째 줄[\s\S]*알 수 없는 키 "할일"/);
   assert.match(await text(page, '[data-test=saved]'), /sample-trip\.md/);
   await page.context().close();
 });

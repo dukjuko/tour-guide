@@ -24,7 +24,7 @@ test('예시 파일은 오류 없이 읽힌다', () => {
 });
 
 test('공통 정보와 숙소 좌표', () => {
-  assert.deepEqual(sample.common.map((c) => c.title), ['숙소', '비상 연락처', '생활']);
+  assert.deepEqual(sample.common.map((c) => c.title), ['숙소', '비상 연락처', '생활', '예약 일정']);
   assert.equal(sample.lodging.length, 1);
   assert.equal(sample.lodging[0].lat, 35.714019);
   assert.equal(sample.lodging[0].days, null);
@@ -166,4 +166,14 @@ test('형식 오류: 숙소 좌표가 없음', () => {
 test('형식 오류: 빈 파일', () => {
   const t = parseTrip('');
   assert.ok(t.errors.length >= 1);
+});
+
+test('예약 일정: 날짜·시각·날짜 미정을 읽고, 틀린 형식과 없는 날짜는 오류', () => {
+  assert.equal(sample.bookings.length, 6);
+  assert.deepEqual(sample.bookings[1], { date: '2029-12-29', time: '10:00', text: '점심 식당 예약 (가게 예약 화면)', line: sample.bookings[1].line });
+  assert.equal(sample.bookings[0].time, null);
+  assert.equal(sample.bookings[5].date, null);
+  assert.match(broken('- 2029-12-01: 스카이트리', '- 12/1: 스카이트리').errors[0].message, /예약 일정은/);
+  assert.match(broken('- 2029-12-01: 스카이트리', '- 2029-02-30: 스카이트리').errors[0].message, /없는 날짜/);
+  assert.match(broken('- 2029-12-29 10:00:', '- 2029-12-29 25:00:').errors[0].message, /시각/);
 });

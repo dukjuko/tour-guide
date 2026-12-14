@@ -128,6 +128,43 @@ function slackCard(slack) {
     slack.step.fixed.reason ? el('div', { class: 'muted' }, slack.step.fixed.reason) : null);
 }
 
+// 다가오는 예약 (2026-12-14 덕주 요청): 여행 전에만, 보기만 한다(체크 없음). 지난 항목은 숨기고 가까운 3개만.
+const BOOKING_LIMIT = 3;
+const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
+export function upcomingBookings(bookings, local) {
+  return bookings
+    .filter((b) => b.date && (b.date > local.date || (b.date === local.date && (!b.time || b.time >= local.time))))
+    .sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')));
+}
+function bookingWhen(b, local) {
+  const n = daysBetween(local.date, b.date);
+  const wd = WEEKDAY_KO[new Date(`${b.date}T00:00:00Z`).getUTCDay()];
+  const time = b.time ? ` ${b.time}` : '';
+  const left = n === 0 ? '오늘' : n === 1 ? '내일' : `D-${n}`;
+  return { left, date: `${shortDate(b.date)} (${wd})${time}` };
+}
+function bookingsCard(trip, local) {
+  if (!trip.bookings.length) return null;
+  const upcoming = upcomingBookings(trip.bookings, local);
+  const undated = trip.bookings.filter((b) => !b.date).length;
+  const shown = upcoming.slice(0, BOOKING_LIMIT);
+  const rest = upcoming.length - shown.length;
+  return el('section', { class: 'card bookings', 'data-test': 'bookings' },
+    el('div', { class: 'card-label' }, '다가오는 예약'),
+    shown.length
+      ? el('ul', { class: 'booking-list' }, shown.map((b) => {
+        const w = bookingWhen(b, local);
+        return el('li', { 'data-test': 'booking' },
+          el('span', { class: 'booking-left' }, w.left),
+          el('div', {}, el('div', { class: 'booking-date' }, w.date), el('div', {}, b.text)));
+      }))
+      : el('p', { class: 'muted' }, '날짜가 남은 예약이 없어요.'),
+    rest || undated
+      ? el('a', { class: 'muted small booking-more', href: '#info' },
+        [rest ? `나머지 ${rest}개` : null, undated ? `날짜 미정 ${undated}개` : null].filter(Boolean).join(', ') + '는 정보 탭에서 볼 수 있어요.')
+      : null);
+}
+
 // 전날 밤 브리핑 (기능 9): 저녁 6시 이후 지금 단계 아래에 붙는다.
 function tomorrowCard(tomorrow) {
   if (!tomorrow) return null;
@@ -162,6 +199,7 @@ export function homeScreen(ctx) {
       el('section', { class: 'card', 'data-test': 'phase' },
         el('h2', {}, '여행 전'),
         el('p', {}, `${dayLabel(first)} 출발까지 ${n}일 남았어요.`)),
+      bookingsCard(trip, local),
       tomorrowCard(ctx.time.tomorrow),
       pos.next && !ctx.time.tomorrow ? stepCard(pos.next, '첫 단계') : null,
     ];
