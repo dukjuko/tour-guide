@@ -156,7 +156,9 @@ function watchForUpdate(reg) {
 }
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').then((reg) => {
+  // updateViaCache: 'none' — sw.js가 불러오는 js/version.js도 브라우저 캐시 없이 새로 확인한다.
+  // 기본값('imports')이면 GitHub Pages 캐시 시간 동안 예전 version.js를 보고 새 버전을 못 알아챌 수 있다 (2026-12-14).
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
     watchForUpdate(reg);
     // 화면이 다시 보일 때 새 버전이 있는지 확인한다 (브라우저도 앱을 열 때 확인한다).
     document.addEventListener('visibilitychange', () => {
