@@ -444,6 +444,18 @@ export function mapScreen(ctx, dayNumber) {
   listed.sort((a, b) => order(a) - order(b));
   const me = location && !location.error ? location : null;
   const today = pos.day === day && current;
+  // 이동 순서 선 (2026-12-14 덕주 요청): 판정 좌표가 있는 단계를 순서대로 잇는다. 같은 곳이 이어지면 선을 긋지 않고,
+  // 좌표 없는 단계는 건너뛴다. 지금 단계까지 지나온 선은 흐리게 (passed).
+  const route = [];
+  let prev = null;
+  for (const s of day.steps) {
+    const c = s.judgeCoord;
+    if (!c) continue;
+    if (prev && (prev.lat !== c.lat || prev.lng !== c.lng)) {
+      route.push({ from: { lat: prev.lat, lng: prev.lng }, to: { lat: c.lat, lng: c.lng }, passed: Boolean(today) && order(s) <= order(current) });
+    }
+    prev = c;
+  }
   const next = today ? day.steps.slice(day.steps.indexOf(current) + 1).find((s) => s.judgeCoord) : null;
   // "지금 단계로": 지금 단계와 내 위치가 보이게. 지금 단계에 좌표가 없으면 다음 단계로 (다음 단계까지 넣으면 이동하는 날 너무 넓어진다).
   // 내 위치가 그 단계에서 30km보다 멀면 넣지 않는다 (지도가 너무 넓어져서).
@@ -457,7 +469,7 @@ export function mapScreen(ctx, dayNumber) {
     picking ? el('div', { class: 'banner-inline' }, '점검 모드: 지도를 누르면 그곳이 흉내 위치가 돼요.') : null,
     today ? el('p', { class: 'small map-current', 'data-test': 'map-current' }, `지금: ${order(current)}. ${stepTime(current)} ${current.title}`) : null,
     mapElement({
-      points, me, focus, fitKey: `day-${day.number}`,
+      points, me, focus, route, fitKey: `day-${day.number}`,
       onPick: picking ? (c) => actions.updateInspect((i) => { i.location.lat = c.lat; i.location.lng = c.lng; }) : null,
     }),
     points.length ? el('div', { class: 'inline map-buttons' },
@@ -467,7 +479,7 @@ export function mapScreen(ctx, dayNumber) {
       el('li', { class: s === current ? 'current' : null },
         el('a', { href: `#step/${s.id}` }, el('span', { class: 'num' }, String(order(s))), el('span', { class: 'step-time' }, stepTime(s)), el('span', {}, s.title))))) : null,
     el('p', { class: 'muted small' }, points.length
-      ? '번호 점: 그날 단계 순서(흰 테두리: 지금 단계), 회색 점: 함께 보는 곳, 초록 점: 내 위치. 점을 누르면 이름, 상세, 길찾기.'
+      ? '번호 점: 그날 단계 순서(흰 테두리: 지금 단계), 회색 점: 함께 보는 곳, 초록 점: 내 위치. 점을 누르면 이름, 상세, 길찾기. 화살표 점선은 순서만 보여주는 직선이라 실제 길이 아니에요 (지나온 길은 흐리게).'
       : '이날 단계에는 좌표가 없어요.'),
     me ? null : el('p', { class: 'muted small' }, '내 위치는 아직 없어요. 홈에서 "위치 새로 고침"을 눌러 보세요.'),
   ];

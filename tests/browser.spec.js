@@ -259,6 +259,11 @@ test('지도: 그날 단계 점과 내 위치, 점을 누르면 상세와 길찾
   assert.deepEqual(await page.locator('[data-test=map] .step-marker').allTextContents(), ['1', '2·3', '5']); // 그날 단계 순서 번호, 같은 곳은 한 점에
   assert.equal(await text(page, '[data-test=map] .step-marker.current'), '2·3'); // 지금 단계(3)가 든 점
   assert.equal(await page.locator('[data-test=map] path.leaflet-interactive').count(), 2);
+  // 이동 순서 선: 1→2·3, 2·3→5 두 줄과 화살표 둘. 지금 단계(3)까지 지나온 1→2 선은 흐리게 (2026-12-14)
+  assert.equal(await page.locator('[data-test=map] path.route-line').count(), 2);
+  assert.equal(await page.locator('[data-test=map] .route-arrow').count(), 2);
+  assert.deepEqual(await page.locator('[data-test=map] path.route-line').evaluateAll((es) => es.map((e) => e.getAttribute('stroke-opacity'))), ['0.35', '0.95']);
+  assert.equal(await page.locator('[data-test=map] .route-arrow.passed').count(), 1);
   assert.match(await text(page, '[data-test=map-list]'), /1\s*09:00\s*우에노 공원 산책[\s\S]*5\s*/); // 지도 아래 번호 목록
   assert.equal(await page.locator('[data-test=map-focus]').count(), 1);
   await page.locator('[data-test=map-all]').click(); // 하루 전체 보기

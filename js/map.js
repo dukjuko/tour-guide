@@ -97,6 +97,7 @@ async function useVector(L) {
  *   이름은 점을 누르면 팝업으로, 번호는 지도 아래 목록으로 본다.
  * @param options.me {lat, lng, accuracy} | null
  * @param options.focus [{lat, lng}] "지금 단계로" 버튼이 보이게 맞추는 점들 (지금 단계와 가까이 있는 내 위치).
+ * @param options.route [{from:{lat,lng}, to:{lat,lng}, passed}] 이동 순서 선. 직선 점선과 가운데 화살표로 그린다 (누를 수 없음).
  * @param options.fitKey 바뀌면 지도를 다시 맞춘다 (같으면 사용자가 옮긴 지도를 그대로 둔다)
  * @param options.onPick 있으면 지도를 누른 곳의 좌표로 부른다 (점검 모드 위치 고르기)
  */
@@ -114,7 +115,7 @@ export function mapElement(options) {
 }
 
 function update(L) {
-  const { points, me, fitKey, onPick } = view.options;
+  const { points, me, fitKey, onPick, route = [] } = view.options;
   if (!view.map) {
     // 흐려지는 효과는 끈다 (배터리 원칙 4). 확대는 0.25 단위로 맞춰 점들이 화면을 채우게 한다.
     view.map = L.map(view.container, { zoomControl: true, fadeAnimation: false, zoomSnap: 0.25 });
@@ -128,6 +129,21 @@ function update(L) {
   view.container.classList.toggle('picking', Boolean(onPick));
 
   view.layer.clearLayers();
+  // 이동 순서 선을 먼저 그린다 (점 아래에 깔리고, 누를 수 없어 점을 가리지 않는다).
+  for (const seg of route) {
+    const a = [seg.from.lat, seg.from.lng];
+    const b = [seg.to.lat, seg.to.lng];
+    L.polyline([a, b], { color: '#ffb067', weight: 3, opacity: seg.passed ? 0.35 : 0.95, dashArray: '6 6', interactive: false, className: 'route-line' }).addTo(view.layer);
+    // 화살표 방향: 메르카토르 투영은 각도를 지키므로 확대 0에서 잰 각도를 그대로 쓴다.
+    const pa = view.map.project(a, 0);
+    const pb = view.map.project(b, 0);
+    const deg = (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI;
+    // 가운데보다 조금 앞(60%)에 둔다. 갔다가 같은 길로 돌아오는 날(하코네 왕복) 두 화살표가 한 자리에 겹치지 않게.
+    L.marker([a[0] + (b[0] - a[0]) * 0.6, a[1] + (b[1] - a[1]) * 0.6], {
+      icon: L.divIcon({ className: `route-arrow${seg.passed ? ' passed' : ''}`, html: `<span style="transform: translate(-50%, -50%) rotate(${deg.toFixed(1)}deg)"></span>`, iconSize: [0, 0] }),
+      interactive: false, keyboard: false, zIndexOffset: -1000,
+    }).addTo(view.layer);
+  }
   for (const p of points) {
     // 번호 점: 글은 숫자와 "·"뿐이라 HTML로 넣어도 안전하지만, 그래도 글자만 남긴다.
     const marker = p.label
