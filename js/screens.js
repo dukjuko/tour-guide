@@ -315,7 +315,7 @@ export function stepScreen(ctx, stepId) {
     step.directions.map((d) => el('a', { class: 'button', href: d.url, target: '_blank', rel: 'noopener' }, d.label ? `길찾기 (${d.label})` : '길찾기')),
     !step.directions.length && step.judgeCoord
       ? el('a', { class: 'button', href: directionsTo(step.judgeCoord), target: '_blank', rel: 'noopener', 'data-test': 'directions-here' }, '여기로 길찾기 (현재 위치에서)') : null,
-    step.coords.length ? el('a', { class: 'button secondary', href: `#map/${step.day}` }, '지도에서 보기') : null,
+    step.coords.length ? el('a', { class: 'button secondary', href: `#map/${step.day}/${encodeURIComponent(step.id)}`, 'data-test': 'step-map' }, '지도에서 보기') : null,
     step.mapSearches.map((q) => el('a', { class: 'button secondary', href: mapSearchUrl(q.query), target: '_blank', rel: 'noopener', 'data-test': 'map-search' },
       q.label ? `구글맵에서 보기: ${q.label}` : '구글맵에서 이 장소 보기 (사진·리뷰)')),
     section('정보',
@@ -417,10 +417,12 @@ export function settingsScreen(ctx) {
 // ── 지도 ──
 
 const FOCUS_ME_MAX_M = 30000;
-export function mapScreen(ctx, dayNumber) {
+export function mapScreen(ctx, dayNumber, stepId = null) {
   if (!ctx.trip) return homeScreen(ctx);
   const { trip, pos, location, inspect, actions } = ctx;
   const day = trip.days.find((d) => d.number === dayNumber) ?? pos.day ?? trip.days[0];
+  // 단계 상세에서 "지도에서 보기"로 왔으면 그 단계 장소에 맞춰 연다 (2026-12-14 덕주 요청: 전에 보던 위치로 열렸다)
+  const selected = stepId ? day.steps.find((s) => s.id === stepId && s.coords.length) ?? null : null;
   const current = ctx.time.paused ? null : pos.current; // 안내를 멈춘 날에는 지금 단계를 표시하지 않는다
   const order = (s) => day.steps.indexOf(s) + 1; // 번호는 그날 단계 순서 (일정 목록과 같은 순서)
   const points = [];
@@ -468,15 +470,18 @@ export function mapScreen(ctx, dayNumber) {
       el('a', { href: `#map/${d.number}`, class: d === day ? 'active' : null }, `${d.number}일차`))),
     picking ? el('div', { class: 'banner-inline' }, '점검 모드: 지도를 누르면 그곳이 흉내 위치가 돼요.') : null,
     today ? el('p', { class: 'small map-current', 'data-test': 'map-current' }, `지금: ${order(current)}. ${stepTime(current)} ${current.title}`) : null,
+    selected ? el('p', { class: 'small map-current', 'data-test': 'map-selected' }, `고른 단계: ${order(selected)}. ${stepTime(selected)} ${selected.title}`) : null,
     mapElement({
-      points, me, focus, route, fitKey: `day-${day.number}`,
+      points, me, focus, route,
+      fit: selected ? selected.coords.map((c) => ({ lat: c.lat, lng: c.lng })) : null,
+      fitKey: selected ? `step-${selected.id}` : `day-${day.number}`,
       onPick: picking ? (c) => actions.updateInspect((i) => { i.location.lat = c.lat; i.location.lng = c.lng; }) : null,
     }),
     points.length ? el('div', { class: 'inline map-buttons' },
       focus.length ? el('button', { type: 'button', class: 'small', 'data-test': 'map-focus', onclick: showFocus }, '지금 단계로') : null,
       el('button', { type: 'button', class: 'small', 'data-test': 'map-all', onclick: showAll }, '하루 전체 보기')) : null,
     listed.length ? el('ol', { class: 'map-list', 'data-test': 'map-list' }, listed.map((s) =>
-      el('li', { class: s === current ? 'current' : null },
+      el('li', { class: [s === current ? 'current' : null, s === selected ? 'selected' : null].filter(Boolean).join(' ') || null },
         el('a', { href: `#step/${s.id}` }, el('span', { class: 'num' }, String(order(s))), el('span', { class: 'step-time' }, stepTime(s)), el('span', {}, s.title))))) : null,
     el('p', { class: 'muted small' }, points.length
       ? '번호 점: 그날 단계 순서(흰 테두리: 지금 단계), 회색 점: 함께 보는 곳, 초록 점: 내 위치. 점을 누르면 이름, 상세, 길찾기. 화살표 점선은 순서만 보여주는 직선이라 실제 길이 아니에요 (지나온 길은 흐리게).'

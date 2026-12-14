@@ -163,6 +163,7 @@ a[href^="tel:"] { white-space: nowrap; }
 .map-list a { display: grid; grid-template-columns: 34px 56px 1fr; gap: 8px; align-items: baseline; padding: 8px 4px; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
 .map-list .num { justify-self: start; min-width: 26px; padding: 0 6px; border-radius: 13px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 14px; text-align: center; }
 .map-list li.current a { background: var(--current); border-radius: 10px; }
+.map-list li.selected a { outline: 2px solid var(--accent); border-radius: 10px; }
 
 /* 오늘 머리 카드: 날짜와 제목을 노을빛 카드에 (2026-12-14, 시안 C) */
 .day-head { background: linear-gradient(135deg, #5a2e1c 0%, #3b1f2b 100%); border-radius: 20px; padding: 16px 18px; margin: 4px 0 16px; }

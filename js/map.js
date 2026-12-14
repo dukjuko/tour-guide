@@ -98,6 +98,7 @@ async function useVector(L) {
  * @param options.me {lat, lng, accuracy} | null
  * @param options.focus [{lat, lng}] "지금 단계로" 버튼이 보이게 맞추는 점들 (지금 단계와 가까이 있는 내 위치).
  * @param options.route [{from:{lat,lng}, to:{lat,lng}, passed}] 이동 순서 선. 직선 점선과 가운데 화살표로 그린다 (누를 수 없음).
+ * @param options.fit [{lat, lng}] | null 처음 열 때 맞출 점들 (단계 상세에서 고른 단계). 없으면 하루 전체에 맞춘다.
  * @param options.fitKey 바뀌면 지도를 다시 맞춘다 (같으면 사용자가 옮긴 지도를 그대로 둔다)
  * @param options.onPick 있으면 지도를 누른 곳의 좌표로 부른다 (점검 모드 위치 고르기)
  */
@@ -164,8 +165,15 @@ function update(L) {
   if (fitKey !== view.fitKey) {
     view.fitKey = fitKey;
     // 날짜를 고르면 그날 장소들이 한 화면에 들어오게 연다 (2026-12-14 덕주 요청).
-    showAll();
+    // 단계 상세의 "지도에서 보기"로 왔으면 그 단계 장소가 가운데 오게 확대한다 (한 곳이면 확대 16).
+    if (view.options.fit?.length) fitTo(view.options.fit.map((p) => [p.lat, p.lng]));
+    else showAll();
   }
+}
+
+// 지도 탭을 떠나면 부른다. 다시 들어오면 (같은 날, 같은 단계라도) 처음처럼 다시 맞춘다.
+export function forgetFit() {
+  view.fitKey = null;
 }
 
 function fitTo(list) {

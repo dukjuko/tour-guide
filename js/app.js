@@ -5,6 +5,7 @@ import { findPosition, localParts, judgeLocation, timeInfo } from './progress.js
 import { loadInspect, saveInspect, nowMs, setClock, fastForward, simulatedLocation } from './inspect.js';
 import { el } from './dom.js';
 import { updateBanner, inspectBanner, tabBar, homeScreen, timelineScreen, stepScreen, settingsScreen, mapScreen, infoScreen } from './screens.js';
+import { forgetFit } from './map.js';
 
 const STORAGE_KEY = 'tour-guide.trip';
 const PAUSE_KEY = 'tour-guide.paused'; // 오늘 일정 안내를 멈춘 날짜. 폰마다 따로, 다음 날에는 자동으로 풀림
@@ -87,8 +88,10 @@ const actions = {
 };
 
 function parseRoute() {
-  const [name, arg] = location.hash.replace(/^#/, '').split('/');
-  if (name === 'timeline' || name === 'map') return { name, day: arg ? Number(arg) : null };
+  const [name, arg, arg2] = location.hash.replace(/^#/, '').split('/');
+  if (name === 'timeline') return { name, day: arg ? Number(arg) : null };
+  // #map/2/2-5: 단계 상세의 "지도에서 보기"는 그 단계 장소를 가운데에 놓고 연다
+  if (name === 'map') return { name, day: arg ? Number(arg) : null, step: arg2 ? decodeURIComponent(arg2) : null };
   if (name === 'info') return { name };
   if (name === 'step') return { name, id: arg };
   if (name === 'settings') return { name };
@@ -111,8 +114,9 @@ function render() {
   // 안내를 멈춘 날에는 위치 판정과 도착 표시도 보여주지 않는다 (규칙 6)
   ctx.judged = ctx.pos && !ctx.time.paused ? judgeLocation(ctx.pos, ctx.location) : { judgement: null, nextArrived: null };
   const route = parseRoute();
+  if (route.name !== 'map') forgetFit();
   const screen = route.name === 'timeline' ? timelineScreen(ctx, route.day)
-    : route.name === 'map' ? mapScreen(ctx, route.day)
+    : route.name === 'map' ? mapScreen(ctx, route.day, route.step)
     : route.name === 'info' ? infoScreen(ctx)
     : route.name === 'step' ? stepScreen(ctx, route.id)
       : route.name === 'settings' ? settingsScreen(ctx)

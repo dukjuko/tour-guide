@@ -293,6 +293,44 @@ test('지도: 내 위치가 멀어도(여행 전 한국) 그날 장소들만 한
   await page.context().close();
 });
 
+test('지도: 단계 상세의 "지도에서 보기"는 그 단계 장소를 가운데에 확대해 연다 (2026-12-14)', async () => {
+  const page = await openAt('2029-12-30T12:00');
+  await loadSample(page);
+  const centerOf = (sel) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  const markerCenter = () => page.locator('[data-test=map] .step-marker span', { hasText: /^5$/ }).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  // 먼저 지도 탭에서 1일차 전체를 본다 (예전에는 이 위치와 크기가 그대로 남았다)
+  await page.goto(`${base}#map/1`);
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] .step-marker').length === 3);
+  await page.waitForTimeout(300);
+  const dayView = await markerCenter();
+  const mapCenter = await centerOf('[data-test=map]');
+  // 스카이트리(5번) 상세 → 지도에서 보기
+  await page.goto(`${base}#step/1-5`);
+  assert.equal(await page.locator('[data-test=step-map]').getAttribute('href'), '#map/1/1-5');
+  await page.locator('[data-test=step-map]').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] .step-marker').length === 3);
+  await page.waitForTimeout(300);
+  assert.match(await text(page, '[data-test=map-selected]'), /고른 단계: 5\. 13:30 스카이트리 전망대/);
+  assert.equal(await page.locator('[data-test=map-list] li.selected').count(), 1);
+  const selCenter = await centerOf('[data-test=map]'); // "고른 단계" 줄만큼 지도가 내려간다
+  const [x, y] = await markerCenter();
+  assert.ok(Math.abs(x - selCenter[0]) < 3 && Math.abs(y - selCenter[1]) < 3, `5번 점이 가운데: ${[x, y]} / ${selCenter}`);
+  assert.ok(Math.abs(dayView[0] - mapCenter[0]) > 20, `하루 전체 보기에서는 가운데가 아니었다: ${dayView}`);
+  // 하루 전체 보기 버튼은 그대로 그날 전체로
+  await page.locator('[data-test=map-all]').click();
+  await page.waitForTimeout(300);
+  const [ax] = await markerCenter();
+  assert.ok(Math.abs(ax - dayView[0]) < 3, '하루 전체 보기는 처음 날짜 화면과 같다');
+  // 다른 화면에 갔다가 같은 단계로 다시 와도 다시 맞춘다
+  await page.goto(`${base}#step/1-5`);
+  await page.locator('[data-test=step-map]').click();
+  await page.waitForFunction(() => document.querySelector('[data-test=map-selected]'));
+  await page.waitForTimeout(300);
+  const [bx, by] = await markerCenter();
+  assert.ok(Math.abs(bx - selCenter[0]) < 3 && Math.abs(by - selCenter[1]) < 3, '다시 와도 가운데');
+  await page.context().close();
+});
+
 test('지도 바탕: OpenFreeMap 벡터 지도(로마자+일본어), 못 불러오면 OpenStreetMap 그림 타일로 (2026-12-14)', async () => {
   // 스타일을 못 받으면(시험은 바깥 주소를 막는다) 그림 타일로 돌아간다
   let page = await openAt('2030-01-01T09:30');
