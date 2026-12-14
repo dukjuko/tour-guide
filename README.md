@@ -21,7 +21,7 @@
 ## 범위
 
 - 포함: [docs/plan.md](docs/plan.md) "기능 정리"의 기능 11개
-- 실행 방식: PWA가 기본. 일정에 여유가 있으면 같은 웹 코드를 안드로이드 WebView 앱(APK)으로 감싼다 ([docs/plan.md](docs/plan.md) "실행 방식")
+- 실행 방식: PWA. 안드로이드 WebView 앱(APK)은 일단 만들지 않는다 (2026-12-14 결정, [docs/plan.md](docs/plan.md) "실행 방식")
 - 제외: 서버·데이터베이스·폰 사이 동기화, 트레킹용 범용 기능(GPX 진행률 등), plan.md에서 뺀 기능
 
 ## 실행과 확인
