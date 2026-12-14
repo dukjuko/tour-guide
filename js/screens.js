@@ -82,7 +82,7 @@ function deadlineLines(deadlines) {
 }
 
 function stepCard(step, label, { current = false, judgement = null, location = null, deadlines = [] } = {}) {
-  return el('a', { class: `card step-card${current ? ' current' : ''}`, href: `#step/${step.id}`, 'data-test': label === '지금' ? 'current' : 'next' },
+  return el('a', { class: `card step-card${current ? ' current' : ''}`, 'data-kind': kindKey(step.kind), href: `#step/${step.id}`, 'data-test': label === '지금' ? 'current' : 'next' },
     judgementBadge(judgement, location, step),
     el('div', { class: 'card-label' }, label),
     el('div', { class: 'step-time' }, step.time ?? `시각 미정 · ${step.timing?.text ?? ''}`),
@@ -97,7 +97,7 @@ function stepCard(step, label, { current = false, judgement = null, location = n
 }
 
 function nextArrivedCard(step) {
-  return el('a', { class: 'card step-card arrived-card', href: `#step/${step.id}`, 'data-test': 'next-arrived' },
+  return el('a', { class: 'card step-card arrived-card', 'data-kind': kindKey(step.kind), href: `#step/${step.id}`, 'data-test': 'next-arrived' },
     el('div', { class: 'card-label' }, '다음 단계 장소에 도착함'),
     el('div', { class: 'step-time' }, stepTime(step)),
     el('div', { class: 'step-title' }, step.title),
@@ -197,6 +197,10 @@ export function homeScreen(ctx) {
   ];
 }
 
+// 단계 종류를 화면 색·그림용 이름으로 (css/app.css의 data-kind). 모르는 종류는 표시하지 않는다.
+const KIND_KEYS = { '이동': 'move', '식사': 'meal', '체류': 'stay', '이동 + 체류': 'movestay' };
+const kindKey = (kind) => KIND_KEYS[kind] ?? null;
+
 // ── 타임라인 ──
 
 export function timelineScreen(ctx, dayNumber) {
@@ -217,7 +221,7 @@ export function timelineScreen(ctx, dayNumber) {
       day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null),
     day.date === local.date ? pauseButton(ctx) : null,
     el('ol', { class: 'timeline', 'data-test': 'timeline' }, day.steps.map((s, i) =>
-      el('li', { class: [isPast(i) ? 'past' : '', i === currentIndex ? 'current' : ''].join(' ').trim() || null },
+      el('li', { 'data-kind': kindKey(s.kind), class: [isPast(i) ? 'past' : '', i === currentIndex ? 'current' : ''].join(' ').trim() || null },
         el('a', { href: `#step/${s.id}` },
           el('span', { class: 'step-time' }, s.time ?? '—'),
           el('span', { class: 'step-title' }, s.title),
@@ -263,7 +267,7 @@ export function stepScreen(ctx, stepId) {
   const day = ctx.trip.days.find((d) => d.number === step.day);
   return [
     el('a', { class: 'back', href: `#timeline/${day.number}` }, `← ${dayLabel(day)}`),
-    el('section', { class: 'step-head', 'data-test': 'step' },
+    el('section', { class: 'step-head', 'data-test': 'step', 'data-kind': kindKey(step.kind) },
       el('div', { class: 'step-time' }, `${stepTime(step)} · ${step.kind ?? ''}`),
       el('h2', {}, step.title),
       step.timing && !step.timing.exact ? el('div', { class: 'muted' }, `시각: ${step.timing.text}`) : null,

@@ -1,13 +1,15 @@
-/* 휴대폰 세로 화면, 큰 글씨, 한 손 조작, 어두운 화면 (docs/plan.md 배터리 원칙). 움직이는 효과는 쓰지 않는다. */
+/* 휴대폰 세로 화면, 큰 글씨, 한 손 조작, 어두운 화면 (docs/plan.md 배터리 원칙). 움직이는 효과는 쓰지 않는다.
+   색: 따뜻한 갈색빛 어두운 바탕과 살구색 강조 (2026-12-14, 시안 C) */
 :root {
-  --bg: #111418;
-  --card: #1c2128;
-  --line: #2d333b;
-  --text: #e8eaed;
-  --muted: #9aa4af;
-  --accent: #6cb6ff;
-  --current: #2a3a4f;
-  --warn: #ffd479;
+  --bg: #16120f;
+  --card: #231d18;
+  --line: #3a3029;
+  --text: #f5ede3;
+  --muted: #b5a695;
+  --accent: #ffb067;
+  --on-accent: #2a1606;
+  --current: #33261b;
+  --warn: #ffd27a;
   --error: #ff8a80;
   --tab-h: 64px;
 }
@@ -23,7 +25,7 @@ body {
 }
 
 a { color: var(--accent); }
-h1 { margin: 0; font-size: 22px; }
+h1 { margin: 0; font-size: 22px; color: var(--accent); letter-spacing: .5px; }
 h2 { font-size: 21px; margin: 0 0 8px; }
 h3 { font-size: 17px; margin: 0 0 8px; color: var(--muted); }
 
@@ -32,7 +34,7 @@ main { padding: 12px 16px 24px; max-width: 640px; margin: 0 auto; }
 
 .banner { background: var(--warn); color: #2b2000; padding: 8px 16px; font-size: 15px; position: sticky; top: 0; z-index: 2; }
 
-.card { display: block; background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 14px; color: inherit; text-decoration: none; }
+.card { display: block; background: var(--card); border-radius: 18px; padding: 16px; margin-bottom: 14px; color: inherit; text-decoration: none; }
 .card.current { background: var(--current); outline: 2px solid var(--accent); }
 .card-label { font-size: 15px; color: var(--accent); font-weight: 700; }
 .step-time { font-variant-numeric: tabular-nums; color: var(--muted); }
@@ -45,13 +47,13 @@ main { padding: 12px 16px 24px; max-width: 640px; margin: 0 auto; }
 .tag { display: inline-block; margin: 6px 6px 0 0; padding: 2px 10px; border-radius: 999px; background: var(--line); font-size: 15px; }
 
 /* 아래 탭: 엄지로 누르기 쉽게 */
-.tabs { position: fixed; bottom: 0; left: 0; right: 0; height: var(--tab-h); display: flex; background: #0c0e11; border-top: 1px solid var(--line); z-index: 2; }
+.tabs { position: fixed; bottom: 0; left: 0; right: 0; height: var(--tab-h); display: flex; background: #110e0b; border-top: 1px solid var(--line); z-index: 2; }
 .tabs a { flex: 1; font-size: 16px; display: flex; align-items: center; justify-content: center; color: var(--muted); text-decoration: none; font-weight: 700; }
 .tabs a.active { color: var(--accent); }
 
 .day-tabs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px; }
 .day-tabs a { flex: 0 0 auto; padding: 10px 16px; border-radius: 999px; background: var(--card); color: var(--text); text-decoration: none; }
-.day-tabs a.active { background: var(--accent); color: #0b1a2a; font-weight: 700; }
+.day-tabs a.active { background: var(--accent); color: var(--on-accent); font-weight: 700; }
 
 .timeline { list-style: none; margin: 0; padding: 0; }
 .timeline li a { display: grid; grid-template-columns: 64px 1fr; gap: 0 10px; padding: 14px 8px; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
@@ -78,7 +80,7 @@ ol.errors .line { color: var(--error); font-weight: 600; margin-right: 6px; }
 
 .button {
   display: block; width: 100%; min-height: 56px; padding: 14px; margin-bottom: 14px;
-  border: 0; border-radius: 14px; background: var(--accent); color: #0b1a2a;
+  border: 0; border-radius: 16px; background: var(--accent); color: var(--on-accent);
   font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer;
 }
 .button input { display: none; }
@@ -135,11 +137,11 @@ select { width: 100%; margin-bottom: 8px; }
 .slack { outline: 2px solid var(--warn); }
 .slack .card-label { color: var(--warn); }
 .slack-text { font-size: 21px; font-weight: 700; }
-.tomorrow .card-label { color: #c8a2ff; }
+.tomorrow .card-label { color: #ff9fb0; }
 .tomorrow p { margin: 4px 0; }
 .paused { outline: 2px solid var(--muted); }
 
-.update-banner { display: block; width: 100%; border: 0; background: var(--accent); color: #0b1a2a; font: inherit; font-weight: 700; padding: 12px 16px; text-align: center; position: sticky; top: 0; z-index: 3; cursor: pointer; }
+.update-banner { display: block; width: 100%; border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 700; padding: 12px 16px; text-align: center; position: sticky; top: 0; z-index: 3; cursor: pointer; }
 
 /* 전화번호는 줄을 나누지 않는다 */
 a[href^="tel:"] { white-space: nowrap; }
@@ -154,10 +156,44 @@ a[href^="tel:"] { white-space: nowrap; }
 .tabs a.icon-settings { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207h10M18%207h2M4%2017h2M10%2017h10%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%227%22%20r%3D%222%22/%3E%3Ccircle%20cx%3D%228%22%20cy%3D%2217%22%20r%3D%222%22/%3E%3C/svg%3E"); }
 
 /* 지도의 번호 점과 번호 목록 */
-.step-marker span { position: absolute; transform: translate(-50%, -50%); min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; display: flex; align-items: center; justify-content: center; background: #6cb6ff; color: #0b1a2a; border: 1px solid #0b1a2a; font: 700 14px/1 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+.step-marker span { position: absolute; transform: translate(-50%, -50%); min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; display: flex; align-items: center; justify-content: center; background: var(--accent); color: var(--on-accent); border: 1px solid var(--on-accent); font: 700 14px/1 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
 .step-marker.current span { min-width: 32px; height: 32px; border-radius: 16px; border: 3px solid #ffffff; font-size: 16px; }
 .map-buttons { margin-bottom: 4px; }
 .map-list { list-style: none; margin: 4px 0 10px; padding: 0; }
 .map-list a { display: grid; grid-template-columns: 34px 56px 1fr; gap: 8px; align-items: baseline; padding: 8px 4px; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
-.map-list .num { justify-self: start; min-width: 26px; padding: 0 6px; border-radius: 13px; background: #6cb6ff; color: #0b1a2a; font-weight: 700; font-size: 14px; text-align: center; }
+.map-list .num { justify-self: start; min-width: 26px; padding: 0 6px; border-radius: 13px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 14px; text-align: center; }
 .map-list li.current a { background: var(--current); border-radius: 10px; }
+
+/* 오늘 머리 카드: 날짜와 제목을 노을빛 카드에 (2026-12-14, 시안 C) */
+.day-head { background: linear-gradient(135deg, #5a2e1c 0%, #3b1f2b 100%); border-radius: 20px; padding: 16px 18px; margin: 4px 0 16px; }
+.day-head .muted { color: #ffd2b0; }
+.day-head h2 { font-size: 25px; }
+.day-head .notes { color: #f5e2d2; }
+.card-label { font-size: 16px; letter-spacing: .5px; }
+.card.current .step-title { font-size: 26px; }
+.card.current .step-time { color: var(--accent); font-size: 20px; font-weight: 700; }
+.todo { border-radius: 14px; }
+
+/* 단계 종류별 색과 그림 (data-kind: move 이동, meal 식사, stay 체류, movestay 이동 + 체류). 그림 색은 --k를 따른다. */
+[data-kind] { --k: var(--muted); --ki: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2021s-7-6.2-7-11.5a7%207%200%200%201%2014%200C19%2014.8%2012%2021%2012%2021z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%229.5%22%20r%3D%222.5%22%2F%3E%3C%2Fsvg%3E"); }
+[data-kind=move] { --k: #6fd3c0; --ki: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%225%22%20y%3D%223%22%20width%3D%2214%22%20height%3D%2213%22%20rx%3D%223%22%2F%3E%3Cpath%20d%3D%22M5%2010h14M9%2020l-1.5%202M15%2020l1.5%202M8%2016v1M16%2016v1%22%2F%3E%3Ccircle%20cx%3D%229%22%20cy%3D%2213%22%20r%3D%22.5%22%2F%3E%3Ccircle%20cx%3D%2215%22%20cy%3D%2213%22%20r%3D%22.5%22%2F%3E%3C%2Fsvg%3E"); }
+[data-kind=meal] { --k: #ff8f70; --ki: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2012h18a9%209%200%200%201-18%200z%22%2F%3E%3Cpath%20d%3D%22M9%203l1.5%206M15%202l-1.5%207%22%2F%3E%3C%2Fsvg%3E"); }
+[data-kind=stay], [data-kind=movestay] { --k: #ffc46b; --ki: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2021s-7-6.2-7-11.5a7%207%200%200%201%2014%200C19%2014.8%2012%2021%2012%2021z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%229.5%22%20r%3D%222.5%22%2F%3E%3C%2Fsvg%3E"); }
+.step-card[data-kind] { border-left: 6px solid var(--k); }
+.step-card[data-kind] .step-title, .step-head[data-kind] h2 { display: flex; align-items: center; gap: 8px; }
+.step-card[data-kind] .step-title::before, .step-head[data-kind] h2::before { content: ''; flex: 0 0 26px; height: 26px; background: var(--k); -webkit-mask: var(--ki) center / contain no-repeat; mask: var(--ki) center / contain no-repeat; }
+.step-head[data-kind] .step-time { color: var(--k); }
+
+/* 일정: 하루를 점과 선으로 이어진 길처럼 */
+.timeline li { position: relative; }
+.timeline li a { grid-template-columns: 58px 28px 1fr; border-top: 0; padding: 12px 8px; }
+.timeline li a .step-time { grid-column: 1; grid-row: 1; }
+.timeline li a .step-title { grid-column: 3; grid-row: 1; font-weight: 600; }
+.timeline li a .kind, .timeline li a .marks { grid-column: 3; }
+.timeline li::before { content: ''; position: absolute; left: 87px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.timeline li:first-child::before { top: 24px; }
+.timeline li:last-child::before { bottom: calc(100% - 24px); }
+.timeline li::after { content: ''; position: absolute; left: 76px; top: 13px; width: 24px; height: 24px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px var(--k, var(--muted)); }
+.timeline li[data-kind] a::after { content: ''; position: absolute; left: 81px; top: 18px; width: 14px; height: 14px; background: var(--k); -webkit-mask: var(--ki) center / contain no-repeat; mask: var(--ki) center / contain no-repeat; z-index: 1; }
+.timeline .kind { color: var(--k, var(--muted)); }
+.timeline li.current a { background: var(--current); border-radius: 14px; }
