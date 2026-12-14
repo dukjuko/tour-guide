@@ -66,4 +66,9 @@ test('"지도에서 보기" 맞출 점: 고른 단계가 가운데, 앞·뒤 단
   const first = day.steps.find((s) => s.judgeCoord);
   const alone = { steps: [first] };
   assert.equal(stepFit(alone, first).length, 1);
+  // 다음 단계가 5km보다 멀면 빼고 앞 단계까지만. 가까우면 넣는다.
+  const at = (lat, lng) => ({ judgeCoord: { lat, lng }, coords: [{ lat, lng }] });
+  const a = at(35.70, 139.70); const b = at(35.71, 139.70); const near = at(35.72, 139.70); const far = at(35.80, 139.70);
+  assert.equal(stepFit({ steps: [a, b, far] }, b).length, 3); // 가운데 + 앞 + 앞의 반대쪽
+  assert.equal(stepFit({ steps: [a, b, near] }, b).length, 5);
 });

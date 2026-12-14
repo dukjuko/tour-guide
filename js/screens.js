@@ -493,12 +493,15 @@ export function mapScreen(ctx, dayNumber, stepId = null) {
 // "지도에서 보기"로 맞출 점들: 고른 단계 장소를 가운데에 두고, 바로 앞·뒤 단계 장소도 보이게 (2026-12-14 덕주 요청:
 // 확대 16으로만 열면 그 단계만 보였다). 가운데(판정 좌표, 없으면 첫 좌표)를 기준으로 각 점의 반대쪽 점을 함께 넣어
 // 맞추면 가운데가 그대로 가운데에 온다. 앞·뒤는 좌표 있는 단계 중 다른 곳에 있는 가장 가까운 단계.
+// 다음 단계가 5km보다 멀면(하코네·공항 쪽으로 멀리 이동) 다음 단계는 빼고 "앞 단계 → 이 단계"만 보인다 (2026-12-14 덕주 요청).
+const STEP_FIT_NEXT_MAX_M = 5000;
 export function stepFit(day, step) {
   const center = step.judgeCoord ?? step.coords[0];
   const same = (c) => c.lat === center.lat && c.lng === center.lng;
   const i = day.steps.indexOf(step);
   const prev = day.steps.slice(0, i).reverse().find((s) => s.judgeCoord && !same(s.judgeCoord));
-  const next = day.steps.slice(i + 1).find((s) => s.judgeCoord && !same(s.judgeCoord));
+  const nextStep = day.steps.slice(i + 1).find((s) => s.judgeCoord && !same(s.judgeCoord));
+  const next = nextStep && distanceMeters(center, nextStep.judgeCoord) <= STEP_FIT_NEXT_MAX_M ? nextStep : null;
   const around = [...step.coords, prev?.judgeCoord, next?.judgeCoord].filter((c) => c && !same(c));
   const pts = [{ lat: center.lat, lng: center.lng }];
   for (const c of around) pts.push({ lat: c.lat, lng: c.lng }, { lat: 2 * center.lat - c.lat, lng: 2 * center.lng - c.lng });
