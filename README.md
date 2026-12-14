@@ -35,7 +35,7 @@
 - 폰: Android Chrome으로 https://dukjuko.github.io/tour-guide/ 를 열고 (삼성 인터넷으로 열리면 Chrome으로 다시 연다) 메뉴의 "홈 화면에 추가"(또는 "앱 설치")로 설치한다. 새 버전이 나오면 앱 맨 위의 "새 버전이 있어요 · 눌러서 적용"을 누른다. 설정 탭 "앱"에서 버전을 본다.
 - 아이콘: `icons/icon.svg`를 고친 뒤 `node scripts/make-icons.mjs`로 PNG를 다시 만든다.
 
-코드 위치: 진행용 파일 해석 `js/trip-format.js`, 지금 단계 고르기와 시각 계산 `js/progress.js`, 점검 모드 `js/inspect.js`, 지도 `js/map.js`(Leaflet 1.9.4는 `lib/leaflet/`, BSD-2 라이선스 파일 포함, npm 등록 무결성 값으로 확인해 복사), 화면 `js/screens.js`, 상태·주소 이동 `js/app.js`, 서비스 워커 `sw.js`와 앱 버전·저장 목록 `js/version.js`, 시험 `tests/`.
+코드 위치: 진행용 파일 해석 `js/trip-format.js`, 지금 단계 고르기와 시각 계산 `js/progress.js`, 점검 모드 `js/inspect.js`, 지도 `js/map.js`(Leaflet 1.9.4는 `lib/leaflet/`, BSD-2 라이선스 파일 포함, npm 등록 무결성 값으로 확인해 복사. 바탕 지도용 MapLibre GL JS 5.24.1(BSD-3)과 @maplibre/maplibre-gl-leaflet 0.1.4(ISC)는 `lib/maplibre/`, 라이선스 파일 포함, 같은 방법으로 확인해 복사), 화면 `js/screens.js`, 상태·주소 이동 `js/app.js`, 서비스 워커 `sw.js`와 앱 버전·저장 목록 `js/version.js`, 시험 `tests/`.
 
 큰 데이터나 임시 결과가 필요하면 `.local/`에 둔다. `.local/`은 git-safe 백업에서 제외된다.
 

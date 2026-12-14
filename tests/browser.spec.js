@@ -288,6 +288,32 @@ test('지도: 내 위치가 멀어도(여행 전 한국) 그날 장소들만 한
   await page.context().close();
 });
 
+test('지도 바탕: OpenFreeMap 벡터 지도(로마자+일본어), 못 불러오면 OpenStreetMap 그림 타일로 (2026-12-14)', async () => {
+  // 스타일을 못 받으면(시험은 바깥 주소를 막는다) 그림 타일로 돌아간다
+  let page = await openAt('2030-01-01T09:30');
+  await loadSample(page);
+  await page.goto(`${base}#map/1`);
+  await page.waitForFunction(() => document.querySelector('[data-test=map]')?.dataset.base === 'raster', null, { timeout: 15000 });
+  assert.match(await text(page, '.leaflet-control-attribution'), /OpenStreetMap/);
+  await page.context().close();
+  // 스타일을 받으면 벡터 지도 (스타일은 시험용으로 바탕색 한 겹만 돌려준다)
+  page = await openAt('2030-01-01T09:30');
+  const webgl = await page.evaluate(() => { const c = document.createElement('canvas'); return Boolean(c.getContext('webgl2') || c.getContext('webgl')); });
+  await page.route('https://tiles.openfreemap.org/styles/liberty', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#f2efe9' } }] }) }));
+  await loadSample(page);
+  await page.goto(`${base}#map/1`);
+  await page.waitForFunction(() => document.querySelectorAll('[data-test=map] .step-marker').length === 3);
+  await page.waitForTimeout(1500);
+  const kind = await page.locator('[data-test=map]').getAttribute('data-base');
+  if (webgl) {
+    assert.equal(kind, 'vector');
+    assert.match(await text(page, '.leaflet-control-attribution'), /OpenFreeMap[\s\S]*OpenStreetMap/);
+  } else {
+    assert.equal(kind, 'raster'); // WebGL이 없는 브라우저
+  }
+  await page.context().close();
+});
+
 test('지도 점의 팝업에서 상세와 길찾기', async () => {
   const page = await openAt('2030-01-02T09:10');
   await loadSample(page);

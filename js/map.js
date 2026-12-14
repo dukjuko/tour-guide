@@ -1,9 +1,14 @@
 // 지도 (docs/plan.md 기능 5): 그날 단계 위치와 내 위치를 한눈에 본다. 길 안내는 구글맵 길찾기로 넘긴다.
-// Leaflet은 지도 화면을 열 때만 불러온다 (배터리 원칙 2). 타일은 OpenStreetMap에서 그때그때 받고 저장하지 않는다.
+// Leaflet은 지도 화면을 열 때만 불러온다 (배터리 원칙 2). 타일은 그때그때 받고 저장하지 않는다.
+// 바탕 지도 (2026-12-14 덕주 요청: 가족이 일본어를 못 읽음): OpenFreeMap 벡터 지도(Liberty 스타일)를 MapLibre로 그린다.
+// 이 스타일은 이름을 "로마자 + 일본어"로 함께 쓴다. API 키가 필요 없다. WebGL이 없거나 MapLibre·스타일을 못 불러오면
+// 예전 OpenStreetMap 그림 타일(일본어만)로 돌아간다.
 // 화면은 통째로 다시 그리지만 지도 요소는 하나를 계속 써서, 다시 그릴 때 지도가 새로 만들어지지 않게 한다.
 
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const VECTOR_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+const VECTOR_ATTRIBUTION = '<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
 let loading = null;
 
@@ -24,7 +29,66 @@ export function loadLeaflet() {
   return loading;
 }
 
-const view = { container: null, map: null, layer: null, fitKey: null, options: null };
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = Object.assign(document.createElement('script'), { src });
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`${src}을 불러오지 못했습니다.`));
+    document.head.append(script);
+  });
+}
+
+let vectorLoading = null;
+// MapLibre와 Leaflet 연결 플러그인. 플러그인은 전역 maplibregl이 있어야 해서 차례로 불러온다.
+function loadVector() {
+  if (window.L?.maplibreGL) return Promise.resolve();
+  if (!vectorLoading) {
+    document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'lib/maplibre/maplibre-gl.css' }));
+    vectorLoading = loadScript('lib/maplibre/maplibre-gl.js')
+      .then(() => loadScript('lib/maplibre/leaflet-maplibre-gl.js'))
+      .catch((e) => { vectorLoading = null; throw e; });
+  }
+  return vectorLoading;
+}
+
+function webglSupported() {
+  try {
+    const c = document.createElement('canvas');
+    return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+const view = { container: null, map: null, layer: null, fitKey: null, options: null, base: null, baseLayer: null };
+
+function setBase(L, kind, layer) {
+  if (view.baseLayer) view.map.removeLayer(view.baseLayer);
+  view.base = kind;
+  view.baseLayer = layer.addTo(view.map);
+  view.container.dataset.base = kind; // 시험용: vector 또는 raster
+}
+
+function useRaster(L) {
+  if (view.base === 'raster') return;
+  setBase(L, 'raster', L.tileLayer(TILE_URL, { maxZoom: 19, attribution: ATTRIBUTION }));
+}
+
+async function useVector(L) {
+  if (!webglSupported()) return useRaster(L);
+  try {
+    await loadVector();
+    const layer = L.maplibreGL({ style: VECTOR_STYLE, attributionControl: { customAttribution: VECTOR_ATTRIBUTION } });
+    setBase(L, 'vector', layer);
+    const gl = layer.getMaplibreMap();
+    let loaded = false;
+    gl.once('load', () => { loaded = true; });
+    // 스타일을 못 받는 등 처음 그리기 전에 오류가 나면 그림 타일로 돌아간다. 그린 뒤의 타일 오류(인터넷 끊김 등)는 그대로 둔다.
+    gl.on('error', () => { if (!loaded && view.base === 'vector') useRaster(L); });
+  } catch {
+    useRaster(L);
+  }
+}
 
 /**
  * 지도 요소를 돌려준다. 같은 요소를 계속 쓴다.
@@ -54,7 +118,7 @@ function update(L) {
   if (!view.map) {
     // 흐려지는 효과는 끈다 (배터리 원칙 4). 확대는 0.25 단위로 맞춰 점들이 화면을 채우게 한다.
     view.map = L.map(view.container, { zoomControl: true, fadeAnimation: false, zoomSnap: 0.25 });
-    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(view.map);
+    useVector(L);
     view.layer = L.layerGroup().addTo(view.map);
     view.map.on('click', (ev) => view.options.onPick?.({ lat: ev.latlng.lat, lng: ev.latlng.lng }));
     view.map.setView([35.68, 139.76], 12);

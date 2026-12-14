@@ -2,7 +2,7 @@
 // 화면(window)과 서비스 워커(importScripts) 양쪽에서 읽는 일반 스크립트다.
 // APP_VERSION의 뒷부분은 아래 파일들의 내용으로 계산한 값이다. 파일을 고치면 `node scripts/update-version.mjs`로 다시 계산한다
 // (npm test가 맞는지 확인한다). 이 값이 바뀌어야 폰의 앱이 새 버전을 받는다.
-self.APP_VERSION = '2026-12-14.e1b9cb10';
+self.APP_VERSION = '2026-12-14.83983c60';
 self.APP_FILES = [
   './',
   'index.html',
@@ -27,4 +27,7 @@ self.APP_FILES = [
   'lib/leaflet/images/marker-icon.png',
   'lib/leaflet/images/marker-icon-2x.png',
   'lib/leaflet/images/marker-shadow.png',
+  'lib/maplibre/maplibre-gl.js',
+  'lib/maplibre/maplibre-gl.css',
+  'lib/maplibre/leaflet-maplibre-gl.js',
 ];

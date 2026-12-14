@@ -10,13 +10,14 @@ test('앱 버전이 앱 파일 내용과 맞는다 (틀리면 node scripts/updat
   assert.equal(version[2], appFilesHash(), '앱 파일이 바뀌었습니다. node scripts/update-version.mjs를 실행하세요.');
 });
 
-test('저장 목록의 파일이 모두 있고, 앱 코드와 Leaflet 파일이 빠지지 않았다', () => {
+test('저장 목록의 파일이 모두 있고, 앱 코드와 Leaflet·MapLibre 파일이 빠지지 않았다', () => {
   const files = appFiles();
   for (const f of files) if (f !== './') assert.ok(existsSync(new URL(f, ROOT)), f);
   const must = [
     ...readdirSync(new URL('js/', ROOT)).filter((f) => f.endsWith('.js')).map((f) => `js/${f}`),
     ...readdirSync(new URL('lib/leaflet/', ROOT)).filter((f) => /\.(js|css)$/.test(f)).map((f) => `lib/leaflet/${f}`),
     ...readdirSync(new URL('lib/leaflet/images/', ROOT)).map((f) => `lib/leaflet/images/${f}`),
+    ...readdirSync(new URL('lib/maplibre/', ROOT)).filter((f) => /\.(js|css)$/.test(f)).map((f) => `lib/maplibre/${f}`),
     'index.html', 'manifest.json', 'css/app.css',
   ];
   for (const f of must) assert.ok(files.includes(f), `${f}가 js/version.js의 APP_FILES에 없습니다`);
