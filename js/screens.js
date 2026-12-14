@@ -473,7 +473,7 @@ export function mapScreen(ctx, dayNumber, stepId = null) {
     selected ? el('p', { class: 'small map-current', 'data-test': 'map-selected' }, `고른 단계: ${order(selected)}. ${stepTime(selected)} ${selected.title}`) : null,
     mapElement({
       points, me, focus, route,
-      fit: selected ? selected.coords.map((c) => ({ lat: c.lat, lng: c.lng })) : null,
+      fit: selected ? stepFit(day, selected) : null,
       fitKey: selected ? `step-${selected.id}` : `day-${day.number}`,
       onPick: picking ? (c) => actions.updateInspect((i) => { i.location.lat = c.lat; i.location.lng = c.lng; }) : null,
     }),
@@ -488,6 +488,21 @@ export function mapScreen(ctx, dayNumber, stepId = null) {
       : '이날 단계에는 좌표가 없어요.'),
     me ? null : el('p', { class: 'muted small' }, '내 위치는 아직 없어요. 홈에서 "위치 새로 고침"을 눌러 보세요.'),
   ];
+}
+
+// "지도에서 보기"로 맞출 점들: 고른 단계 장소를 가운데에 두고, 바로 앞·뒤 단계 장소도 보이게 (2026-12-14 덕주 요청:
+// 확대 16으로만 열면 그 단계만 보였다). 가운데(판정 좌표, 없으면 첫 좌표)를 기준으로 각 점의 반대쪽 점을 함께 넣어
+// 맞추면 가운데가 그대로 가운데에 온다. 앞·뒤는 좌표 있는 단계 중 다른 곳에 있는 가장 가까운 단계.
+export function stepFit(day, step) {
+  const center = step.judgeCoord ?? step.coords[0];
+  const same = (c) => c.lat === center.lat && c.lng === center.lng;
+  const i = day.steps.indexOf(step);
+  const prev = day.steps.slice(0, i).reverse().find((s) => s.judgeCoord && !same(s.judgeCoord));
+  const next = day.steps.slice(i + 1).find((s) => s.judgeCoord && !same(s.judgeCoord));
+  const around = [...step.coords, prev?.judgeCoord, next?.judgeCoord].filter((c) => c && !same(c));
+  const pts = [{ lat: center.lat, lng: center.lng }];
+  for (const c of around) pts.push({ lat: c.lat, lng: c.lng }, { lat: 2 * center.lat - c.lat, lng: 2 * center.lng - c.lng });
+  return pts;
 }
 
 // 지도 점을 누르면 뜨는 팝업. 같은 곳의 단계가 여럿이면 모두 보여준다.

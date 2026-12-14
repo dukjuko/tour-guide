@@ -293,7 +293,7 @@ test('지도: 내 위치가 멀어도(여행 전 한국) 그날 장소들만 한
   await page.context().close();
 });
 
-test('지도: 단계 상세의 "지도에서 보기"는 그 단계 장소를 가운데에 확대해 연다 (2026-12-14)', async () => {
+test('지도: 단계 상세의 "지도에서 보기"는 그 단계 장소를 가운데에, 앞·뒤 단계도 보이게 연다 (2026-12-14)', async () => {
   const page = await openAt('2029-12-30T12:00');
   await loadSample(page);
   const centerOf = (sel) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
@@ -312,6 +312,10 @@ test('지도: 단계 상세의 "지도에서 보기"는 그 단계 장소를 가
   await page.waitForTimeout(300);
   assert.match(await text(page, '[data-test=map-selected]'), /고른 단계: 5\. 13:30 스카이트리 전망대/);
   assert.equal(await page.locator('[data-test=map-list] li.selected').count(), 1);
+  // 앞 단계(2·3번 가미나리몬)도 지도 안에 보인다 (확대 16으로만 열면 화면 밖이었다)
+  const mapBox = await page.locator('[data-test=map]').boundingBox();
+  const prevBox = await page.locator('[data-test=map] .step-marker span', { hasText: '2·3' }).boundingBox();
+  assert.ok(prevBox.x > mapBox.x && prevBox.x + prevBox.width < mapBox.x + mapBox.width && prevBox.y > mapBox.y && prevBox.y + prevBox.height < mapBox.y + mapBox.height, `앞 단계 점이 지도 안: ${JSON.stringify(prevBox)} / ${JSON.stringify(mapBox)}`);
   const selCenter = await centerOf('[data-test=map]'); // "고른 단계" 줄만큼 지도가 내려간다
   const [x, y] = await markerCenter();
   assert.ok(Math.abs(x - selCenter[0]) < 3 && Math.abs(y - selCenter[1]) < 3, `5번 점이 가운데: ${[x, y]} / ${selCenter}`);
