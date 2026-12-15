@@ -90,6 +90,7 @@ function stepCard(step, label, { current = false, judgement = null, location = n
     step.place && step.place !== step.title ? el('div', { class: 'muted' }, step.place) : null,
     step.placeCandidates.length ? el('div', { class: 'muted' }, `장소 후보 ${step.placeCandidates.length}곳`) : null,
     step.means ? el('div', { class: 'muted' }, step.means) : null,
+    stationRow(step),
     todoBox(step.todo),
     deadlineLines(deadlines),
     judgement === 'arrived' ? arrivalDetails(step) : null,
@@ -156,7 +157,7 @@ function bookingsCard(trip, local) {
         const w = bookingWhen(b, local);
         return el('li', { 'data-test': 'booking' },
           el('span', { class: 'booking-left' }, w.left),
-          el('div', {}, el('div', { class: 'booking-date' }, w.date), el('div', {}, b.text)));
+          el('div', {}, el('div', { class: 'booking-date' }, w.date), el('div', {}, withUrlLinks(b.text))));
       }))
       : el('p', { class: 'muted' }, '날짜가 남은 예약이 없어요.'),
     rest || undated
@@ -264,8 +265,29 @@ export function timelineScreen(ctx, dayNumber) {
           el('span', { class: 'step-time' }, s.time ?? '—'),
           el('span', { class: 'step-title' }, s.title),
           el('span', { class: 'muted kind' }, s.kind ?? ''),
-          stepMarks(s))))),
+          stepMarks(s),
+          stationRow(s, { names: false }))))),
   ];
+}
+
+// 역 번호 표시 (2026-12-15 덕주 요청): 역 안내판처럼 노선 색 테두리 안에 노선 기호와 번호.
+// 일본어를 못 읽어도 안내판의 번호와 색으로 찾을 수 있게. 색은 해석할 때 #6자리만 받았다.
+function stationBadge(stop) {
+  return el('span', { class: 'station-badge', style: `--line-color: ${stop.color}`, title: `${stop.line}${stop.number} ${stop.name}` },
+    el('span', { class: 'station-line' }, stop.line), el('span', { class: 'station-number' }, stop.number));
+}
+
+function stationRow(step, { names = true } = {}) {
+  if (!step.stations.length) return null;
+  const items = [];
+  step.stations.forEach((st, i) => {
+    if (i) items.push(el('span', { class: 'station-arrow', 'aria-hidden': 'true' }, '→'));
+    items.push(el('span', { class: 'station-stop' },
+      names ? el('span', { class: 'station-role' }, st.role) : null,
+      el('span', { class: 'station-badges' }, st.stops.map((s, j) => [j ? el('span', { class: 'station-arrow small' }, '›') : null, stationBadge(s)])),
+      names ? el('span', { class: 'station-name' }, st.stops[st.stops.length - 1].name) : null));
+  });
+  return el('div', { class: `stations${names ? '' : ' compact'}`, 'data-test': 'stations' }, items);
 }
 
 // 일정 목록에서 시간을 맞춰야 하는 곳이 보이게 붙이는 작은 표시
@@ -312,6 +334,7 @@ export function stepScreen(ctx, stepId) {
       step.fixed ? el('div', { class: 'tag' }, `고정: ${step.fixed.reason || '시간을 맞춰야 해요'}`) : null,
       step.deadlines.map((d) => el('div', { class: 'tag' }, `마감 ${d.time} (${d.label})`)),
       todoBox(step.todo)),
+    stationRow(step),
     step.directions.map((d) => el('a', { class: 'button', href: d.url, target: '_blank', rel: 'noopener' }, d.label ? `길찾기 (${d.label})` : '길찾기')),
     !step.directions.length && step.judgeCoord
       ? el('a', { class: 'button', href: directionsTo(step.judgeCoord), target: '_blank', rel: 'noopener', 'data-test': 'directions-here' }, '여기로 길찾기 (현재 위치에서)') : null,
@@ -535,6 +558,24 @@ export function withTelLinks(text) {
   return parts.filter((p) => p !== '');
 }
 
+// 예약 일정 등의 https 주소를 누를 수 있게 한다. 긴 주소 대신 사이트 이름(호스트)만 보여준다 (2026-12-15, 원본에 예약 링크가 생김).
+const URL_RE = /https:\/\/[^\s<>()（）]+[^\s<>()（）.,。、]/g;
+export function withUrlLinks(parts) {
+  return [parts].flat().flatMap((p) => {
+    if (typeof p !== 'string') return [p];
+    const out = [];
+    let last = 0;
+    for (const m of p.matchAll(URL_RE)) {
+      let host;
+      try { host = new URL(m[0]).hostname.replace(/^www\./, ''); } catch { continue; }
+      out.push(p.slice(last, m.index), el('a', { href: m[0], target: '_blank', rel: 'noopener', 'data-test': 'url' }, `${host} ↗`));
+      last = m.index + m[0].length;
+    }
+    out.push(p.slice(last));
+    return out.filter((x) => x !== '');
+  });
+}
+
 export function infoScreen(ctx) {
   if (!ctx.trip) return homeScreen(ctx);
   const { trip, pos } = ctx;
@@ -546,7 +587,7 @@ export function infoScreen(ctx) {
       el('h2', {}, part.title),
       lodgingPart && lodging
         ? el('a', { class: 'button', href: `${directionsTo(lodging)}&travelmode=transit`, target: '_blank', rel: 'noopener', 'data-test': 'go-lodging' }, '숙소로 돌아가기 (현재 위치에서)') : null,
-      items.length ? el('ul', {}, items.map((it) => el('li', {}, part.title === '비상 연락처' ? withTelLinks(it.text) : it.text,
-        it.sub.length ? el('ul', {}, it.sub.map((t) => el('li', {}, t))) : null))) : null);
+      items.length ? el('ul', {}, items.map((it) => el('li', {}, withUrlLinks(part.title === '비상 연락처' ? withTelLinks(it.text) : it.text),
+        it.sub.length ? el('ul', {}, it.sub.map((t) => el('li', {}, withUrlLinks(t)))) : null))) : null);
   });
 }

@@ -177,3 +177,23 @@ test('예약 일정: 날짜·시각·날짜 미정을 읽고, 틀린 형식과 �
   assert.match(broken('- 2029-12-01: 스카이트리', '- 2029-02-30: 스카이트리').errors[0].message, /없는 날짜/);
   assert.match(broken('- 2029-12-29 10:00:', '- 2029-12-29 25:00:').errors[0].message, /시각/);
 });
+
+test('역 번호: 탐·갈아탐·내림을 읽고, 틀린 형식은 오류 (2026-12-15)', () => {
+  const s = sample.days[0].steps.find((x) => x.title === '우에노 → 아사쿠사');
+  assert.deepEqual(s.stations, [
+    { role: '탐', stops: [{ line: 'G', number: '16', color: '#ff9500', name: '우에노 (上野)' }] },
+    { role: '내림', stops: [{ line: 'G', number: '19', color: '#ff9500', name: '아사쿠사 (浅草)' }] },
+  ]);
+  const t = broken('- 역 (내림): G19 #ff9500 아사쿠사 (浅草)', '- 역 (갈아탐): JY05 #9acd32 우에노 → G16 #FF9500 우에노 (上野)\n- 역 (내림): G19 #ff9500 아사쿠사 (浅草)');
+  assert.deepEqual(t.errors, []);
+  const moved = t.days[0].steps.find((x) => x.title === '우에노 → 아사쿠사');
+  assert.deepEqual(moved.stations[1].stops.map((x) => `${x.line}${x.number} ${x.color}`), ['JY05 #9acd32', 'G16 #ff9500']);
+  const line = '- 역 (내림): G19 #ff9500 아사쿠사 (浅草)';
+  assert.match(broken(line, '- 역 (도착): G19 #ff9500 아사쿠사').errors[0].message, /탐.*갈아탐.*내림/);
+  assert.match(broken(line, '- 역 (내림): G19 아사쿠사').errors[0].message, /색/);
+  assert.match(broken(line, '- 역 (내림): G9 #ff9500 아사쿠사').errors[0].message, /두 자리/);
+  assert.match(broken(line, '- 역 (내림): G19 red 아사쿠사').errors[0].message, /#6자리/);
+  assert.deepEqual(broken(line, '- 역 (갈아탐): OH57 #f04a00 고라 (強羅)').errors, []); // 같은 번호면 하나만
+  assert.match(broken(line, '- 역 (갈아탐): G16 #ff9500 우에노 → G19 #ff9500 아사쿠사 → TS01 #0f6cc3 아사쿠사').errors[0].message, /→/);
+  assert.match(broken(line, '- 역: G19 #ff9500 아사쿠사').errors[0].message, /탐/);
+});

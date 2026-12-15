@@ -12,8 +12,13 @@ const STEP_KEYS = {
   '장소': {}, '장소 후보': { list: true }, '수단': {}, '경유': {},
   '출발 장소': {}, '도착 장소': {}, '좌표': { multi: true }, '도착 좌표': {},
   '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '구글맵 검색': { multi: true }, '할 일': {},
-  '가이드': { list: true }, '확인 필요': { list: true }, '사진': { multi: true },
+  '가이드': { list: true }, '확인 필요': { list: true }, '사진': { multi: true }, '역': { multi: true },
 };
+
+// 역 번호 (2026-12-15): "- 역 (탐): JY07 #9acd32 닛포리 (日暮里)". 갈아탐은 "JY05 #9acd32 우에노 → G16 #ff9500 우에노"
+// (내리는 노선 → 타는 노선). 두 노선이 같은 번호·색이면 하나만 적어도 된다.
+const STATION_ROLES = ['탐', '갈아탐', '내림'];
+const RE_STATION = /^([A-Z]{1,3})(\d{2}) (#[0-9a-fA-F]{6}) (.+)$/;
 
 const RE_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const RE_DAY = /^# (\d+)일차 · (\d{4}-\d{2}-\d{2}) \((.)\) (.+)$/;
@@ -192,7 +197,7 @@ function makeStep(line, n, day, err) {
     kind: null, timing: null, deadlines: [], fixed: null,
     place: null, placeCandidates: [], means: null, via: null, from: null, to: null,
     coords: [], judgeCoord: null, arrivalRadius: null, stayRange: null,
-    directions: [], mapSearches: [], todo: null, guide: [], checks: [], photos: [], photoNote: null,
+    directions: [], mapSearches: [], stations: [], todo: null, guide: [], checks: [], photos: [], photoNote: null,
     seen: {},
   };
 }
@@ -267,6 +272,19 @@ function readStepItem(line, n, step, err) {
       else step.mapSearches.push({ query: value, label });
       break;
     case '사진': readPhoto(value, n, step, err); break;
+    case '역': {
+      if (!STATION_ROLES.includes(label)) { err(n, '역은 "- 역 (탐):", "- 역 (갈아탐):", "- 역 (내림):" 중 하나로 적습니다.'); break; }
+      const parts = value.split('→').map((s) => s.trim());
+      const stops = parts.map((p) => p.match(RE_STATION));
+      if ((label === '갈아탐' ? parts.length > 2 : parts.length !== 1) || stops.some((s) => !s)) {
+        err(n, label === '갈아탐'
+          ? '갈아탐은 "JY05 #9acd32 우에노 → G16 #ff9500 우에노"처럼 내리는 노선과 타는 노선을 →로 잇습니다 (→는 한 번).'
+          : '역은 "JY07 #9acd32 닛포리 (日暮里)"처럼 "노선 기호와 두 자리 번호, 색(#6자리), 역 이름"으로 적습니다.');
+        break;
+      }
+      step.stations.push({ role: label, stops: stops.map((s) => ({ line: s[1], number: s[2], color: s[3].toLowerCase(), name: s[4].trim() })) });
+      break;
+    }
     case '장소 후보':
     case '가이드':
     case '확인 필요': {

@@ -71,6 +71,9 @@ test('홈: 지금 단계와 다음 단계, 시간이 지나면 바뀐다', async
   assert.match(await text(page, '[data-test=current]'), /우에노 공원 산책/);
   assert.match(await text(page, '[data-test=current] [data-test=todo]'), /^할 일\s*산책$/); // 할 일은 이름표가 붙은 상자로
   assert.match(await text(page, '[data-test=next]'), /우에노 → 아사쿠사/);
+  // 역 번호: 다음 단계 카드에 탐·내림을 한 줄씩, 노선 색 테두리 (2026-12-15)
+  assert.match(await text(page, '[data-test=next] [data-test=stations]'), /탐\s*G\s*16\s*우에노 \(上野\)\s*내림\s*G\s*19\s*아사쿠사 \(浅草\)/);
+  assert.equal(await page.locator('[data-test=next] .station-badge').first().evaluate((e) => getComputedStyle(e).borderTopColor), 'rgb(255, 149, 0)');
   assert.match(await text(page, 'main'), /편한 신발/); // 날짜 메모
   await page.clock.runFor('01:00:00'); // 10:30. 30초마다 다시 그린다
   assert.match(await text(page, '[data-test=current]'), /아사쿠사: 가미나리몬, 센소지/);
@@ -89,6 +92,12 @@ test('여행 전과 여행 끝', async () => {
   assert.match(items[1], /내일[\s\S]*12\/31 \(월\)[\s\S]*열차 지정석/);
   assert.match(items[2], /내일[\s\S]*18:00[\s\S]*숙소 무료 취소/);
   assert.match(await text(page, '[data-test=bookings]'), /날짜 미정 1개는 정보 탭/);
+  // 예약 주소는 사이트 이름만 보이는 링크로 (2026-12-15)
+  const link = page.locator('[data-test=booking] [data-test=url]').first();
+  assert.equal(await link.innerText(), 'example.com ↗');
+  assert.equal(await link.getAttribute('href'), 'https://www.example.com/ticket/');
+  await page.goto(`${base}#info`);
+  assert.equal(await page.locator('main [data-test=url], body [data-test=url]').first().getAttribute('href'), 'https://www.example.com/ticket/');
   await page.context().close();
   page = await openAt('2030-01-03T09:00');
   await loadSample(page);
@@ -105,6 +114,7 @@ test('타임라인: 지난 단계는 흐리게, 지금 단계 강조, 날짜 탭
   assert.match(await text(page, '[data-test=timeline] li.current'), /아사쿠사/);
   assert.match(await text(page, '[data-test=timeline] li.current [data-test=marks]'), /마감 17:00/); // 시간을 맞춰야 하는 곳 표시
   assert.match(await text(page, '[data-test=timeline] li:first-child [data-test=marks]'), /할 일/);
+  assert.match(await text(page, '[data-test=timeline] li:nth-child(2) [data-test=stations]'), /G\s*16\s*→\s*G\s*19/); // 역 번호는 이름 없이 작게
   await page.getByRole('link', { name: '2일차' }).click();
   await page.locator('[data-test=timeline]', { hasText: '도쿄역' }).waitFor(); // 주소가 바뀐 뒤 다시 그려질 때까지
   assert.match(await text(page, '[data-test=timeline]'), /열차 출발/);
