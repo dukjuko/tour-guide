@@ -11,7 +11,7 @@ const STEP_KEYS = {
   '종류': {}, '시각': {}, '마감': { multi: true }, '고정': {},
   '장소': {}, '장소 후보': { list: true }, '수단': {}, '경유': {},
   '출발 장소': {}, '도착 장소': {}, '좌표': { multi: true }, '도착 좌표': {},
-  '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '구글맵 검색': { multi: true }, '할 일': {},
+  '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '구글맵 검색': { multi: true }, '구글맵 장소': { multi: true }, '할 일': {},
   '가이드': { list: true }, '확인 필요': { list: true }, '사진': { multi: true }, '역': { multi: true },
   '개찰구': { multi: true }, '출구': { multi: true },
 };
@@ -254,7 +254,7 @@ function makeStep(line, n, day, err) {
     kind: null, timing: null, deadlines: [], fixed: null,
     place: null, placeCandidates: [], means: null, via: null, from: null, to: null,
     coords: [], judgeCoord: null, arrivalRadius: null, stayRange: null,
-    directions: [], mapSearches: [], stations: [], signs: [], todo: null, guide: [], checks: [], photos: [], photoNote: null,
+    directions: [], mapSearches: [], mapPlaces: [], stations: [], signs: [], todo: null, guide: [], checks: [], photos: [], photoNote: null,
     seen: {},
   };
 }
@@ -329,6 +329,12 @@ function readStepItem(line, n, step, err, warn, walking = false) {
       if (!value) err(n, '구글맵 검색에는 검색어를 적어야 합니다.');
       else if (/^https?:/.test(value)) err(n, '구글맵 검색에는 주소(URL)가 아니라 검색어를 적습니다. 예: 一由そば 西日暮里');
       else step.mapSearches.push({ query: value, label });
+      break;
+    case '구글맵 장소':
+      // 구글맵 장소 번호(CID, 숫자). 사진이 없는 단계에서 이 번호로 구글맵 장소 화면(맨 위에 사진)을 바로 연다 (2026-12-16).
+      // 검색어 링크는 같은 이름 가게가 여럿이면 목록이 열려 사진이 바로 안 보여서 더했다.
+      if (!/^\d{1,20}$/.test(value)) err(n, '구글맵 장소에는 장소 번호(숫자만)를 적습니다. 예: 1234567890123456789');
+      else step.mapPlaces.push({ cid: value, label });
       break;
     case '사진': readPhoto(value, n, step, err); break;
     case '도착 한계': {

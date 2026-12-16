@@ -1,7 +1,7 @@
 // 단계 상세 화면.
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
-import { dayLabel, stepTime, allSteps, directionsTo, mapSearchUrl, kindKey, todoBox, stationRow, signRow } from './screen-parts.js';
+import { dayLabel, stepTime, allSteps, directionsTo, mapSearchUrl, mapPlaceUrl, streetViewUrl, kindKey, todoBox, stationRow, signRow } from './screen-parts.js';
 import { stepWalkBox } from './screen-walk.js';
 
 function section(title, ...children) {
@@ -13,17 +13,26 @@ function section(title, ...children) {
 const list = (items) => (items.length ? el('ul', {}, items.map((t) => el('li', {}, t))) : null);
 
 // 사진이 없는 장소 (2026-12-16 덕주 요청, 일반·걷기 여행 모두): 사진 자리에 구글맵 링크를 둬 구글맵에서 사진을 보게 한다.
-// 구글맵 사진은 앱에 가져오지 않는다 (2026-12-11 사진 출처 결정). 구글맵 검색어가 있으면 그 검색어, 없으면 판정 좌표(없으면 첫 좌표) 위치.
+// 구글맵 사진은 앱에 가져오지 않는다 (2026-12-11 사진 출처 결정). 덕주가 고른 순서 (2026-12-16 "1번과 2번 섞기"):
+// 구글맵 장소 번호가 있으면 장소 화면(사진이 맨 위), 없고 구글맵 검색어가 있으면 그 검색어, 둘 다 없으면 판정 좌표(없으면 첫 좌표)의 거리뷰.
 function photoMapLinks(step) {
   const coord = step.judgeCoord ?? step.coords[0] ?? null;
   const link = (href, label) => el('a', { class: 'button secondary', href, target: '_blank', rel: 'noopener', 'data-test': 'photo-map-link' }, label);
-  const links = step.mapSearches.length
-    ? step.mapSearches.map((q) => link(mapSearchUrl(q.query), q.label ? `구글맵에서 사진 보기: ${q.label}` : '구글맵에서 사진 보기'))
-    : coord ? [link(mapSearchUrl(`${coord.lat},${coord.lng}`), '구글맵에서 이 위치 보기')] : [];
+  const named = (label) => (label ? `구글맵에서 사진 보기: ${label}` : '구글맵에서 사진 보기');
+  let links = [];
+  let note = '';
+  if (step.mapPlaces.length) {
+    links = step.mapPlaces.map((p) => link(mapPlaceUrl(p.cid), named(p.label)));
+    note = '앱에 넣은 사진이 없어요. 구글맵 장소 화면에서 사진을 보세요.';
+  } else if (step.mapSearches.length) {
+    links = step.mapSearches.map((q) => link(mapSearchUrl(q.query), named(q.label)));
+    note = '앱에 넣은 사진이 없어요. 구글맵에서 이 장소의 사진을 찾아보세요.';
+  } else if (coord) {
+    links = [link(streetViewUrl(coord), '거리뷰로 보기')];
+    note = '앱에 넣은 사진이 없어요. 구글 거리뷰로 이 위치를 보세요. 실내나 산길처럼 거리뷰가 없는 곳은 원하는 모습이 안 나올 수 있어요.';
+  }
   if (!links.length) return null;
-  return section('사진', el('p', { class: 'muted' }, step.mapSearches.length
-    ? '앱에 넣은 사진이 없어요. 구글맵에서 이 장소의 사진을 찾아보세요.'
-    : '앱에 넣은 사진이 없어요. 구글맵에서 이 위치의 사진이나 거리뷰를 찾아보세요.'), links);
+  return section('사진', el('p', { class: 'muted' }, note), links);
 }
 
 const row = (label, value) => (value ? el('div', { class: 'row' }, el('span', { class: 'muted' }, label), el('span', {}, value)) : null);

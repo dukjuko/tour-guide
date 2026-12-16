@@ -41,6 +41,12 @@ export const directionsTo = (c) => `https://www.google.com/maps/dir/?api=1&desti
 // 구글맵에서 그 장소를 검색해 사진·리뷰를 본다 (Google Maps URLs, 키 불필요). 사진을 앱에 가져오지 않고 구글맵으로 넘긴다.
 export const mapSearchUrl = (query) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 
+// 구글맵 장소 번호(CID)로 그 장소 화면을 연다 (구글 Places API가 장소의 url로 주는 형식, 키 불필요). 장소 화면 맨 위에 사진이 나온다.
+export const mapPlaceUrl = (cid) => `https://maps.google.com/?cid=${cid}`;
+
+// 그 좌표의 구글 거리뷰를 연다 (Google Maps URLs, 키 불필요). 거리뷰가 없는 곳(실내, 산길 등)에서 무엇이 열리는지는 확인하지 않았다.
+export const streetViewUrl = (c) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c.lat},${c.lng}`;
+
 export function updateBanner(ctx) {
   if (!ctx.updateReady) return null;
   return el('button', { type: 'button', class: 'update-banner', 'data-test': 'update', onclick: ctx.actions.applyUpdate }, '새 버전이 있어요 · 눌러서 적용');
