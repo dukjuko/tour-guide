@@ -61,6 +61,12 @@ export function inspectBanner(ctx) {
     where = step ? `${step.title}에서 북쪽 ${loc.north}m, 정확도 ${loc.accuracy}m` : '단계를 고르세요';
   }
   if (loc.mode === 'pick') where = loc.lat === null ? '지도 탭에서 위치를 고르세요' : `지도에서 고른 위치, 정확도 ${loc.accuracy}m`;
+  // 걷기 여행 파일에서만 있는 위치 흉내 (2026-12-16 정합성 검토: LOCATION_MODES에 없어 "위치: undefined"가 나왔다)
+  if (loc.mode === 'track') {
+    where = ctx.walk?.trackSim
+      ? `${ctx.walk.trackDay}일차 걷기 트랙 위 ${Number(loc.trackKm) || 0}km 지점, 정확도 ${loc.accuracy}m`
+      : '걷기 트랙 위 지점 (이 날짜의 GPX를 아직 불러오지 않았어요)';
+  }
   return el('div', { class: 'banner', 'data-test': 'inspect-banner' },
     el('strong', {}, '점검 모드'), ` ${ctx.local.date} ${ctx.local.time} · 위치: ${where}`);
 }

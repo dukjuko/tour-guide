@@ -14,9 +14,14 @@ const when = (iso) => {
   return dateTimeLabel(p.date, p.time);
 };
 
-/** 맨 위 띠: 따라가는 여행에 새 판이 있거나 걷기 여행 GPX가 바뀌었을 때 */
+/** 맨 위 띠: 따라가는 여행에 새 판이 있거나 걷기 여행 GPX가 바뀌었을 때, 또는 따라가던 파일이 드라이브 목록에서 빠졌을 때 */
 export function remoteBanner(ctx) {
   const n = ctx.remote?.newer;
+  const lost = ctx.remote?.remote?.lost;
+  if (!n && lost) {
+    return el('button', { type: 'button', class: 'update-banner remote-banner', 'data-test': 'remote-lost',
+      onclick: () => { location.hash = '#settings'; } }, '따라가던 진행용 파일이 드라이브 목록에서 빠졌어요 · 눌러서 다시 고르기');
+  }
   if (!n) return null;
   const busy = ctx.remote.ui.busy === 'pick';
   const f = ctx.remote.remote.follow;
@@ -86,7 +91,8 @@ export function remoteSection(ctx) {
   return el('section', { class: 'card', 'data-test': 'remote' },
     el('h2', {}, '드라이브에서 받기'),
     msg,
-    remote.error && !r.ui.message ? el('p', { class: 'warn' }, ERROR_LINE[remote.error] ?? ERROR_LINE.server) : null,
+    remote.error && !r.ui.message ? el('p', { class: 'warn' }, (ERROR_LINE[remote.error] ?? ERROR_LINE.server) + (remote.errorMessage ? ` (${remote.errorMessage})` : '')) : null,
+    remote.lost ? el('p', { class: 'warn', 'data-test': 'remote-lost-line' }, `따라가던 진행용 파일(${remote.lost.name})이 드라이브 목록에서 빠져 새 판을 알려 줄 수 없어요. 파일 이름이 "진행용-이름-N판.md" 규칙에 맞는지 보고, 아래 목록에서 다시 골라 주세요.`) : null,
     trips === null ? el('p', { class: 'muted' }, busy ? '여행 목록을 받는 중…' : '아직 여행 목록을 받지 못했어요.')
       : trips.length ? el('ul', { class: 'remote-trips' }, trips.map((t) => tripRow(ctx, t, trips.filter((x) => x.folder === t.folder).length > 1)))
         : el('p', { class: 'muted' }, '드라이브에 받을 수 있는 진행용 파일이 없어요.'),
@@ -107,6 +113,8 @@ const ERROR_LINE = {
   network: '마지막 확인 때 인터넷이나 드라이브에 닿지 못했어요.',
   server: '마지막 확인 때 드라이브에서 받아 오지 못했어요.',
   file: '마지막 확인 때 드라이브에서 받아 오지 못했어요.',
+  setup: '마지막 확인 때 Apps Script 설정(스크립트 속성)이 덜 돼 있었어요.',
+  drive: '마지막 확인 때 Apps Script가 드라이브를 읽다가 오류가 났어요.',
 };
 
 // ---- QR 찍기 (앱 안에서 카메라로). 화면을 다시 그려도 카메라가 끊기지 않게 따로 둔다 ----

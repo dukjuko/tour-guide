@@ -1,6 +1,6 @@
 // 드라이브 받아 오기를 앱 상태에 잇는다 (docs/drive-fetch.md). 화면은 js/screen-remote.js.
 // 연결(tour-guide.link)이 없으면 아무것도 받지 않고 저장하지도 않는다. 그래서 연결하지 않은 폰은 예전과 같다.
-import { parseLink, loadLink, saveLink, forgetLink, loadRemote, saveRemote, fetchTrips, fetchFile, newerTrip, checkDue, gpxStamp, ERROR_TEXT } from './remote.js';
+import { parseLink, loadLink, saveLink, forgetLink, loadRemote, saveRemote, fetchTrips, fetchFile, newerTrip, checkDue, gpxStamp, relatedGpx, errorText } from './remote.js';
 import { isWalkTrip } from './walk.js';
 
 /**
@@ -41,13 +41,19 @@ export function remoteController(deps) {
     remote.checkedAt = new Date().toISOString();
     if (r.error) {
       remote.error = r.error;
+      remote.errorMessage = r.message ?? null;
     } else {
       remote.trips = r.trips;
       remote.error = null;
-      if (remote.follow && !r.trips.some((t) => t.id === remote.follow.tripId)) remote.follow = null; // 드라이브에서 빠진 여행
+      remote.errorMessage = null;
+      // 따라가던 여행이 목록에서 빠졌다 (파일 이름이 규칙에서 벗어남, 폴더 이동·삭제 등). 조용히 멈추지 않고 알린다 (2026-12-16 정합성 검토)
+      if (remote.follow && !r.trips.some((t) => t.id === remote.follow.tripId)) {
+        remote.lost = { name: remote.follow.name };
+        remote.follow = null;
+      }
     }
     saveRemote(remote);
-    if (!background) setMessage(r.error ? ERROR_TEXT[r.error] : null, r.error ? 'warn' : 'muted');
+    if (!background) setMessage(r.error ? errorText(r) : null, r.error ? 'warn' : 'muted');
     if (!background || !deps.settingsOpen()) deps.render();
   }
 
@@ -63,7 +69,7 @@ export function remoteController(deps) {
     const f = await fetchFile(link, t.file.id);
     if (f.error) {
       ui.busy = null;
-      setMessage(ERROR_TEXT[f.error], 'warn');
+      setMessage(errorText(f), 'warn');
       deps.render();
       return;
     }
@@ -75,21 +81,29 @@ export function remoteController(deps) {
       return;
     }
     const walk = isWalkTrip(trip);
+    // 진행용 파일의 "GPX" 줄에 맞는 GPX만 받는다. 같은 폴더의 선택 경로 GPX 같은 다른 파일은 받지 않는다.
+    const names = walk ? [...new Set(trip.days.filter((d) => d.walk?.gpx).map((d) => d.walk.gpx))] : null;
+    const want = walk ? relatedGpx(t, names) : [];
     let gpxNote = '';
-    if (walk && t.gpx.length) {
+    let failed = 0;
+    if (want.length) {
       const got = [];
-      for (const g of t.gpx) {
+      for (const g of want) {
         const r = await fetchFile(link, g.id);
         if (!r.error) got.push({ name: r.name, text: async () => r.text });
       }
       await deps.loadGpx(got);
-      if (got.length < t.gpx.length) gpxNote = ` GPX ${t.gpx.length}개 중 ${t.gpx.length - got.length}개는 받지 못했어요.`;
+      failed = want.length - got.length;
+      if (failed) gpxNote += ` GPX ${want.length}개 중 ${failed}개는 받지 못했어요.`;
     }
+    const skipped = walk ? t.gpx.length - want.length : 0;
+    if (skipped) gpxNote += ` 진행용 파일의 GPX 이름과 맞지 않는 GPX ${skipped}개는 받지 않았어요.`;
     const latest = loadRemote();
-    latest.follow = { tripId: t.id, title: t.title, fileId: t.file.id, name: t.file.name, updated: t.file.updated, gpx: walk ? gpxStamp(t) : null };
+    latest.follow = { tripId: t.id, title: t.title, fileId: t.file.id, name: t.file.name, updated: t.file.updated, gpx: walk ? gpxStamp(t, names) : null, gpxNames: names };
+    latest.lost = null;
     saveRemote(latest);
     ui.busy = null;
-    setMessage(`${t.file.name}을 받았어요.${gpxNote}`, gpxNote ? 'warn' : 'muted');
+    setMessage(`${t.file.name}을 받았어요.${gpxNote}`, failed ? 'warn' : 'muted');
     deps.render();
   }
 
@@ -106,7 +120,7 @@ export function remoteController(deps) {
         return false;
       }
       saveLink(link);
-      saveRemote({ trips: null, checkedAt: null, error: null, follow: null });
+      saveRemote({ trips: null, checkedAt: null, error: null, errorMessage: null, lost: null, follow: null });
       setMessage('연결했어요. 아래 여행 목록에서 받을 여행을 고르세요.');
       check();
       return true;
@@ -121,8 +135,9 @@ export function remoteController(deps) {
     manualLoaded() {
       if (!loadLink()) return;
       const remote = loadRemote();
-      if (!remote.follow) return;
+      if (!remote.follow && !remote.lost) return;
       remote.follow = null;
+      remote.lost = null;
       saveRemote(remote);
     },
     due: (now) => checkDue(loadLink(), loadRemote(), now),

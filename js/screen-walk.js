@@ -114,7 +114,7 @@ export function walkSettings(ctx) {
       el('ul', { 'data-test': 'gpx-list' }, w.days.map((d) => el('li', { class: d.length === null ? 'warn' : '' },
         `${d.number}일차 ${d.gpx}: ${d.length === null ? '아직 안 불러옴' : `불러옴 (${km(d.length)})`}`))),
       el('label', { class: 'button' }, 'GPX 불러오기 (여러 개 가능)', input),
-      el('p', { class: 'muted small' }, '구글 드라이브의 GPX를 폰에 내려받은 뒤 고르세요. 파일 이름이 진행용 파일의 "GPX"와 조금 달라도(기호, 띄어쓰기, 끝에 붙은 (1), 덧붙인 글자) 맞춰 써요. "기본"과 "선택"처럼 글자가 바뀐 이름은 쓰지 않아요.'),
+      el('p', { class: 'muted small' }, '설정의 "드라이브에서 받기"로 이 여행을 받으면 이름이 맞는 GPX도 함께 받아요. 직접 고를 때는 구글 드라이브의 GPX를 폰에 내려받은 뒤 고르세요. 파일 이름이 진행용 파일의 "GPX"와 조금 달라도(기호, 띄어쓰기, 끝에 붙은 (1), 덧붙인 글자) 맞춰 써요. "기본"과 "선택"처럼 글자가 바뀐 이름은 쓰지 않아요.'),
       el('h3', {}, '오늘 위치 기록'),
       el('p', { class: 'muted' }, `${w.inspectLog ? '점검 모드 기록' : '기록'} ${w.fixCount}개. 앱을 열 때 받은 위치만 남아요 (계속 추적하지 않음). 날짜가 바뀌면 새로 시작해요.`),
       el('button', { type: 'button', class: 'small', 'data-test': 'walk-clear-log', onclick: () => actions.walk.clearLog() }, w.inspectLog ? '점검 기록 지우기' : '오늘 기록 지우기')),

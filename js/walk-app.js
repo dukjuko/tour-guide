@@ -45,7 +45,7 @@ export function walkPosition({ trip, pos, inspect, now }) {
 }
 
 /** 화면에 넘길 걷기 정보. 일반 여행 파일이면 null. */
-export function walkContext({ trip, pos, location, inspect, now, tz, ui }) {
+export function walkContext({ trip, pos, location, locationStale = false, inspect, now, tz, ui }) {
   if (!isWalkTrip(trip)) return null;
   const inspectLog = usesInspectLog(inspect);
   const days = walkDays(trip).map((d) => ({ number: d.number, gpx: d.walk.gpx, length: store.loadTrack(d.walk.gpx)?.length ?? null }));
@@ -56,7 +56,8 @@ export function walkContext({ trip, pos, location, inspect, now, tz, ui }) {
     const track = store.loadTrack(today.walk.gpx);
     const fixes = store.loadFixes(today.date, today.walk.gpx, inspectLog);
     fixCount = fixes.length;
-    const last = track && location && !location.error ? placeFix(track, fixes, location, now) : null;
+    // 30분 넘은 위치(app.js locationStale)로는 "지금 위치" 줄을 만들지 않는다 (2026-12-16 정합성 검토, plan.md 판정 규칙 8과 맞춤)
+    const last = track && location && !location.error && !locationStale ? placeFix(track, fixes, location, now) : null;
     info = walkInfo({ day: today, track, fixes, last, now, tz });
   }
   return {

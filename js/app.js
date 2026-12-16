@@ -187,7 +187,7 @@ function render() {
   const judgeWith = ctx.locationStale ? { error: JUDGEMENT.stale } : ctx.location;
   ctx.judged = ctx.pos && !ctx.time.paused ? judgeLocation(ctx.pos, judgeWith) : { judgement: null, nextArrived: null };
   // 걷기 여행 파일일 때만 채운다. 일반 여행 파일이면 null이라 화면에 아무것도 더하지 않는다.
-  ctx.walk = trip ? walkContext({ trip, pos: ctx.pos, location: ctx.location, inspect: state.inspect, now: nowMs(state.inspect), tz, ui: walkUi }) : null;
+  ctx.walk = trip ? walkContext({ trip, pos: ctx.pos, location: ctx.location, locationStale: ctx.locationStale, inspect: state.inspect, now: nowMs(state.inspect), tz, ui: walkUi }) : null;
   const route = parseRoute();
   if (route.name !== 'map') forgetFit();
   const screen = route.name === 'timeline' ? timelineScreen(ctx, route.day)
