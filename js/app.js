@@ -256,7 +256,7 @@ if ('serviceWorker' in navigator) {
 // 연결 주소(#link=…)로 열었으면 연결을 저장하고 설정 화면을 연다
 const incoming = takeLinkFromHash();
 if (incoming?.link) remote.connect(incoming.link);
-else if (incoming?.invalid) remote.notify('연결 주소가 맞지 않아요. 덕주님께 새 QR이나 주소를 받아 주세요.', 'warn');
+else if (incoming?.invalid) remote.notify('연결 주소가 맞지 않아요. 새 연결 주소나 QR을 다시 받아 주세요.', 'warn');
 
 render();
 requestLocation();
