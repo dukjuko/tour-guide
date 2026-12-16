@@ -358,3 +358,34 @@ select, input[type=date], input[type=time], input[type=number] { border-radius: 
 .walk-fallback { margin-top: 6px; }
 .walk-sun { margin-top: 10px; }
 .walk-notice { outline: 2px solid #6fb7ff; }
+
+/* 글자 색 늘리기 (2026-12-16, 비교 화면에서 B안 고름): 종류 색 + 상태 색을 정해 두고 더 넓게 쓴다. 긴 본문은 크림색 그대로.
+   체류(관광) 색을 노랑에서 연보라로 바꾼다: 노랑은 "지금"(주황), 경고·마감(노랑)과 헷갈려서 */
+[data-kind=stay], [data-kind=movestay] { --k: #c3a6ff; }
+/* 시각과 종류 이름은 종류 색 */
+.step-card[data-kind] .step-time, .card.current.step-card[data-kind] .step-time { color: var(--k); font-weight: 700; }
+.timeline li[data-kind] a .step-time { color: var(--k); font-weight: 700; }
+.timeline .kind { font-weight: 600; }
+/* 카드 머리 글씨는 상태 색: 지금 주황, 다음은 밝은 회갈색, 도착 초록, 내일 분홍 (도착·내일은 지금도 같음) */
+.card-label { color: #d9c9b6; }
+.card.current .card-label { color: var(--accent); }
+.arrived-card .card-label { color: var(--ok); }
+/* 일정 목록: 지금 단계 이름은 주황 */
+.timeline li.current a .step-title { color: var(--accent); }
+/* 목록 점은 그 단계의 종류 색 */
+.step-card[data-kind] li::marker { color: var(--k); }
+/* 단계 상세: 칸 제목(정보·가이드·사진)과 항목 이름(도착·수단)은 종류 색 */
+#app:has(.step-head[data-kind=move]) { --k: #6fd3c0; }
+#app:has(.step-head[data-kind=meal]) { --k: #ff8f70; }
+#app:has(.step-head[data-kind=stay]), #app:has(.step-head[data-kind=movestay]) { --k: #c3a6ff; }
+#app:has(.step-head) .card h3 { color: var(--k); }
+#app:has(.step-head) .card li::marker { color: var(--k); }
+#app:has(.step-head) .row > .muted { color: #e3c7a8; }
+/* 역 이름과 개찰구 설명은 크림색 그대로, 탐·내림 같은 역할 글씨는 밝게 */
+.station-role, .sign-role { color: #e3c7a8; font-weight: 600; }
+/* 정보 탭: 칸 제목은 주황, 전화번호는 청록 */
+#app > .card > h2 { color: var(--accent); }
+a[href^="tel:"] { color: #6fd3c0; font-weight: 600; }
+.booking-date { color: #e3c7a8; }
+/* 걷기: 거리 숫자는 걷기 파랑 */
+.walk-distance { color: #6fb7ff; }
