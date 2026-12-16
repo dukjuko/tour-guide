@@ -1,0 +1,92 @@
+// 설정 화면: 진행용 파일 불러오기(형식 오류·건너뛴 줄), 점검 모드, 앱 버전.
+// 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
+import { el } from './dom.js';
+import { zonedEpoch } from './progress.js';
+import { LOCATION_MODES, simulatedLocation } from './inspect.js';
+import { allSteps } from './screen-parts.js';
+
+function fileSection(ctx) {
+  const { saved, rejected, actions } = ctx;
+  const input = el('input', { type: 'file', accept: '.md,.txt,text/markdown,text/plain', onchange: (ev) => {
+    const file = ev.target.files[0];
+    if (file) actions.loadFile(file);
+  } });
+  return [
+    rejected ? el('section', { class: 'card', 'data-test': 'errors' },
+      el('h2', { class: 'error' }, `형식 오류 ${rejected.trip.errors.length}개`),
+      el('p', { class: 'muted' }, `"${rejected.name}"을 불러오지 않았어요. ${saved ? '앞서 불러온 파일을 그대로 써요.' : ''}`),
+      el('ol', { class: 'errors' }, rejected.trip.errors.map((e) => el('li', {}, el('span', { class: 'line' }, `${e.line}번째 줄`), e.message)))) : null,
+    // 불러온 파일에서 건너뛴 줄 (모르는 키, 2026-12-16). 다시 열어도 보이도록 저장된 파일의 해석 결과로 그린다.
+    saved?.trip.warnings?.length ? el('section', { class: 'card', 'data-test': 'warnings' },
+      el('h2', { class: 'warn' }, `건너뛴 줄 ${saved.trip.warnings.length}개`),
+      el('p', { class: 'muted' }, `"${saved.name}"을 불러왔지만 아래 줄은 화면에 보이지 않아요. 앱을 새 버전으로 바꾸거나 진행용 파일을 고치면 보여요.`),
+      el('ol', { class: 'errors warnings' }, saved.trip.warnings.map((e) => el('li', {}, el('span', { class: 'line' }, `${e.line}번째 줄`), e.message)))) : null,
+    saved ? el('section', { class: 'card', 'data-test': 'saved' },
+      el('h2', {}, '진행용 파일'),
+      el('dl', {},
+        el('dt', {}, '여행'), el('dd', {}, saved.trip.meta['여행']),
+        el('dt', {}, '형식'), el('dd', { 'data-test': 'format' }, saved.trip.meta['형식']),
+        el('dt', {}, '가공'), el('dd', { 'data-test': 'processed' }, saved.trip.meta['가공']),
+        el('dt', {}, '원본'), el('dd', {}, saved.trip.meta['원본'] ?? '없음'),
+        el('dt', {}, '일정'), el('dd', {}, `${saved.trip.days[0].date} ~ ${saved.trip.days.at(-1).date}, ${saved.trip.days.length}일, 단계 ${allSteps(saved.trip).length}개`),
+        el('dt', {}, '파일'), el('dd', {}, saved.name),
+        el('dt', {}, '불러옴'), el('dd', {}, new Date(saved.loadedAt).toLocaleString('ko-KR'))))
+      : el('section', { class: 'card' }, el('h2', {}, '진행용 파일'), el('p', { class: 'muted' }, '아직 불러온 파일이 없어요.')),
+    el('label', { class: 'button' }, '진행용 파일 불러오기', input),
+  ];
+}
+
+function inspectSection(ctx) {
+  const { inspect, actions, trip, tz, local } = ctx;
+  const toggle = el('label', { class: 'switch' },
+    el('input', { type: 'checkbox', checked: inspect.enabled, 'data-test': 'inspect-toggle', onchange: (ev) => actions.updateInspect((i) => { i.enabled = ev.target.checked; }) }),
+    ' 점검 모드 켜기');
+  if (!inspect.enabled) {
+    return el('section', { class: 'card' }, el('h2', {}, '점검 모드'),
+      el('p', { class: 'muted' }, '여행 전에 날짜·시각과 위치를 흉내 내 화면을 미리 보는 기능이에요.'), toggle);
+  }
+
+  const date = el('input', { type: 'date', value: local.date, 'data-test': 'inspect-date' });
+  const time = el('input', { type: 'time', value: local.time, 'data-test': 'inspect-time' });
+  const applyTime = () => actions.updateInspect((i, set) => set.clock(zonedEpoch(date.value, time.value, tz)));
+  const ff = (label, ms) => el('button', { type: 'button', class: 'small', onclick: () => actions.updateInspect((i, set) => set.forward(ms)) }, label);
+
+  const loc = inspect.location;
+  const steps = trip ? allSteps(trip).filter((s) => s.judgeCoord) : [];
+  const mode = el('select', { 'data-test': 'inspect-location-mode', onchange: (ev) => actions.updateInspect((i) => {
+    i.location.mode = ev.target.value;
+    if (i.location.mode === 'step' && !i.location.stepId) i.location.stepId = steps[0]?.id ?? null;
+  }) }, Object.entries(LOCATION_MODES).map(([k, v]) => el('option', { value: k, selected: k === loc.mode }, v)));
+  const stepPick = el('select', { 'data-test': 'inspect-location-step', onchange: (ev) => actions.updateInspect((i) => { i.location.stepId = ev.target.value; }) },
+    steps.map((s) => el('option', { value: s.id, selected: s.id === loc.stepId }, `${s.day}일차 ${s.time ?? ''} ${s.title}`)));
+  const num = (key, label) => el('label', { class: 'field' }, label,
+    el('input', { type: 'number', inputmode: 'numeric', value: loc[key], 'data-test': `inspect-${key}`,
+      onchange: (ev) => actions.updateInspect((i) => { i.location[key] = Number(ev.target.value) || 0; }) }));
+  const sim = simulatedLocation(inspect, trip);
+
+  return el('section', { class: 'card', 'data-test': 'inspect' },
+    el('h2', {}, '점검 모드'), toggle,
+    el('h3', {}, '날짜·시각 미리보기'),
+    el('div', { class: 'inline' }, date, time, el('button', { type: 'button', class: 'small', 'data-test': 'inspect-apply', onclick: applyTime }, '적용')),
+    el('div', { class: 'inline' }, ff('+10분', 600000), ff('+1시간', 3600000), ff('+1일', 86400000), ff('−1시간', -3600000)),
+    el('button', { type: 'button', class: 'small', onclick: () => actions.updateInspect((i) => { i.clock = null; }) }, '실제 시각으로'),
+    el('h3', {}, '위치 흉내'),
+    mode,
+    loc.mode === 'step' ? [stepPick, el('div', { class: 'inline' }, num('north', '북쪽으로 (m)'), num('accuracy', '위치 정확도 (m)'))] : null,
+    loc.mode === 'pick' ? [el('p', { class: 'muted' }, '지도 탭에서 지도를 누르면 그곳이 흉내 위치가 돼요.'), num('accuracy', '위치 정확도 (m)')] : null,
+    sim && !sim.error ? el('p', { class: 'muted' }, `흉내 위치: ${sim.lat.toFixed(6)}, ${sim.lng.toFixed(6)}`) : null,
+    el('p', { class: 'muted' }, '흉내 위치를 쓰는 동안에는 실제 위치를 받지 않아요.'),
+  );
+}
+
+function aboutSection(ctx) {
+  return el('section', { class: 'card' },
+    el('h2', {}, '앱'),
+    el('dl', {},
+      el('dt', {}, '버전'), el('dd', { 'data-test': 'app-version' }, ctx.appVersion)),
+    el('p', { class: 'muted small' }, '가족 폰끼리 버전과 진행용 파일의 가공 시각이 같은지 확인하세요. 지도 © OpenStreetMap contributors, Leaflet(BSD-2).'));
+}
+
+export function settingsScreen(ctx) {
+  return [fileSection(ctx), inspectSection(ctx), aboutSection(ctx)];
+}

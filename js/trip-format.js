@@ -35,14 +35,17 @@ const RE_METERS = /^(?:반경 )?(\d+(?:\.\d+)?)\s*m$/;
 
 /**
  * 진행용 파일 글을 해석한다.
- * @returns {{meta, common, lodging, bookings, days, errors: {line:number, message:string}[]}}
+ * @returns {{meta, common, lodging, bookings, days, errors: {line:number, message:string}[], warnings: {line:number, message:string}[]}}
  * errors가 비어 있지 않으면 화면은 결과를 쓰지 말고 오류만 보여준다.
+ * warnings는 건너뛰고 읽은 줄이다 (단계의 모르는 키, 2026-12-16). 결과는 쓰고, 불러올 때 경고로 보여준다.
  */
 export function parseTrip(text) {
   const lines = String(text).replace(/^﻿/, '').split(/\r?\n/);
   const errors = [];
+  const warnings = [];
   const err = (line, message) => errors.push({ line, message });
-  const trip = { meta: {}, common: [], lodging: [], bookings: [], days: [], errors };
+  const warn = (line, message) => warnings.push({ line, message });
+  const trip = { meta: {}, common: [], lodging: [], bookings: [], days: [], errors, warnings };
 
   let i = parseFrontMatter(lines, trip, err);
   let section = null; // 'common' | 'day'
@@ -123,12 +126,13 @@ export function parseTrip(text) {
       readDayItem(line, n, day);
       continue;
     }
-    listTarget = readStepItem(line, n, step, err);
+    listTarget = readStepItem(line, n, step, err, warn);
   }
   if (step) finishStep(step, err);
 
   checkTrip(trip, lines.length, err);
   errors.sort((a, b) => a.line - b.line);
+  warnings.sort((a, b) => a.line - b.line);
   return trip;
 }
 
@@ -208,14 +212,16 @@ function makeStep(line, n, day, err) {
 }
 
 // 단계 항목 한 줄을 읽는다. 하위 목록을 받을 배열을 돌려준다.
-function readStepItem(line, n, step, err) {
+function readStepItem(line, n, step, err, warn) {
   const m = line.match(RE_ITEM);
   if (!m) { err(n, '"- 키: 값" 형식이 아닙니다.'); return null; }
   const key = m[1].trim();
   const label = m[2] ?? null;
   const value = (m[3] ?? '').trim();
   const spec = STEP_KEYS[key];
-  if (!spec) { err(n, `알 수 없는 키 "${key}"입니다. 키 이름은 format.md의 표를 따릅니다.`); return null; }
+  // 모르는 키는 그 줄(과 밑의 하위 목록)만 건너뛰고 경고한다 (2026-12-16). 새 키를 쓴 진행용 파일도
+  // 그 키를 읽는 앱이 배포되기 전에 불러올 수 있게 하려는 것이다. 오타("할일")도 경고로 보이므로 불러온 뒤 확인한다.
+  if (!spec) { warn(n, `알 수 없는 키 "${key}"입니다. 이 줄은 건너뛰고 불러왔습니다 (앱이 아직 모르는 키이거나 키 이름이 틀림, format.md의 표).`); return []; }
   if (step.seen[key] && !spec.multi && !spec.list) err(n, `"${key}"가 한 단계에 두 번 있습니다.`);
   step.seen[key] = n;
 

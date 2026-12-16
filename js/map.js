@@ -165,7 +165,7 @@ function update(L) {
   if (fitKey !== view.fitKey) {
     view.fitKey = fitKey;
     // 날짜를 고르면 그날 장소들이 한 화면에 들어오게 연다 (2026-12-14 덕주 요청).
-    // 단계 상세의 "지도에서 보기"로 왔으면 그 단계 장소가 가운데, 앞·뒤 단계 장소도 보이게 맞춘다 (screens.js stepFit).
+    // 단계 상세의 "지도에서 보기"로 왔으면 그 단계 장소가 가운데, 앞·뒤 단계 장소도 보이게 맞춘다 (screen-map.js stepFit).
     if (view.options.fit?.length) fitTo(view.options.fit.map((p) => [p.lat, p.lng]));
     else showAll();
   }

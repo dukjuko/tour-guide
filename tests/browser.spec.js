@@ -185,11 +185,28 @@ test('점검 모드: 날짜·시각 미리보기, 빠르게 보내기, 위치 �
 test('틀린 파일은 줄 번호와 함께 오류를 보여주고 앞 파일을 그대로 쓴다', async () => {
   const page = await openAt('2030-01-01T09:30');
   await loadSample(page);
-  const broken = (await readFile(SAMPLE, 'utf8')).replace('- 할 일: 산책', '- 할일: 산책');
+  const broken = (await readFile(SAMPLE, 'utf8')).replace('- 할 일: 산책', '할 일: 산책');
   await page.setInputFiles('input[type=file]', { name: 'broken.md', mimeType: 'text/markdown', buffer: Buffer.from(broken) });
   await page.locator('[data-test=errors]').waitFor();
-  assert.match(await text(page, '[data-test=errors]'), /47번째 줄[\s\S]*알 수 없는 키 "할일"/);
+  assert.match(await text(page, '[data-test=errors]'), /47번째 줄[\s\S]*목록 형식/);
   assert.match(await text(page, '[data-test=saved]'), /sample-trip\.md/);
+  await page.context().close();
+});
+
+test('모르는 키가 있는 파일은 그 줄만 건너뛰고 불러와 경고를 보여준다 (2026-12-16)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await loadSample(page);
+  assert.equal(await page.locator('[data-test=warnings]').count(), 0);
+  const future = (await readFile(SAMPLE, 'utf8')).replace('- 할 일: 산책', '- 할일: 산책');
+  await page.setInputFiles('input[type=file]', { name: 'future.md', mimeType: 'text/markdown', buffer: Buffer.from(future) });
+  await page.locator('[data-test=warnings]').waitFor();
+  assert.match(await text(page, '[data-test=warnings]'), /건너뛴 줄 1개[\s\S]*47번째 줄[\s\S]*알 수 없는 키 "할일"/);
+  assert.equal(await page.locator('[data-test=errors]').count(), 0);
+  assert.match(await text(page, '[data-test=saved]'), /future\.md/);
+  await page.reload();
+  await page.locator('[data-test=warnings]').waitFor();
+  await page.goto(`${base}#home`);
+  assert.match(await text(page, '[data-test=current]'), /우에노 공원 산책/);
   await page.context().close();
 });
 

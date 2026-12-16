@@ -4,7 +4,13 @@ import { parseTrip } from './trip-format.js';
 import { findPosition, localParts, judgeLocation, timeInfo } from './progress.js';
 import { loadInspect, saveInspect, nowMs, setClock, fastForward, simulatedLocation } from './inspect.js';
 import { el } from './dom.js';
-import { updateBanner, inspectBanner, tabBar, homeScreen, timelineScreen, stepScreen, settingsScreen, mapScreen, infoScreen } from './screens.js';
+import { updateBanner, inspectBanner, tabBar } from './screen-parts.js';
+import { homeScreen } from './screen-home.js';
+import { timelineScreen } from './screen-timeline.js';
+import { stepScreen } from './screen-step.js';
+import { settingsScreen } from './screen-settings.js';
+import { mapScreen } from './screen-map.js';
+import { infoScreen } from './screen-info.js';
 import { forgetFit } from './map.js';
 
 const STORAGE_KEY = 'tour-guide.trip';

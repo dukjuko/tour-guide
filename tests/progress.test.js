@@ -46,13 +46,13 @@ test('형식 오류: 알 수 없는 시간대', () => {
 });
 
 test('다가오는 예약: 지난 것은 빼고 날짜·시각 순서', async () => {
-  const { upcomingBookings } = await import('../js/screens.js');
+  const { upcomingBookings } = await import('../js/screen-home.js');
   const list = upcomingBookings(trip.bookings, { date: '2029-12-30', time: '21:00' });
   assert.deepEqual(list.map((b) => `${b.date} ${b.time}`), ['2029-12-31 null', '2029-12-31 18:00']);
 });
 
 test('"지도에서 보기" 맞출 점: 고른 단계가 가운데, 앞·뒤 단계와 그 반대쪽 점 (2026-12-14)', async () => {
-  const { stepFit } = await import('../js/screens.js');
+  const { stepFit } = await import('../js/screen-map.js');
   const day = trip.days[0];
   const sky = day.steps.find((s) => s.title.includes('스카이트리'));
   const pts = stepFit(day, sky);

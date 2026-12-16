@@ -61,7 +61,7 @@ export function findPosition(trip, local) {
 
 // ── 위치 판정 (docs/plan.md 판정 규칙 2~4) ──
 
-// 위치 판정 값. 화면 문구는 screens.js가 정한다.
+// 위치 판정 값. 화면 문구는 screen-home.js가 정한다.
 export const JUDGEMENT = {
   arrived: 'arrived', // 도착함
   notYet: 'notYet', // 아직

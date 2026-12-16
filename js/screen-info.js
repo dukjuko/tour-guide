@@ -1,0 +1,40 @@
+// 정보 화면: 여행 공통 정보 카드, 숙소로 돌아가기, 전화번호 링크.
+// 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
+import { el } from './dom.js';
+import { directionsTo, withUrlLinks } from './screen-parts.js';
+import { homeScreen } from './screen-home.js';
+
+// 숙소가 바뀌는 여행이면 오늘 일차에 맞는 숙소 좌표를 고른다.
+function lodgingFor(trip, dayNumber) {
+  return trip.lodging.find((l) => !l.days || (dayNumber && l.days.from <= dayNumber && dayNumber <= l.days.to)) ?? trip.lodging[0];
+}
+
+// 비상 연락처의 전화번호(+81-3-3455-2601, 050-3816-2787, 110, 119)를 누르면 전화가 걸리게 한다.
+const PHONE = /\+?\d{2,4}(?:-\d{1,4}){1,3}|\b11[09]\b/g;
+
+export function withTelLinks(text) {
+  const parts = [];
+  let last = 0;
+  for (const m of text.matchAll(PHONE)) {
+    parts.push(text.slice(last, m.index), el('a', { href: `tel:${m[0].replace(/-/g, '')}`, 'data-test': 'tel' }, m[0]));
+    last = m.index + m[0].length;
+  }
+  parts.push(text.slice(last));
+  return parts.filter((p) => p !== '');
+}
+
+export function infoScreen(ctx) {
+  if (!ctx.trip) return homeScreen(ctx);
+  const { trip, pos } = ctx;
+  const lodging = lodgingFor(trip, pos.day?.number ?? null);
+  return trip.common.map((part) => {
+    const lodgingPart = part.title === '숙소';
+    const items = part.items.filter((it) => !(lodgingPart && it.text.startsWith('좌표')));
+    return el('section', { class: 'card', 'data-test': lodgingPart ? 'lodging' : null },
+      el('h2', {}, part.title),
+      lodgingPart && lodging
+        ? el('a', { class: 'button', href: `${directionsTo(lodging)}&travelmode=transit`, target: '_blank', rel: 'noopener', 'data-test': 'go-lodging' }, '숙소로 돌아가기 (현재 위치에서)') : null,
+      items.length ? el('ul', {}, items.map((it) => el('li', {}, withUrlLinks(part.title === '비상 연락처' ? withTelLinks(it.text) : it.text),
+        it.sub.length ? el('ul', {}, it.sub.map((t) => el('li', {}, withUrlLinks(t)))) : null))) : null);
+  });
+}

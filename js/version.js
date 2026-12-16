@@ -2,7 +2,7 @@
 // 화면(window)과 서비스 워커(importScripts) 양쪽에서 읽는 일반 스크립트다.
 // APP_VERSION의 뒷부분은 아래 파일들의 내용으로 계산한 값이다. 파일을 고치면 `node scripts/update-version.mjs`로 다시 계산한다
 // (npm test가 맞는지 확인한다). 이 값이 바뀌어야 폰의 앱이 새 버전을 받는다.
-self.APP_VERSION = '2026-12-16.2c9101d9';
+self.APP_VERSION = '2026-12-16.42f6d8f2';
 self.APP_FILES = [
   './',
   'index.html',
@@ -14,7 +14,13 @@ self.APP_FILES = [
   'js/inspect.js',
   'js/map.js',
   'js/progress.js',
-  'js/screens.js',
+  'js/screen-home.js',
+  'js/screen-info.js',
+  'js/screen-map.js',
+  'js/screen-parts.js',
+  'js/screen-settings.js',
+  'js/screen-step.js',
+  'js/screen-timeline.js',
   'js/trip-format.js',
   'js/version.js',
   'icons/icon-192.png',

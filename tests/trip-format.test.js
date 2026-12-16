@@ -18,6 +18,7 @@ const lineOf = (text) => SAMPLE.slice(0, SAMPLE.indexOf(text)).split('\n').lengt
 
 test('예시 파일은 오류 없이 읽힌다', () => {
   assert.deepEqual(sample.errors, []);
+  assert.deepEqual(sample.warnings, []);
   assert.equal(sample.meta['형식'], 'tour-guide 진행용 파일 v0');
   assert.equal(sample.meta['가공'], '2026-12-11 16:30 (Claude)');
   assert.deepEqual(sample.days.map((d) => [d.number, d.date, d.steps.length]), [[1, '2030-01-01', 6], [2, '2030-01-02', 3]]);
@@ -116,13 +117,37 @@ test('줄바꿈이 CRLF이고 BOM이 있어도 같은 결과', () => {
   assert.equal(t.days[0].steps.length, 6);
 });
 
+test('모르는 키는 오류가 아니라 경고: 그 줄과 하위 목록만 건너뛰고 나머지는 읽는다 (2026-12-16)', () => {
+  const line = lineOf('- 할 일: 산책');
+  const typo = broken('- 할 일: 산책', '- 할일: 산책');
+  assert.deepEqual(typo.errors, []);
+  assert.equal(typo.warnings.length, 1);
+  assert.equal(typo.warnings[0].line, line);
+  assert.match(typo.warnings[0].message, /알 수 없는 키 "할일"/);
+  assert.equal(typo.days[0].steps[0].todo, null);
+  assert.equal(typo.days[0].steps[0].stayRange, 500);
+  assert.equal(typo.days.flatMap((d) => d.steps).length, 9);
+
+  const future = broken('- 할 일: 산책', '- 할 일: 산책\n- 새 안내 (예시): 값\n  - 하위 줄 1\n  - 하위 줄 2\n- 승강장: 3번');
+  assert.deepEqual(future.errors, []);
+  assert.deepEqual(future.warnings.map((w) => w.line), [line + 1, line + 4]);
+  assert.match(future.warnings[0].message, /"새 안내"/);
+  assert.match(future.warnings[1].message, /"승강장"/);
+  assert.equal(future.days[0].steps[0].todo, '산책');
+  assert.deepEqual(future.days[0].steps[0].guide, sample.days[0].steps[0].guide); // 하위 줄이 다른 목록에 섞이지 않음
+
+  // 아는 키의 형식 오류는 지금처럼 오류다
+  const both = broken('- 할 일: 산책', '- 할일: 산책\n- 종류: 구경');
+  assert.equal(both.warnings.length, 1);
+  assert.ok(both.errors.some((e) => e.line === line + 1 && e.message.includes('종류는')));
+});
+
 // 형식 오류: [설명, 찾을 글, 바꿀 글, 오류가 나야 하는 줄의 글(null이면 찾을 글의 줄), 메시지에 들어갈 글]
 const ERROR_CASES = [
   ['형식 버전이 다름', '형식: tour-guide 진행용 파일 v0', '형식: tour-guide 진행용 파일 v9', null, 'v0'],
   ['날짜 제목 형식', '# 2일차 · 2030-01-02 (수) 도쿄역에서 출발', '# 2일차 2030-01-02 도쿄역에서 출발', null, '날짜 제목'],
   ['요일이 날짜와 다름', '# 2일차 · 2030-01-02 (수)', '# 2일차 · 2030-01-02 (목)', null, '수요일'],
   ['없는 날짜', '# 2일차 · 2030-01-02 (수)', '# 2일차 · 2030-02-30 (수)', null, '올바른 날짜'],
-  ['알 수 없는 키', '- 할 일: 산책', '- 할일: 산책', null, '알 수 없는 키'],
   ['종류 값', '- 종류: 이동 + 체류', '- 종류: 구경', null, '종류는'],
   ['시각 값', '- 시각: 정확 (입장 시간 예약 기준)', '- 시각: 1시 반', null, '"정확" 또는 "대략"'],
   ['마감 형식', '- 마감: 17:00 (본당, 예시)', '- 마감: 오후 5시', null, '마감은'],
