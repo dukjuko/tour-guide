@@ -82,6 +82,14 @@ const KIND_KEYS = { '이동': 'move', '식사': 'meal', '체류': 'stay', '이�
 
 export const kindKey = (kind) => KIND_KEYS[kind] ?? null;
 
+// 탈것 (2026-12-16): 첫 탈것을 아이콘 이름(css/app.css의 data-mode)으로. 탈것이 없으면 null (이동 단계는 전철 아이콘 그대로).
+const MODE_KEYS = { '걷기': 'walk', '전철': 'train', '버스': 'bus', '배': 'ship', '로프웨이': 'ropeway', '케이블카': 'cablecar', '비행기': 'plane' };
+
+export const modeKey = (step) => MODE_KEYS[step.modes?.[0]] ?? null;
+
+// 종류 글에 탈것을 붙인다: "이동 · 걷기 → 전철"
+export const kindText = (step) => [step.kind ?? '', step.modes?.length ? step.modes.join(' → ') : null].filter(Boolean).join(' · ');
+
 // 할 일: 그 시점에 바로 해야 하는 일이라 단계 카드에서 눈에 띄게 둔다.
 export const todoBox = (todo) => (todo ? el('div', { class: 'todo', 'data-test': 'todo' }, el('span', { class: 'todo-label' }, '할 일'), el('span', {}, todo)) : null);
 

@@ -267,3 +267,19 @@ test('걷기 키는 "모드: 걷기"일 때만 읽고, 일반 여행 파일은 �
   const noSpeed = parseTrip(SAMPLE.replace('시간대: Asia/Tokyo\n', '시간대: Asia/Tokyo\n모드: 걷기\n').replace('- 요약: 우에노 공원', '- GPX: day1.gpx\n- 요약: 우에노 공원'));
   assert.match(noSpeed.errors[0].message, /"걷는 속도"가 없습니다/);
 });
+
+// 탈것 (2026-12-16 덕주 요청: 일정 탭 아이콘이 모든 이동 단계에서 전철이었다). 일반·걷기 여행 모두에서 읽는다.
+test('탈것: 타는 순서대로 읽고, 모르는 값과 이동이 아닌 단계는 오류', () => {
+  assert.deepEqual(step('1-2').modes, ['걷기', '전철']);
+  assert.deepEqual(step('1-6').modes, ['전철']);
+  assert.deepEqual(step('2-1').modes, []); // 없으면 빈 목록 (이동 단계는 전철 아이콘 그대로)
+  const line = '- 탈것: 걷기, 전철';
+  assert.match(broken(line, '- 탈것: 걷기, 지하철').errors[0].message, /탈것은 걷기, 전철, 버스, 배, 로프웨이, 케이블카, 비행기/);
+  assert.match(broken(line, '- 탈것:').errors[0].message, /탈것은/);
+  assert.equal(broken(line, '- 탈것: 걷기, 전철').errors.length, 0);
+  const stay = broken('- 종류: 체류\n- 시각: 정확 (입장', '- 종류: 체류\n- 탈것: 걷기\n- 시각: 정확 (입장');
+  assert.match(stay.errors[0].message, /이동 단계가 아니라/);
+  const walk = parseTrip(SAMPLE.replace('시간대: Asia/Tokyo\n', '시간대: Asia/Tokyo\n모드: 걷기\n'));
+  assert.deepEqual(walk.errors, []);
+  assert.deepEqual(walk.days[0].steps[1].modes, ['걷기', '전철']);
+});

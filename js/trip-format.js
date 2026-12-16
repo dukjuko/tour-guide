@@ -13,7 +13,7 @@ const STEP_KEYS = {
   '출발 장소': {}, '도착 장소': {}, '좌표': { multi: true }, '도착 좌표': {},
   '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '구글맵 검색': { multi: true }, '구글맵 장소': { multi: true }, '할 일': {},
   '가이드': { list: true }, '확인 필요': { list: true }, '사진': { multi: true }, '역': { multi: true },
-  '개찰구': { multi: true }, '출구': { multi: true },
+  '개찰구': { multi: true }, '출구': { multi: true }, '탈것': {},
 };
 
 // 걷기 모드 키 (2026-12-16 덕주 결정, docs/format.md "걷기 여행"). 머리말에 "모드: 걷기"가 있을 때만 읽는다.
@@ -33,6 +33,10 @@ const RE_STATION = /^([A-Z]{1,3})(\d{2}) (#[0-9a-fA-F]{6}) (.+)$/;
 // 개찰구·출구 안내판 (2026-12-16): "- 개찰구 (나감): JR 南改札 | JR 남쪽 개찰구", "- 출구: 東口 | 동쪽 출구".
 // | 앞은 역 안내판에 적힌 글자 그대로(필수), 뒤는 한국어 설명(선택). 파일에 적힌 순서대로 보여준다.
 const GATE_ROLES = ['들어감', '나감', '갈아탐'];
+
+// 탈것 (2026-12-16 덕주 요청: 일정 탭 아이콘이 모든 이동 단계에서 전철이었다). "- 탈것: 걷기, 전철"처럼 타는 순서대로.
+// 앱은 첫 값으로 단계 아이콘을 그리고, 둘 이상이면 "걷기 → 전철"로 적는다. 없으면 이동 단계는 지금처럼 전철 아이콘.
+export const MODES_OF_TRAVEL = ['걷기', '전철', '버스', '배', '로프웨이', '케이블카', '비행기'];
 
 const RE_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const RE_DAY = /^# (\d+)일차 · (\d{4}-\d{2}-\d{2}) \((.)\) (.+)$/;
@@ -254,7 +258,7 @@ function makeStep(line, n, day, err) {
     kind: null, timing: null, deadlines: [], fixed: null,
     place: null, placeCandidates: [], means: null, via: null, from: null, to: null,
     coords: [], judgeCoord: null, arrivalRadius: null, stayRange: null,
-    directions: [], mapSearches: [], mapPlaces: [], stations: [], signs: [], todo: null, guide: [], checks: [], photos: [], photoNote: null,
+    directions: [], mapSearches: [], mapPlaces: [], stations: [], signs: [], modes: [], todo: null, guide: [], checks: [], photos: [], photoNote: null,
     seen: {},
   };
 }
@@ -379,6 +383,15 @@ function readStepItem(line, n, step, err, warn, walking = false) {
       step.signs.push({ kind: key, role: key === '출구' ? '출구' : label, text: parts[0], note: parts[1] ?? null });
       break;
     }
+    case '탈것': {
+      const modes = value.split(',').map((x) => x.trim());
+      if (!value || modes.some((x) => !MODES_OF_TRAVEL.includes(x))) {
+        err(n, `탈것은 ${MODES_OF_TRAVEL.join(', ')} 중에서 타는 순서대로 쉼표로 적습니다. 예: "걷기, 전철"`);
+        break;
+      }
+      step.modes = modes;
+      break;
+    }
     case '장소 후보':
     case '가이드':
     case '확인 필요': {
@@ -451,6 +464,7 @@ function finishStep(step, err) {
   if ((step.kind === '체류' || step.kind === '식사' || step.kind === '이동 + 체류') && !step.place && !step.placeCandidates.length) {
     step.place = step.title;
   }
+  if (step.modes.length && !step.kind?.includes('이동')) err(step.seen['탈것'], `"${step.title}" 단계는 이동 단계가 아니라 "탈것"을 적지 않습니다.`);
   if (step.place && step.placeCandidates.length) err(n, `"${step.title}" 단계에 "장소"와 "장소 후보"가 함께 있습니다.`);
 
   const judges = step.coords.filter((c) => c.judge);

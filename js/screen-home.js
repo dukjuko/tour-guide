@@ -3,7 +3,7 @@
 import { el } from './dom.js';
 import { daysBetween, judgeRange, formatMinutes } from './progress.js';
 import { distanceMeters } from './geo.js';
-import { dayLabel, stepTime, kindKey, todoBox, stationRow, signRow, bookingItem } from './screen-parts.js';
+import { dayLabel, stepTime, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem } from './screen-parts.js';
 import { walkCard } from './screen-walk.js';
 
 const JUDGEMENT_TEXT = {
@@ -39,7 +39,7 @@ function deadlineLines(deadlines) {
 }
 
 function stepCard(step, label, { current = false, judgement = null, location = null, deadlines = [] } = {}) {
-  return el('a', { class: `card step-card${current ? ' current' : ''}`, 'data-kind': kindKey(step.kind), href: `#step/${step.id}`, 'data-test': label === '지금' ? 'current' : 'next' },
+  return el('a', { class: `card step-card${current ? ' current' : ''}`, 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step), href: `#step/${step.id}`, 'data-test': label === '지금' ? 'current' : 'next' },
     judgementBadge(judgement, location, step),
     el('div', { class: 'card-label' }, label),
     el('div', { class: 'step-time' }, step.time ?? `시각 미정 · ${step.timing?.text ?? ''}`),
@@ -56,7 +56,7 @@ function stepCard(step, label, { current = false, judgement = null, location = n
 }
 
 function nextArrivedCard(step) {
-  return el('a', { class: 'card step-card arrived-card', 'data-kind': kindKey(step.kind), href: `#step/${step.id}`, 'data-test': 'next-arrived' },
+  return el('a', { class: 'card step-card arrived-card', 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step), href: `#step/${step.id}`, 'data-test': 'next-arrived' },
     el('div', { class: 'card-label' }, '다음 단계 장소에 도착함'),
     el('div', { class: 'step-time' }, stepTime(step)),
     el('div', { class: 'step-title' }, step.title),

@@ -119,6 +119,14 @@ test('타임라인: 지난 단계는 흐리게, 지금 단계 강조, 날짜 탭
   assert.match(await text(page, '[data-test=timeline] li:first-child [data-test=marks]'), /할 일/);
   assert.match(await text(page, '[data-test=timeline] li:nth-child(2) [data-test=stations]'), /G\s*16\s*G\s*19/); // 역 번호는 이름 없이 작게, 사이 화살표는 CSS 그림 (2026-12-16)
   assert.equal(await page.locator('[data-test=timeline] [data-test=signs]').count(), 0); // 안내판은 일정 목록에 넣지 않는다
+  // 탈것 (2026-12-16): 아이콘은 첫 탈것, 둘 이상이면 종류 글에 순서대로. 탈것이 없는 이동 단계는 전철 아이콘 그대로
+  const second = page.locator('[data-test=timeline] li:nth-child(2)');
+  assert.equal(await second.getAttribute('data-mode'), 'walk');
+  assert.equal(await text(page, '[data-test=timeline] li:nth-child(2) [data-test=kind]'), '이동 · 걷기 → 전철');
+  const icon = (loc) => loc.locator('a').evaluate((e) => getComputedStyle(e, '::after').maskImage || getComputedStyle(e, '::after').webkitMaskImage);
+  const walkIcon = await icon(second);
+  assert.match(walkIcon, /cx%3D%2213%22/); // 걷기 그림(사람 머리)
+  assert.notEqual(await icon(page.locator('[data-test=timeline] li:nth-child(6)')), walkIcon); // 숙소로 돌아가기: 탈것 전철
   await page.getByRole('link', { name: '2일차' }).click();
   await page.locator('[data-test=timeline]', { hasText: '도쿄역' }).waitFor(); // 주소가 바뀐 뒤 다시 그려질 때까지
   assert.match(await text(page, '[data-test=timeline]'), /열차 출발/);
