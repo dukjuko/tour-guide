@@ -106,6 +106,7 @@ async function useVector(L) {
  * @param options.route [{from:{lat,lng}, to:{lat,lng}, passed, focus, dim}] 이동 순서 선. 직선 점선과 가운데 화살표로 그린다 (누를 수 없음).
  *   focus: 고른 단계로 들어오는 선 (굵게), dim: 고른 단계가 있을 때 나머지 선 (흐리게).
  * @param options.fit [{lat, lng}] | null 처음 열 때 맞출 점들 (단계 상세에서 고른 단계). 없으면 하루 전체에 맞춘다.
+ * @param options.track [[위도, 경도]...] | 없음. 걷기 모드에서 그날 GPX 트랙 (screen-map.js). 파란 실선으로 그리고 "하루 전체 보기" 맞춤에 넣는다.
  * @param options.fitKey 바뀌면 지도를 다시 맞춘다 (같으면 사용자가 옮긴 지도를 그대로 둔다)
  * @param options.onPick 있으면 지도를 누른 곳의 좌표로 부른다 (점검 모드 위치 고르기)
  */
@@ -221,10 +222,27 @@ function fitTo(list) {
   else view.map.fitBounds(list, { padding: [40, 40], maxZoom: 17 });
 }
 
-// "하루 전체 보기": 그날 장소들만 다 보이게. 내 위치는 점으로만 그리고 맞추는 데 넣지 않는다
+// "하루 전체 보기": 그날 장소들(걷기 모드면 트랙까지) 다 보이게. 내 위치는 점으로만 그리고 맞추는 데 넣지 않는다
 // (여행 전 한국에서 열면 한국까지 넣느라 일본 전체가 보였다, 2026-12-14).
+// 걷기 모드에서 그날 GPX 트랙을 그렸으면 트랙 전체도 화면에 들어오게 맞춘다 (2026-12-16 덕주 요청 "1번 가즈아":
+// 단계 점에만 맞추면 트랙 끝이 화면 밖으로 나갔다). 트랙은 점이 수천 개라 남북·동서 끝 두 점(모서리)만 더한다.
+// 트랙이 없으면(일반 여행, GPX를 안 불러온 날) 전처럼 단계 점에만 맞춘다. 날짜를 처음 열 때도 이 맞춤을 쓴다.
 export function showAll() {
-  fitTo(view.options.points.map((p) => [p.lat, p.lng]));
+  const list = view.options.points.map((p) => [p.lat, p.lng]);
+  const track = view.options.track;
+  fitTo(track?.length > 1 ? [...list, ...trackCorners(track)] : list);
+}
+
+function trackCorners(track) {
+  let [s, w] = track[0];
+  let [n, e] = track[0];
+  for (const [lat, lng] of track) {
+    if (lat < s) s = lat;
+    if (lat > n) n = lat;
+    if (lng < w) w = lng;
+    if (lng > e) e = lng;
+  }
+  return [[s, w], [n, e]];
 }
 
 // "지금 단계로": 지금 단계(좌표가 없으면 다음 단계)와 가까이 있는 내 위치가 보이게 (screen-map.js focus)
