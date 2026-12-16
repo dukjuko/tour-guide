@@ -44,6 +44,16 @@ export function walkPosition({ trip, pos, inspect, now }) {
   return { ...pos, current: step, next: pos.day.steps[i + 1] ?? null, byTrack: true };
 }
 
+/**
+ * 지도 탭에 그릴 그날 GPX 트랙 점 ([[위도, 경도]...], 저장할 때 5m 간격으로 간추린 점). 걷기 여행 파일이고 이 폰이 걷기 모드이며
+ * 그날 GPX를 불러왔을 때만 돌려주고, 아니면 null (일반 여행 파일에서는 걷기용 저장 키를 읽지 않는다).
+ * 같은 GPX면 같은 배열을 돌려준다 (walk-store.js loadTrack 캐시) — 지도는 배열이 바뀔 때만 트랙을 다시 그린다.
+ */
+export function walkMapTrack(trip, day) {
+  if (!isWalkTrip(trip) || !day?.walk?.gpx || !walkEnabled(trip, store.loadModeOverride())) return null;
+  return store.loadTrack(day.walk.gpx)?.points ?? null;
+}
+
 /** 화면에 넘길 걷기 정보. 일반 여행 파일이면 null. */
 export function walkContext({ trip, pos, location, locationStale = false, inspect, now, tz, ui }) {
   if (!isWalkTrip(trip)) return null;

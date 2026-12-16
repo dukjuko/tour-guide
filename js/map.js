@@ -12,6 +12,9 @@ const VECTOR_ATTRIBUTION = '<a href="https://openfreemap.org">OpenFreeMap</a> &c
 
 // 이동 순서 선과 화살표 색 (css/app.css .route-arrow와 같은 값)
 const ROUTE_COLOR = '#6a1fb0';
+// 걷기 모드 GPX 트랙 색 (2026-12-16 덕주 요청 "3번 PR 만들기"): 진한 파랑 실선. 이동 순서 선(보라 점선), 번호 점(살구),
+// 내 위치(초록)와 다르게 보이게 하고, 흰 테두리를 깔아 바탕 지도가 없어도(인터넷이 없어도) 선이 보이게 한다.
+const TRACK_COLOR = '#0b5ed7';
 
 let loading = null;
 
@@ -63,7 +66,7 @@ function webglSupported() {
   }
 }
 
-const view = { container: null, map: null, layer: null, fitKey: null, options: null, base: null, baseLayer: null };
+const view = { container: null, map: null, layer: null, fitKey: null, options: null, base: null, baseLayer: null, trackLayer: null, track: null };
 
 function setBase(L, kind, layer) {
   if (view.baseLayer) view.map.removeLayer(view.baseLayer);
@@ -133,6 +136,7 @@ function update(L) {
   requestAnimationFrame(() => view.map.invalidateSize());
   view.container.classList.toggle('picking', Boolean(onPick));
 
+  drawTrack(L, view.options.track ?? null);
   view.layer.clearLayers();
   // 이동 순서 선을 먼저 그린다 (점 아래에 깔리고, 누를 수 없어 점을 가리지 않는다).
   // 강조할 선은 마지막에 그려 다른 선 위에 오게 한다 (같은 길로 오가는 날 겹쳐도 보이게).
@@ -183,6 +187,23 @@ function update(L) {
     if (view.options.fit?.length) fitTo(view.options.fit.map((p) => [p.lat, p.lng]));
     else showAll();
   }
+}
+
+// 걷기 모드 GPX 트랙 ([[위도, 경도]...], 폰에 저장된 간추린 점). 일반 여행에서는 넘어오지 않아(null) 아무것도 만들지 않는다.
+// 트랙은 점이 수천 개라 30초마다 다시 그리지 않는다: 트랙 배열이 바뀔 때만(다른 날짜, GPX를 새로 불러옴) 따로 둔 층을 다시 만든다.
+// 위치·인터넷을 쓰지 않고 저장된 점을 선으로 그리기만 한다. 층은 이동 순서 선보다 먼저 지도에 올려 선과 점 아래에 깔린다
+// (이동 순서 선은 다시 그릴 때마다 새로 올라가므로 늘 트랙 위에 온다). 누를 수 없어 점을 가리지 않는다.
+function drawTrack(L, track) {
+  if (track === view.track) return;
+  view.track = track;
+  if (!view.trackLayer) {
+    if (!track) return;
+    view.trackLayer = L.layerGroup().addTo(view.map);
+  }
+  view.trackLayer.clearLayers();
+  if (!(track?.length > 1)) return;
+  L.polyline(track, { color: '#ffffff', weight: 7, opacity: 0.85, interactive: false, className: 'gpx-track-casing' }).addTo(view.trackLayer);
+  L.polyline(track, { color: TRACK_COLOR, weight: 4, opacity: 0.9, interactive: false, className: 'gpx-track' }).addTo(view.trackLayer);
 }
 
 // 지도 탭을 떠나면 부른다. 다시 들어오면 (같은 날, 같은 단계라도) 처음처럼 다시 맞춘다.
