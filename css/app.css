@@ -413,3 +413,13 @@ a[href^="tel:"] { color: #6fd3c0; font-weight: 600; }
 .scanner p { color: #fff; text-align: center; }
 .remote-paste input { flex: 1; min-width: 0; min-height: 48px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
 .remote-paste button.small { margin: 0; }
+
+/* 위쪽 띠 묶음 (2026-12-16 다듬기): 묶음 전체를 위에 붙이고 안의 띠는 차례로 쌓는다 */
+.top-bars { position: sticky; top: 0; z-index: 3; }
+.top-bars > .update-banner, .top-bars > .banner { position: static; }
+
+/* 좁은 화면에서 긴 여행·GPX 이름이 옆으로 넘치지 않게 (2026-12-16 다듬기) */
+.remote-trip > div:first-child { min-width: 0; }
+.remote-trip > button { flex-shrink: 0; }
+.remote-trip-name, [data-test=gpx-list] li { overflow-wrap: anywhere; }
+.file-more { margin-top: 8px; }

@@ -3,6 +3,8 @@
 import { el } from './dom.js';
 import { dayLabel, stepTime, allSteps, directionsTo, mapSearchUrl, mapPlaceUrl, streetViewUrl, kindKey, todoBox, stationRow, signRow } from './screen-parts.js';
 import { stepWalkBox } from './screen-walk.js';
+import { homeScreen } from './screen-home.js';
+import { withTelLinks, GUIDE_PHONE } from './screen-info.js';
 
 function section(title, ...children) {
   const body = children.flat().filter(Boolean);
@@ -48,7 +50,8 @@ function photoMapLinks(step) {
 const row = (label, value) => (value ? el('div', { class: 'row' }, el('span', { class: 'muted' }, label), el('span', {}, value)) : null);
 
 export function stepScreen(ctx, stepId) {
-  const step = ctx.trip && allSteps(ctx.trip).find((s) => s.id === stepId);
+  if (!ctx.trip) return homeScreen(ctx); // 진행용 파일이 없으면 다른 탭처럼 홈의 안내를 보여준다
+  const step = allSteps(ctx.trip).find((s) => s.id === stepId);
   if (!step) return el('section', { class: 'card' }, el('p', {}, '단계를 찾을 수 없어요.'), el('a', { class: 'button', href: '#timeline' }, '일정으로'));
   const day = ctx.trip.days.find((d) => d.number === step.day);
   const mapPhoto = step.photos.length ? null : photoMapLinks(step);
@@ -73,8 +76,8 @@ export function stepScreen(ctx, stepId) {
     section('정보',
       row('장소', step.place !== step.title ? step.place : null),
       row('출발', step.from), row('경유', step.via), row('도착', step.to), row('수단', step.means)),
-    step.placeCandidates.length ? section('장소 후보', list(step.placeCandidates)) : null,
-    step.guide.length ? section('가이드', list(step.guide)) : null,
+    step.placeCandidates.length ? section('장소 후보', list(step.placeCandidates.map((c) => withTelLinks(c, GUIDE_PHONE)))) : null,
+    step.guide.length ? section('가이드', list(step.guide.map((g) => withTelLinks(g, GUIDE_PHONE)))) : null,
     step.checks.length ? el('section', { class: 'card checks' }, el('h3', {}, `확인 필요 ${step.checks.length}개`), list(step.checks)) : null,
     step.photos.length ? section('사진', step.photos.map((p) =>
       el('figure', {},

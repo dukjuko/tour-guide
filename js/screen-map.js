@@ -72,8 +72,18 @@ export function mapScreen(ctx, dayNumber, stepId = null) {
       ? '번호 점: 그날 단계 순서(흰 테두리: 지금 단계), 회색 점: 함께 보는 곳, 초록 점: 내 위치. 점을 누르면 이름, 상세, 길찾기. 화살표 점선은 순서만 보여주는 직선이라 실제 길이 아니에요 (지나온 길은 흐리게).'
       : '이날 단계에는 좌표가 없어요.'),
     track ? el('p', { class: 'muted small', 'data-test': 'map-track' }, '파란 실선: 이날 GPX 트랙. 폰에 저장된 선이라 인터넷이 없어 바탕 지도가 안 보여도 보여요. "하루 전체 보기"는 트랙 전체가 들어오게 맞춰요.') : null,
-    me ? null : el('p', { class: 'muted small' }, '내 위치는 아직 없어요. 홈에서 "위치 새로 고침"을 눌러 보세요.'),
+    me ? null : el('p', { class: 'muted small', 'data-test': 'map-no-location' }, noLocationText(ctx)),
   ];
+}
+
+// 내 위치가 없을 때 그 까닭에 맞는 말 (2026-12-16 다듬기). 위치 요청은 늘리지 않는다.
+function noLocationText(ctx) {
+  const error = ctx.location?.error;
+  if (error === 'denied') return '위치 권한이 꺼져 있어 내 위치를 보여줄 수 없어요. 폰 설정에서 이 앱(브라우저)의 위치 사용을 허용하면 보여요.';
+  if (error === 'unavailable') return '내 위치를 받지 못했어요. 홈에서 "위치 새로 고침"을 눌러 다시 받아 보세요.';
+  if (ctx.time?.paused) return '오늘 안내를 멈춰 두어 위치를 받지 않았어요.';
+  if (!ctx.locationNeeded) return '지금은 위치로 판정할 단계가 없어 위치를 받지 않았어요. 필요하면 홈에서 "위치 새로 고침"을 눌러 보세요.';
+  return '내 위치는 아직 없어요. 홈에서 "위치 새로 고침"을 눌러 보세요.';
 }
 
 // "지도에서 보기"로 맞출 점들: 고른 단계 장소와 그 단계의 다른 좌표, 바로 앞·뒤 단계 장소 (2026-12-14 덕주 요청:

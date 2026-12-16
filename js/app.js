@@ -197,11 +197,12 @@ function render() {
     : route.name === 'step' ? stepScreen(ctx, route.id)
       : route.name === 'settings' ? settingsScreen(ctx)
         : homeScreen(ctx);
+  // 위쪽 띠들은 한 묶음으로 위에 붙인다. 따로 붙이면 서로 겹쳐 하나만 보였다 (2026-12-16 다듬기).
+  // 띠를 눌러 받은 결과 한 줄은 지금처럼 붙이지 않아 위로 밀려 올라간다.
+  const bars = [updateBanner(ctx), remoteBanner(ctx), inspectBanner(ctx)].filter(Boolean);
   document.body.replaceChildren(...[
-    updateBanner(ctx),
-    remoteBanner(ctx),
+    bars.length ? el('div', { class: 'top-bars' }, ...bars) : null,
     route.name !== 'settings' ? remoteBannerNote(ctx) : null,
-    inspectBanner(ctx),
     el('header', {}, el('h1', {}, '상어투어'), el('span', { class: 'muted clock', 'data-test': 'clock' }, `${local.date.slice(5).replace('-', '/')} ${local.time}`)),
     el('main', { id: 'app' }, screen),
     tabBar(route),

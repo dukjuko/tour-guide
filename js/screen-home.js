@@ -1,7 +1,7 @@
 // 홈 화면: 지금·다음 단계 카드, 위치 판정 배지, 여유 시간, 다가오는 예약, 내일 카드, 안내 멈춤.
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
-import { daysBetween, judgeRange, formatMinutes } from './progress.js';
+import { daysBetween, judgeRange, formatMinutes, localParts } from './progress.js';
 import { distanceMeters } from './geo.js';
 import { dayLabel, stepTime, kindKey, todoBox, stationRow, signRow, bookingItem } from './screen-parts.js';
 import { walkCard } from './screen-walk.js';
@@ -9,7 +9,7 @@ import { walkCard } from './screen-walk.js';
 const JUDGEMENT_TEXT = {
   arrived: '도착함', notYet: '아직', lowAccuracy: '위치 정확도 낮음', noCompare: '위치 비교 안 함',
   unavailable: '위치를 받지 못함', denied: '위치 권한 없음', pending: '위치 확인 중',
-  stale: '위치가 30분 넘게 지나 판정 안 함',
+  stale: '받은 지 30분 넘은 위치라 판정 안 함',
 };
 
 function judgementBadge(judgement, location, step) {
@@ -69,8 +69,9 @@ function locationBar(ctx) {
   let status = ctx.locationNeeded ? '위치를 아직 받지 못했어요' : '지금은 위치로 판정할 단계가 없어 위치를 받지 않아요';
   if (simulated) status = '점검 모드 흉내 위치';
   else if (ctx.locating) status = '위치 확인 중…';
-  else if (loc?.at) status = `위치 ${new Date(loc.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}에 받음 · 오차 ${Math.round(loc.accuracy)}m`
-    + (ctx.locationStale ? ' · 30분 넘어 판정에 안 씀' : '');
+  // 받은 시각은 진행용 파일 시간대의 24시간 표기 (화면 위 시계와 같은 기준, 2026-12-16 다듬기)
+  else if (loc?.at) status = `위치 ${localParts(loc.at, ctx.tz).time}에 받음 · 오차 ${Math.round(loc.accuracy)}m`
+    + (ctx.locationStale ? ' · 30분 넘은 위치라 판정에 안 씀' : '');
   else if (loc?.error) status = JUDGEMENT_TEXT[loc.error];
   return el('div', { class: 'location-bar' },
     el('span', { class: 'muted', 'data-test': 'location-status' }, status),
