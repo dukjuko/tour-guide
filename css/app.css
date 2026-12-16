@@ -358,6 +358,10 @@ select, input[type=date], input[type=time], input[type=number] { border-radius: 
 .walk-fallback { margin-top: 6px; }
 .walk-sun { margin-top: 10px; }
 .walk-notice { outline: 2px solid #6fb7ff; }
+.walk-details { margin-top: 10px; }
+.walk-details > summary { cursor: pointer; }
+.walk-details > div { margin-top: 6px; }
+.walk-gpx-name { overflow-wrap: anywhere; }
 
 /* 글자 색 늘리기 (2026-12-16, 비교 화면에서 B안 고름): 종류 색 + 상태 색을 정해 두고 더 넓게 쓴다. 긴 본문은 크림색 그대로.
    체류(관광) 색을 노랑에서 연보라로 바꾼다: 노랑은 "지금"(주황), 경고·마감(노랑)과 헷갈려서 */
@@ -392,6 +396,9 @@ a[href^="tel:"] { color: #6fd3c0; font-weight: 600; }
 
 /* 드라이브에서 받기 (docs/drive-fetch.md): 여행 목록, 연결 QR, QR 찍기 화면 */
 .remote-banner:disabled { opacity: .7; cursor: default; }
+.remote-forget-row { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* 맨 위 띠를 눌러 받은 결과 한 줄 (누르면 닫힘). 띠와 달리 붙어 있지 않아 위로 밀려 올라간다 */
+.remote-note { display: block; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: var(--card); font: inherit; padding: 10px 16px; text-align: left; cursor: pointer; }
 .remote-trips { list-style: none; padding: 0; margin: 8px 0; }
 .remote-trip { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .remote-trip:first-child { border-top: 0; }

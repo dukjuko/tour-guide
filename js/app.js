@@ -14,7 +14,7 @@ import { infoScreen } from './screen-info.js';
 import { forgetFit } from './map.js';
 import { walkContext, walkTrackLocation, recordRealLocation, afterTripLoaded, walkActions, walkPosition } from './walk-app.js';
 import { remoteController, takeLinkFromHash } from './remote-app.js';
-import { remoteBanner, scannerNode, closeScanner } from './screen-remote.js';
+import { remoteBanner, remoteBannerNote, scannerNode, closeScanner } from './screen-remote.js';
 
 const STORAGE_KEY = 'tour-guide.trip';
 const PAUSE_KEY = 'tour-guide.paused'; // 오늘 일정 안내를 멈춘 날짜. 폰마다 따로, 다음 날에는 자동으로 풀림
@@ -199,6 +199,7 @@ function render() {
   document.body.replaceChildren(...[
     updateBanner(ctx),
     remoteBanner(ctx),
+    route.name !== 'settings' ? remoteBannerNote(ctx) : null,
     inspectBanner(ctx),
     el('header', {}, el('h1', {}, '상어투어'), el('span', { class: 'muted clock', 'data-test': 'clock' }, `${local.date.slice(5).replace('-', '/')} ${local.time}`)),
     el('main', { id: 'app' }, screen),

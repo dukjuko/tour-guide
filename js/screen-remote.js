@@ -30,7 +30,17 @@ export function remoteBanner(ctx) {
       : `새 판이 있어요 (${n.trip.file.edition}판) · 눌러서 바꾸기`;
   return el('button', { type: 'button', class: 'update-banner remote-banner', 'data-test': 'remote-update', disabled: busy,
     title: f ? `지금 ${f.name}` : null,
-    onclick: () => ctx.actions.remote.pick(n.trip.id) }, label);
+    onclick: () => ctx.actions.remote.pick(n.trip.id, { fromBanner: true }) }, label);
+}
+
+const BANNER_NOTE_MS = 60000;
+
+/** 맨 위 띠를 눌러 받은 결과 한 줄 (1분 동안, 누르면 닫힘). 설정 화면에서는 "드라이브에서 받기" 칸에 같은 글이 있어 그리지 않는다. */
+export function remoteBannerNote(ctx, now = Date.now()) {
+  const note = ctx.remote?.ui.bannerNote;
+  if (!note || now - note.at > BANNER_NOTE_MS) return null;
+  return el('button', { type: 'button', class: `remote-note ${note.tone === 'done' ? 'remote-done' : 'warn'}`, 'data-test': 'remote-note',
+    onclick: () => ctx.actions.remote.closeBannerNote() }, `${note.text} · 닫기`);
 }
 
 function tripRow(ctx, t, shared) {
@@ -108,7 +118,11 @@ export function remoteSection(ctx) {
     r.ui.showQr ? el('div', { class: 'remote-qr-box' },
       qrCanvas(linkUrl(location.href, r.link)),
       el('p', { class: 'warn small' }, '이 QR에는 열쇠가 들어 있어요. 가족 폰에만 보여 주고 사진으로 보내지 마세요.')) : null,
-    el('button', { type: 'button', class: 'small', 'data-test': 'remote-forget', onclick: () => ctx.actions.remote.forget() }, '이 폰의 연결 지우기'));
+    // 되돌리려면 연결 QR을 다시 찍어야 해서 묻고 지운다. QR 버튼과 붙어 있지 않게 따로 한 줄에 둔다 (2026-12-16 다듬기 점검)
+    el('div', { class: 'remote-forget-row' },
+      el('button', { type: 'button', class: 'small', 'data-test': 'remote-forget',
+        onclick: () => { if (confirm('이 폰의 드라이브 연결을 지울까요? 받아 둔 진행용 파일은 그대로 있어요. 다시 받으려면 연결 QR을 다시 찍어야 해요.')) ctx.actions.remote.forget(); } },
+      '이 폰의 연결 지우기')));
 }
 
 const ERROR_LINE = {

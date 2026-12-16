@@ -36,7 +36,9 @@ function checkResult(remote) {
 
 export function remoteController(deps) {
   // busy: 'check' | 'pick' | null. pickId: 받는 중인 여행 번호. message: 화면에 한 줄로 보이는 결과. scan, showQr: 설정 화면 상태
-  const ui = { busy: null, pickId: null, message: null, scan: null, showQr: false };
+  // bannerNote: 맨 위 새 판 띠를 눌러 받은 결과 {text, tone, at}. 설정 밖 화면에서 띠 자리에 잠깐 보인다
+  // (2026-12-16 다듬기 점검: 띠로 받다가 실패하면 설정 화면에만 적혀 있었고, 성공하면 띠가 말없이 사라졌다)
+  const ui = { busy: null, pickId: null, message: null, scan: null, showQr: false, bannerNote: null };
 
   function idle() {
     ui.busy = null;
@@ -82,27 +84,31 @@ export function remoteController(deps) {
   }
 
   // 여행 하나를 받아 불러온다. 걷기 여행이면 그 여행 폴더의 GPX도 받는다.
-  async function pick(tripId) {
+  // fromBanner: 맨 위 띠를 눌렀으면 결과를 띠 자리에도 남긴다 (설정 화면의 결과 한 줄은 그대로)
+  async function pick(tripId, { fromBanner = false } = {}) {
     const link = loadLink();
     const remote = loadRemote();
     const t = remote.trips?.find((x) => x.id === tripId);
     if (!link || !t || ui.busy) return;
     ui.busy = 'pick';
     ui.pickId = t.id;
+    ui.bannerNote = null;
     setMessage(`${t.title} ${t.file.edition}판 받는 중…`);
     deps.render();
+    const done = (text, tone) => {
+      idle();
+      setMessage(text, tone);
+      if (fromBanner) ui.bannerNote = { text, tone, at: Date.now() };
+      deps.render();
+    };
     const f = await fetchFile(link, t.file.id);
     if (f.error) {
-      idle();
-      setMessage(errorText(f), 'warn');
-      deps.render();
+      done(errorText(f), 'warn');
       return;
     }
     const trip = deps.loadText(f.text, f.name);
     if (!trip) {
-      idle();
-      setMessage(`"${f.name}"에 형식 오류가 있어 불러오지 않았어요.`, 'warn');
-      deps.render();
+      done(`"${f.name}"에 형식 오류가 있어 불러오지 않았어요.`, 'warn');
       return;
     }
     const walk = isWalkTrip(trip);
@@ -132,11 +138,9 @@ export function remoteController(deps) {
     latest.follow = { tripId: t.id, title: t.title, fileId: t.file.id, name: t.file.name, updated: t.file.updated, gpx: walk ? gpxStamp(t, names) : null, gpxNames: names };
     latest.lost = null;
     saveRemote(latest);
-    idle();
     // 결과 한 줄: 무엇을 받았는지 (몇 판, GPX 몇 개)
     const what = saved ? `${t.title} ${t.file.edition}판과 GPX ${saved}개를` : `${t.title} ${t.file.edition}판을`;
-    setMessage(`${what} 받았어요.${gpxNote}`, failed || unsaved ? 'warn' : 'done');
-    deps.render();
+    done(`${what} 받았어요.${gpxNote}`, failed || unsaved ? 'warn' : 'done');
   }
 
   return {
@@ -160,6 +164,7 @@ export function remoteController(deps) {
     forget() {
       forgetLink();
       ui.showQr = false;
+      ui.bannerNote = null;
       setMessage('연결을 지웠어요. 받아 둔 진행용 파일은 그대로 있어요.');
       deps.render();
     },
@@ -173,6 +178,11 @@ export function remoteController(deps) {
       saveRemote(remote);
     },
     due: (now) => checkDue(loadLink(), loadRemote(), now),
+    /** 띠 자리의 받기 결과를 닫는다 */
+    closeBannerNote() {
+      ui.bannerNote = null;
+      deps.render();
+    },
     toggleQr() {
       ui.showQr = !ui.showQr;
       deps.render();
