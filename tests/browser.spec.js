@@ -74,6 +74,9 @@ test('홈: 지금 단계와 다음 단계, 시간이 지나면 바뀐다', async
   // 역 번호: 다음 단계 카드에 탐·내림을 한 줄씩, 노선 색 테두리 (2026-12-15)
   assert.match(await text(page, '[data-test=next] [data-test=stations]'), /탐\s*G\s*16\s*우에노 \(上野\)\s*내림\s*G\s*19\s*아사쿠사 \(浅草\)/);
   assert.equal(await page.locator('[data-test=next] .station-badge').first().evaluate((e) => getComputedStyle(e).borderTopColor), 'rgb(255, 149, 0)');
+  // 개찰구·출구 안내판: 안내판 글자 그대로, 출구는 노란 바탕 (2026-12-16)
+  assert.match(await text(page, '[data-test=next] [data-test=signs]'), /나감\s*雷門方面改札\s*가미나리몬 쪽 개찰구 \(예시\)\s*출구\s*1番出口\s*1번 출구 \(예시\)/);
+  assert.equal(await page.locator('[data-test=next] .sign-board.exit').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(255, 210, 0)');
   assert.match(await text(page, 'main'), /편한 신발/); // 날짜 메모
   await page.clock.runFor('01:00:00'); // 10:30. 30초마다 다시 그린다
   assert.match(await text(page, '[data-test=current]'), /아사쿠사: 가미나리몬, 센소지/);
@@ -115,6 +118,7 @@ test('타임라인: 지난 단계는 흐리게, 지금 단계 강조, 날짜 탭
   assert.match(await text(page, '[data-test=timeline] li.current [data-test=marks]'), /마감 17:00/); // 시간을 맞춰야 하는 곳 표시
   assert.match(await text(page, '[data-test=timeline] li:first-child [data-test=marks]'), /할 일/);
   assert.match(await text(page, '[data-test=timeline] li:nth-child(2) [data-test=stations]'), /G\s*16\s*→\s*G\s*19/); // 역 번호는 이름 없이 작게
+  assert.equal(await page.locator('[data-test=timeline] [data-test=signs]').count(), 0); // 안내판은 일정 목록에 넣지 않는다
   await page.getByRole('link', { name: '2일차' }).click();
   await page.locator('[data-test=timeline]', { hasText: '도쿄역' }).waitFor(); // 주소가 바뀐 뒤 다시 그려질 때까지
   assert.match(await text(page, '[data-test=timeline]'), /열차 출발/);

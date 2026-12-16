@@ -197,3 +197,24 @@ test('역 번호: 탐·갈아탐·내림을 읽고, 틀린 형식은 오류 (202
   assert.match(broken(line, '- 역 (갈아탐): G16 #ff9500 우에노 → G19 #ff9500 아사쿠사 → TS01 #0f6cc3 아사쿠사').errors[0].message, /→/);
   assert.match(broken(line, '- 역: G19 #ff9500 아사쿠사').errors[0].message, /탐/);
 });
+
+test('개찰구·출구: 안내판 글자와 한국어 설명을 순서대로 읽고, 틀린 형식은 오류 (2026-12-16)', () => {
+  const s = sample.days[0].steps.find((x) => x.title === '우에노 → 아사쿠사');
+  assert.deepEqual(s.signs, [
+    { kind: '개찰구', role: '나감', text: '雷門方面改札', note: '가미나리몬 쪽 개찰구 (예시)' },
+    { kind: '출구', role: '출구', text: '1番出口', note: '1번 출구 (예시)' },
+  ]);
+  const line = '- 출구: 1番出口 | 1번 출구 (예시)';
+  const t = broken(line, '- 개찰구 (갈아탐): 南口JR線連絡口\n- 개찰구 (들어감): 小田急 南口改札口 | 오다큐 남쪽 개찰구\n- 출구: 東口');
+  assert.deepEqual(t.errors, []);
+  const moved = t.days[0].steps.find((x) => x.title === '우에노 → 아사쿠사');
+  assert.deepEqual(moved.signs.map((g) => [g.role, g.text, g.note]),
+    [['나감', '雷門方面改札', '가미나리몬 쪽 개찰구 (예시)'], ['갈아탐', '南口JR線連絡口', null], ['들어감', '小田急 南口改札口', '오다큐 남쪽 개찰구'], ['출구', '東口', null]]);
+  assert.match(broken(line, '- 개찰구: 南改札').errors[0].message, /들어감.*나감.*갈아탐/);
+  assert.match(broken(line, '- 개찰구 (도착): 南改札').errors[0].message, /들어감/);
+  assert.match(broken(line, '- 출구 (나감): 東口').errors[0].message, /괄호 없이/);
+  assert.match(broken(line, '- 출구: | 동쪽 출구').errors[0].message, /안내판 글자/);
+  assert.match(broken(line, '- 출구: 東口 |').errors[0].message, /\|/);
+  assert.match(broken(line, '- 출구: 東口 | 동쪽 | 숙소 쪽').errors[0].message, /한 번/);
+  assert.match(broken(line, '- 출구:').errors[0].message, /안내판 글자/);
+});

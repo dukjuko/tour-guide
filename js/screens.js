@@ -91,6 +91,7 @@ function stepCard(step, label, { current = false, judgement = null, location = n
     step.placeCandidates.length ? el('div', { class: 'muted' }, `장소 후보 ${step.placeCandidates.length}곳`) : null,
     step.means ? el('div', { class: 'muted' }, step.means) : null,
     stationRow(step),
+    signRow(step),
     todoBox(step.todo),
     deadlineLines(deadlines),
     judgement === 'arrived' ? arrivalDetails(step) : null,
@@ -290,6 +291,18 @@ function stationRow(step, { names = true } = {}) {
   return el('div', { class: `stations${names ? '' : ' compact'}`, 'data-test': 'stations' }, items);
 }
 
+// 개찰구·출구 안내판 (2026-12-16 덕주 요청): 역 안내판 글자를 그대로 큰 글씨로. 일본어를 못 읽어도 글자 모양을 맞춰 찾게.
+// 출구는 일본 역의 출구 안내판처럼 노란 바탕, 개찰구는 어두운 바탕. 카드와 단계 상세에만 보이고 일정 목록에는 넣지 않는다.
+function signRow(step) {
+  if (!step.signs.length) return null;
+  return el('div', { class: 'signs', 'data-test': 'signs' }, step.signs.map((g) =>
+    el('div', { class: 'sign-row' },
+      el('span', { class: 'sign-role' }, g.role),
+      el('span', { class: 'sign-body' },
+        el('span', { class: `sign-board${g.kind === '출구' ? ' exit' : ''}`, lang: 'ja' }, g.text),
+        g.note ? el('span', { class: 'sign-note' }, g.note) : null))));
+}
+
 // 일정 목록에서 시간을 맞춰야 하는 곳이 보이게 붙이는 작은 표시
 function stepMarks(s) {
   const marks = [
@@ -335,6 +348,7 @@ export function stepScreen(ctx, stepId) {
       step.deadlines.map((d) => el('div', { class: 'tag' }, `마감 ${d.time} (${d.label})`)),
       todoBox(step.todo)),
     stationRow(step),
+    signRow(step),
     step.directions.map((d) => el('a', { class: 'button', href: d.url, target: '_blank', rel: 'noopener' }, d.label ? `길찾기 (${d.label})` : '길찾기')),
     !step.directions.length && step.judgeCoord
       ? el('a', { class: 'button', href: directionsTo(step.judgeCoord), target: '_blank', rel: 'noopener', 'data-test': 'directions-here' }, '여기로 길찾기 (현재 위치에서)') : null,

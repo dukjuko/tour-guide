@@ -229,3 +229,12 @@ a[href^="tel:"] { white-space: nowrap; }
 .stations.compact .station-badge { min-width: 30px; height: 32px; border-width: 3px; border-radius: 6px; }
 .stations.compact .station-line { font-size: 10px; }
 .stations.compact .station-number { font-size: 14px; }
+
+/* 개찰구·출구 안내판 (2026-12-16): 안내판 글자를 그대로 크게. 개찰구는 어두운 바탕, 출구는 일본 역 출구 안내판처럼 노란 바탕 */
+.signs { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; }
+.sign-row { display: grid; grid-template-columns: 3.4em 1fr; align-items: center; gap: 8px; }
+.sign-role { font-size: 14px; color: var(--muted); }
+.sign-body { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.sign-board { display: inline-block; max-width: 100%; padding: 6px 10px; border-radius: 6px; background: #1d2b4a; color: #ffffff; font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.sign-board.exit { background: #ffd200; color: #111111; }
+.sign-note { font-size: 15px; line-height: 1.25; }

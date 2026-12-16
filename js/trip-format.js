@@ -13,12 +13,17 @@ const STEP_KEYS = {
   '출발 장소': {}, '도착 장소': {}, '좌표': { multi: true }, '도착 좌표': {},
   '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '구글맵 검색': { multi: true }, '할 일': {},
   '가이드': { list: true }, '확인 필요': { list: true }, '사진': { multi: true }, '역': { multi: true },
+  '개찰구': { multi: true }, '출구': { multi: true },
 };
 
 // 역 번호 (2026-12-15): "- 역 (탐): JY07 #9acd32 닛포리 (日暮里)". 갈아탐은 "JY05 #9acd32 우에노 → G16 #ff9500 우에노"
 // (내리는 노선 → 타는 노선). 두 노선이 같은 번호·색이면 하나만 적어도 된다.
 const STATION_ROLES = ['탐', '갈아탐', '내림'];
 const RE_STATION = /^([A-Z]{1,3})(\d{2}) (#[0-9a-fA-F]{6}) (.+)$/;
+
+// 개찰구·출구 안내판 (2026-12-16): "- 개찰구 (나감): JR 南改札 | JR 남쪽 개찰구", "- 출구: 東口 | 동쪽 출구".
+// | 앞은 역 안내판에 적힌 글자 그대로(필수), 뒤는 한국어 설명(선택). 파일에 적힌 순서대로 보여준다.
+const GATE_ROLES = ['들어감', '나감', '갈아탐'];
 
 const RE_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const RE_DAY = /^# (\d+)일차 · (\d{4}-\d{2}-\d{2}) \((.)\) (.+)$/;
@@ -197,7 +202,7 @@ function makeStep(line, n, day, err) {
     kind: null, timing: null, deadlines: [], fixed: null,
     place: null, placeCandidates: [], means: null, via: null, from: null, to: null,
     coords: [], judgeCoord: null, arrivalRadius: null, stayRange: null,
-    directions: [], mapSearches: [], stations: [], todo: null, guide: [], checks: [], photos: [], photoNote: null,
+    directions: [], mapSearches: [], stations: [], signs: [], todo: null, guide: [], checks: [], photos: [], photoNote: null,
     seen: {},
   };
 }
@@ -283,6 +288,18 @@ function readStepItem(line, n, step, err) {
         break;
       }
       step.stations.push({ role: label, stops: stops.map((s) => ({ line: s[1], number: s[2], color: s[3].toLowerCase(), name: s[4].trim() })) });
+      break;
+    }
+    case '개찰구':
+    case '출구': {
+      if (key === '개찰구' && !GATE_ROLES.includes(label)) { err(n, '개찰구는 "- 개찰구 (들어감):", "- 개찰구 (나감):", "- 개찰구 (갈아탐):" 중 하나로 적습니다.'); break; }
+      if (key === '출구' && label !== null) { err(n, '출구는 괄호 없이 "- 출구: 東口 | 동쪽 출구"로 적습니다.'); break; }
+      const parts = value.split('|').map((x) => x.trim());
+      if (parts.length > 2 || !parts[0] || (parts.length === 2 && !parts[1])) {
+        err(n, `${key}는 "${key === '출구' ? '東口 | 동쪽 출구' : 'JR 南改札 | JR 남쪽 개찰구'}"처럼 안내판 글자 그대로 적고, 한국어 설명은 | 뒤에 붙입니다 (|는 한 번).`);
+        break;
+      }
+      step.signs.push({ kind: key, role: key === '출구' ? '출구' : label, text: parts[0], note: parts[1] ?? null });
       break;
     }
     case '장소 후보':
