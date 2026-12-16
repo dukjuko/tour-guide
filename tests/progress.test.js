@@ -51,6 +51,20 @@ test('다가오는 예약: 지난 것은 빼고 날짜·시각 순서', async ()
   assert.deepEqual(list.map((b) => `${b.date} ${b.time}`), ['2029-12-31 null', '2029-12-31 18:00']);
 });
 
+test('지도 이동 순서 선: "지도에서 보기"로 고른 단계로 들어오는 선 하나만 강조 (2026-12-16)', async () => {
+  const { routeSegments } = await import('../js/screen-map.js');
+  const day = trip.days[0]; // 우에노 → (이동) 가미나리몬 → (같은 곳 체류) → 점심(좌표 없음) → 스카이트리 → 숙소로(좌표 없음)
+  const marks = (sel) => routeSegments(day, null, day.steps.find((s) => s.id === sel)).map((x) => (x.focus ? 'F' : x.dim ? 'd' : '-'));
+  assert.deepEqual(marks(null), ['-', '-']); // 고른 단계가 없으면 강조 없음
+  assert.deepEqual(marks('1-2'), ['F', 'd']); // 이동 단계: 출발지 → 도착 좌표
+  assert.deepEqual(marks('1-3'), ['F', 'd']); // 앞 단계와 같은 곳: 그 장소로 처음 들어온 선
+  assert.deepEqual(marks('1-5'), ['d', 'F']);
+  assert.deepEqual(marks('1-1'), ['-', '-']); // 그날 첫 장소: 들어오는 선이 없다
+  assert.deepEqual(marks('1-4'), ['-', '-']); // 판정 좌표 없음
+  // 지나온 선 흐림은 그대로 계산한다
+  assert.deepEqual(routeSegments(day, day.steps[2]).map((x) => x.passed), [true, false]);
+});
+
 test('"지도에서 보기" 맞출 점: 고른 단계와 앞·뒤 단계에 딱 맞춤, 반대쪽 점 없음 (2026-12-16)', async () => {
   const { stepFit } = await import('../js/screen-map.js');
   const day = trip.days[0];

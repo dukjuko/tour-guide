@@ -37,18 +37,8 @@ export function mapScreen(ctx, dayNumber, stepId = null) {
   listed.sort((a, b) => order(a) - order(b));
   const me = location && !location.error ? location : null;
   const today = pos.day === day && current;
-  // 이동 순서 선 (2026-12-14 덕주 요청): 판정 좌표가 있는 단계를 순서대로 잇는다. 같은 곳이 이어지면 선을 긋지 않고,
-  // 좌표 없는 단계는 건너뛴다. 지금 단계까지 지나온 선은 흐리게 (passed).
-  const route = [];
-  let prev = null;
-  for (const s of day.steps) {
-    const c = s.judgeCoord;
-    if (!c) continue;
-    if (prev && (prev.lat !== c.lat || prev.lng !== c.lng)) {
-      route.push({ from: { lat: prev.lat, lng: prev.lng }, to: { lat: c.lat, lng: c.lng }, passed: Boolean(today) && order(s) <= order(current) });
-    }
-    prev = c;
-  }
+  // 이동 순서 선과 고른 단계로 들어오는 선 강조 (routeSegments)
+  const route = routeSegments(day, today ? current : null, selected);
   const next = today ? day.steps.slice(day.steps.indexOf(current) + 1).find((s) => s.judgeCoord) : null;
   // "지금 단계로": 지금 단계와 내 위치가 보이게. 지금 단계에 좌표가 없으면 다음 단계로 (다음 단계까지 넣으면 이동하는 날 너무 넓어진다).
   // 내 위치가 그 단계에서 30km보다 멀면 넣지 않는다 (지도가 너무 넓어져서).
@@ -98,6 +88,27 @@ export function stepFit(day, step) {
   const next = nextStep && distanceMeters(center, nextStep.judgeCoord) <= STEP_FIT_NEXT_MAX_M ? nextStep : null;
   const around = [...step.coords, prev?.judgeCoord, next?.judgeCoord].filter((c) => c && !same(c));
   return [center, ...around].map((c) => ({ lat: c.lat, lng: c.lng }));
+}
+
+// 이동 순서 선 (2026-12-14 덕주 요청): 판정 좌표가 있는 단계를 순서대로 잇는다. 같은 곳이 이어지면 선을 긋지 않고,
+// 좌표 없는 단계는 건너뛴다. 지금 단계(current)까지 지나온 선은 흐리게 (passed).
+// "지도에서 보기"로 고른 단계(selected)가 있으면 그 단계 장소로 들어오는 선 하나를 강조하고(focus) 나머지는 흐리게 (dim)
+// (2026-12-16 덕주 요청: 어디서 와서 어디로 가는지 보이게). 들어오는 선은 고른 단계까지 중 마지막 선이다.
+// 앞 단계와 같은 곳에 머무는 단계는 그 장소로 처음 들어온 선이 강조된다. 판정 좌표가 없거나 그날 첫 장소면 강조하지 않는다.
+export function routeSegments(day, current = null, selected = null) {
+  const order = (s) => day.steps.indexOf(s);
+  const route = [];
+  let prev = null;
+  for (const s of day.steps) {
+    const c = s.judgeCoord;
+    if (!c) continue;
+    if (prev && (prev.lat !== c.lat || prev.lng !== c.lng)) {
+      route.push({ from: { lat: prev.lat, lng: prev.lng }, to: { lat: c.lat, lng: c.lng }, passed: Boolean(current) && order(s) <= order(current), arrive: order(s) });
+    }
+    prev = c;
+  }
+  const focus = selected?.judgeCoord ? route.findLastIndex((seg) => seg.arrive <= order(selected)) : -1;
+  return route.map(({ arrive, ...seg }, i) => (focus < 0 ? seg : { ...seg, focus: i === focus, dim: i !== focus }));
 }
 
 // 지도 점을 누르면 뜨는 팝업. 같은 곳의 단계가 여럿이면 모두 보여준다.

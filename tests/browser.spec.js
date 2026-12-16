@@ -342,6 +342,11 @@ test('지도: 단계 상세의 "지도에서 보기"는 그 단계 장소와 앞
   await page.waitForTimeout(300);
   assert.match(await text(page, '[data-test=map-selected]'), /고른 단계: 5\. 13:30 스카이트리 전망대/);
   assert.equal(await page.locator('[data-test=map-list] li.selected').count(), 1);
+  // 고른 단계로 들어오는 선(가미나리몬 → 스카이트리)만 굵게, 나머지 선은 흐리게 (2026-12-16)
+  assert.equal(await page.locator('[data-test=map] path.route-line.focus').count(), 1);
+  assert.equal(await page.locator('[data-test=map] path.route-line.focus').getAttribute('stroke-width'), '5');
+  assert.equal(await page.locator('[data-test=map] .route-arrow.focus').count(), 1);
+  assert.deepEqual(await page.locator('[data-test=map] path.route-line:not(.focus)').evaluateAll((es) => es.map((e) => e.getAttribute('stroke-opacity'))), ['0.35']);
   // 앞 단계(2·3번 가미나리몬)도 지도 안에 보인다 (확대 16으로만 열면 화면 밖이었다)
   const mapBox = await page.locator('[data-test=map]').boundingBox();
   const prevBox = await page.locator('[data-test=map] .step-marker span', { hasText: '2·3' }).boundingBox();

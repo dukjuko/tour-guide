@@ -97,7 +97,8 @@ async function useVector(L) {
  *   이름은 점을 누르면 팝업으로, 번호는 지도 아래 목록으로 본다.
  * @param options.me {lat, lng, accuracy} | null
  * @param options.focus [{lat, lng}] "지금 단계로" 버튼이 보이게 맞추는 점들 (지금 단계와 가까이 있는 내 위치).
- * @param options.route [{from:{lat,lng}, to:{lat,lng}, passed}] 이동 순서 선. 직선 점선과 가운데 화살표로 그린다 (누를 수 없음).
+ * @param options.route [{from:{lat,lng}, to:{lat,lng}, passed, focus, dim}] 이동 순서 선. 직선 점선과 가운데 화살표로 그린다 (누를 수 없음).
+ *   focus: 고른 단계로 들어오는 선 (굵게), dim: 고른 단계가 있을 때 나머지 선 (흐리게).
  * @param options.fit [{lat, lng}] | null 처음 열 때 맞출 점들 (단계 상세에서 고른 단계). 없으면 하루 전체에 맞춘다.
  * @param options.fitKey 바뀌면 지도를 다시 맞춘다 (같으면 사용자가 옮긴 지도를 그대로 둔다)
  * @param options.onPick 있으면 지도를 누른 곳의 좌표로 부른다 (점검 모드 위치 고르기)
@@ -131,18 +132,22 @@ function update(L) {
 
   view.layer.clearLayers();
   // 이동 순서 선을 먼저 그린다 (점 아래에 깔리고, 누를 수 없어 점을 가리지 않는다).
-  for (const seg of route) {
+  // 강조할 선은 마지막에 그려 다른 선 위에 오게 한다 (같은 길로 오가는 날 겹쳐도 보이게).
+  for (const seg of [...route].sort((x, y) => Number(Boolean(x.focus)) - Number(Boolean(y.focus)))) {
     const a = [seg.from.lat, seg.from.lng];
     const b = [seg.to.lat, seg.to.lng];
-    L.polyline([a, b], { color: '#ffb067', weight: 3, opacity: seg.passed ? 0.35 : 0.95, dashArray: '6 6', interactive: false, className: 'route-line' }).addTo(view.layer);
+    // 고른 단계로 들어오는 선(focus)은 굵고 진하게, 나머지(dim)와 지나온 선(passed)은 흐리게. 실제 길이 아니라서 강조해도 점선이다.
+    const faded = seg.dim || (seg.passed && !seg.focus);
+    const kind = seg.focus ? ' focus' : faded ? ' passed' : '';
+    L.polyline([a, b], { color: '#ffb067', weight: seg.focus ? 5 : 3, opacity: seg.focus ? 1 : faded ? 0.35 : 0.95, dashArray: seg.focus ? '10 7' : '6 6', interactive: false, className: `route-line${kind}` }).addTo(view.layer);
     // 화살표 방향: 메르카토르 투영은 각도를 지키므로 확대 0에서 잰 각도를 그대로 쓴다.
     const pa = view.map.project(a, 0);
     const pb = view.map.project(b, 0);
     const deg = (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI;
     // 가운데보다 조금 앞(60%)에 둔다. 갔다가 같은 길로 돌아오는 날(하코네 왕복) 두 화살표가 한 자리에 겹치지 않게.
     L.marker([a[0] + (b[0] - a[0]) * 0.6, a[1] + (b[1] - a[1]) * 0.6], {
-      icon: L.divIcon({ className: `route-arrow${seg.passed ? ' passed' : ''}`, html: `<span style="transform: translate(-50%, -50%) rotate(${deg.toFixed(1)}deg)"></span>`, iconSize: [0, 0] }),
-      interactive: false, keyboard: false, zIndexOffset: -1000,
+      icon: L.divIcon({ className: `route-arrow${kind}`, html: `<span style="transform: translate(-50%, -50%) rotate(${deg.toFixed(1)}deg)"></span>`, iconSize: [0, 0] }),
+      interactive: false, keyboard: false, zIndexOffset: seg.focus ? -500 : -1000,
     }).addTo(view.layer);
   }
   for (const p of points) {
