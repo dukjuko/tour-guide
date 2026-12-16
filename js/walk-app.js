@@ -1,7 +1,7 @@
 // 걷기 여행을 앱 상태에 잇는 곳 (2026-12-16). app.js는 아래 함수만 부르고, 모두 걷기 여행 파일이 아니면 아무것도 하지 않는다.
 // 그래서 일반 여행 파일에서는 걷기용 저장 키를 읽거나 쓰지 않고 화면도 지금과 같다.
 import { localParts, findPosition } from './progress.js';
-import { isWalkTrip, walkEnabled, placeFix, walkInfo, trackPoint } from './walk.js';
+import { isWalkTrip, walkEnabled, placeFix, walkInfo, trackPoint, matchGpxName, trackFitsDay } from './walk.js';
 import { parseGpx, thinPoints, makeTrack } from './walk-track.js';
 import * as store from './walk-store.js';
 
@@ -96,11 +96,20 @@ export function walkActions(get, ui, done) {
     },
     async loadGpx(files) {
       const { trip } = get();
-      const names = new Set(walkDays(trip).map((d) => d.walk.gpx));
+      const days = walkDays(trip);
+      const names = days.map((d) => d.walk.gpx);
+      const dayText = (name) => days.filter((d) => d.walk.gpx === name).map((d) => `${d.number}일차`).join(', ');
       const results = [];
+      const picked = new Map(); // GPX 이름 → 그 이름에 가장 잘 맞는 파일 (같음 > 글자 같음 > 비슷함, 같은 단계면 먼저 고른 것)
+      const rank = { exact: 0, same: 1, similar: 2 };
       for (const file of files) {
-        if (!names.has(file.name)) {
-          results.push({ name: file.name, ok: false, message: '진행용 파일의 "GPX"에 없는 이름이라 저장하지 않았어요.' });
+        const m = matchGpxName(file.name, names);
+        if (m.how === 'none') {
+          results.push({ name: file.name, ok: false, message: '진행용 파일의 "GPX"에 맞는 이름이 없어 저장하지 않았어요.' });
+          continue;
+        }
+        if (m.how === 'ambiguous') {
+          results.push({ name: file.name, ok: false, message: `여러 날짜(${m.names.map(dayText).join(', ')})의 GPX 이름과 비슷해 어느 날인지 정하지 못했어요. 저장하지 않았어요.` });
           continue;
         }
         const g = parseGpx(await file.text());
@@ -109,11 +118,29 @@ export function walkActions(get, ui, done) {
           continue;
         }
         const points = thinPoints(g.points);
+        const track = makeTrack(points);
+        if (m.how === 'similar' && !days.filter((d) => d.walk.gpx === m.name).every((d) => trackFitsDay(d, track))) {
+          results.push({ name: file.name, ok: false, message: `이름은 ${dayText(m.name)} GPX와 비슷하지만 트랙이 그날 장소 대부분을 지나지 않아 저장하지 않았어요.` });
+          continue;
+        }
+        const entry = { file, m, points, track, result: { name: file.name, ok: true, message: '' } };
+        results.push(entry.result);
+        const prev = picked.get(m.name);
+        if (!prev || rank[m.how] < rank[prev.m.how]) {
+          if (prev) Object.assign(prev.result, { ok: false, message: `같은 날짜에 더 잘 맞는 "${file.name}"을 썼어요. 이 파일은 저장하지 않았어요.` });
+          picked.set(m.name, entry);
+        } else {
+          Object.assign(entry.result, { ok: false, message: `같은 날짜에 "${prev.file.name}"을 먼저 골라 이 파일은 저장하지 않았어요.` });
+        }
+      }
+      for (const { m, points, track, result } of picked.values()) {
+        const size = `${(track.length / 1000).toFixed(1)}km, 점 ${points.length}개`;
         try {
-          store.saveGpx(file.name, points, new Date().toISOString());
-          results.push({ name: file.name, ok: true, message: `불러옴 (${(makeTrack(points).length / 1000).toFixed(1)}km, 점 ${points.length}개)` });
+          // 진행용 파일의 GPX 이름으로 저장한다 (그날 트랙을 그 이름으로 찾음)
+          store.saveGpx(m.name, points, new Date().toISOString());
+          result.message = m.how === 'exact' ? `불러옴 (${size})` : `이름이 조금 달라 ${dayText(m.name)} GPX "${m.name}"로 불러옴 (${size})`;
         } catch {
-          results.push({ name: file.name, ok: false, message: '폰 저장 공간이 모자라 저장하지 못했어요.' });
+          Object.assign(result, { ok: false, message: '폰 저장 공간이 모자라 저장하지 못했어요.' });
         }
       }
       ui.gpxResult = results;

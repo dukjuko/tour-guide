@@ -135,6 +135,52 @@ export function walkInfo({ day, track, fixes, last, now, tz }) {
   };
 }
 
+// GPX 파일 이름 맞추기 (2026-12-16 덕주 요청: "이름이 일부 맞지 않더라도 주요 내용이 맞다면 그대로 사용").
+// 폰에 내려받으면 이름 끝에 " (1)"이 붙거나 기호가 바뀌고, 드라이브의 이름도 조금씩 바뀔 수 있다.
+// 주요 내용 = 이름의 글자와 숫자. 그 차이만 있으면 같은 이름으로 본다(same). 한쪽 이름이 다른 쪽을 통째로 품으면
+// 비슷한 이름으로 보되(similar), 트랙이 그날 단계 장소의 절반 넘게 지나야 쓴다. "기본"과 "선택"처럼 글자가 바뀐 이름은 맞추지 않는다.
+export const GPX_SIMILAR_MIN_CHARS = 6; // 품는 쪽 비교에 쓰는 짧은 이름의 최소 글자 수 (day1 ⊂ day10 같은 우연을 막음)
+
+/** 이름 비교용 열쇠: 유니코드 조합 방식(NFC), 대소문자, 확장자 .gpx, 끝의 " (1)", 기호·띄어쓰기를 없애고 글자·숫자만 남긴다. */
+export function gpxNameKey(name) {
+  return String(name).normalize('NFC').toLowerCase()
+    .replace(/\.gpx$/, '')
+    .replace(/\s*[(（]\d+[)）]\s*$/, '')
+    .replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+/**
+ * 파일 이름을 진행용 파일의 GPX 이름(names)에 맞춘다. 같은 이름이 있으면 그것, 없으면 글자·숫자가 같은 이름, 없으면 비슷한 이름.
+ * 한 단계에서 둘 이상 맞으면 정하지 못한다.
+ * @returns {{name: string, how: 'exact'|'same'|'similar'}|{name: null, how: 'none'}|{name: null, how: 'ambiguous', names: string[]}}
+ */
+export function matchGpxName(fileName, names) {
+  const list = [...new Set(names)];
+  if (list.includes(fileName)) return { name: fileName, how: 'exact' };
+  const key = gpxNameKey(fileName);
+  const tiers = [
+    ['same', (k) => k === key],
+    ['similar', (k) => Math.min(k.length, key.length) >= GPX_SIMILAR_MIN_CHARS && (k.includes(key) || key.includes(k))],
+  ];
+  for (const [how, ok] of tiers) {
+    const hit = list.filter((n) => ok(gpxNameKey(n)));
+    if (hit.length === 1) return { name: hit[0], how };
+    if (hit.length > 1) return { name: null, how: 'ambiguous', names: hit };
+  }
+  return { name: null, how: 'none' };
+}
+
+/** 비슷한 이름으로 맞춘 GPX가 그날 트랙이 맞는지: 판정 좌표가 있는 단계의 절반 넘게가 트랙에서 300m 안. 좌표 있는 단계가 없으면 true. */
+export function trackFitsDay(day, track) {
+  const coords = day.steps.filter((s) => s.judgeCoord).map((s) => s.judgeCoord);
+  if (!coords.length) return true;
+  const near = coords.filter((c) => {
+    const p = projectOnTrack(track, c);
+    return p && p.off <= STEP_OFF_TRACK_M;
+  }).length;
+  return near * 2 > coords.length;
+}
+
 /** 점검 모드 "트랙 위 지점 흉내"의 좌표. */
 export function trackPoint(track, km) {
   return pointAt(track, km * 1000);

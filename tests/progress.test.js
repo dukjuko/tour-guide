@@ -86,7 +86,7 @@ test('"지도에서 보기" 맞출 점: 고른 단계와 앞·뒤 단계에 딱 
 
 // 걷기 여행 계산 (2026-12-16, js/walk.js·walk-track.js). 가짜 트랙: 북쪽으로 곧게 10km.
 import { parseGpx, thinPoints, makeTrack, projectOnTrack, pointAt, sunTimes } from '../js/walk-track.js';
-import { placeFix, actualSpeed, walkInfo, walkedBetween } from '../js/walk.js';
+import { placeFix, actualSpeed, walkInfo, walkedBetween, matchGpxName, trackFitsDay } from '../js/walk.js';
 
 const M_PER_DEG = (6371000 * Math.PI) / 180;
 const line = Array.from({ length: 101 }, (_, i) => [35 + (i * 100) / M_PER_DEG, 139]);
@@ -115,6 +115,25 @@ test('걷기: 오차 큰 위치·트랙 밖 위치는 쓰지 않고, 실제 속�
   assert.equal(actualSpeed([{ t: 0, d: 0 }, { t: 2 * h, d: 6000 }]).kmh, 3);
   // 버스 구간(4~5.5km)을 건넌 시간과 거리는 뺀다
   assert.equal(actualSpeed([{ t: 0, d: 0 }, { t: h, d: 3000 }, { t: 1.5 * h, d: 5600 }, { t: 2.5 * h, d: 8600 }], [{ from: 4000, to: 5500 }]).kmh, 3);
+});
+
+test('걷기: GPX 이름이 조금 달라도 맞추고, 글자가 바뀐 이름은 맞추지 않음', () => {
+  const names = ['코스-D1-기본-가~나.gpx', '코스-D2-기본-나~다.gpx'];
+  assert.deepEqual(matchGpxName('코스-D1-기본-가~나.gpx', names), { name: names[0], how: 'exact' });
+  for (const n of ['코스-D1-기본-가~나 (1).gpx', '코스-D1-기본-가_나.GPX', '코스-D1-기본-가~나.gpx'.normalize('NFD')]) {
+    assert.deepEqual(matchGpxName(n, names), { name: names[0], how: 'same' });
+  }
+  assert.deepEqual(matchGpxName('코스-D1-기본-가~나-수정.gpx', names), { name: names[0], how: 'similar' });
+  assert.equal(matchGpxName('코스-D1-선택-가~나.gpx', names).how, 'none'); // 기본 → 선택
+  assert.equal(matchGpxName('day1.gpx', ['day10.gpx']).how, 'none'); // 짧은 이름은 품는지 보지 않음
+  assert.equal(matchGpxName('코스-D1-기본.gpx', ['코스-D1-기본-가.gpx', '코스-D1-기본-나.gpx']).how, 'ambiguous');
+  // 비슷한 이름은 트랙이 그날 판정 좌표의 절반 넘게를 300m 안으로 지나야 쓴다
+  const day = (coords) => ({ steps: coords.map((c) => ({ judgeCoord: c })) });
+  const on = (d) => pointAt(track, d);
+  const off = { lat: 36, lng: 140 };
+  assert.equal(trackFitsDay(day([on(1000), on(5000), off]), track), true);
+  assert.equal(trackFitsDay(day([on(1000), off]), track), false);
+  assert.equal(trackFitsDay(day([]), track), true);
 });
 
 test('걷기: 도착 한계 판정과 해 지는 시각', () => {

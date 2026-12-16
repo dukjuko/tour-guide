@@ -12,6 +12,20 @@ function section(title, ...children) {
 
 const list = (items) => (items.length ? el('ul', {}, items.map((t) => el('li', {}, t))) : null);
 
+// 사진이 없는 장소 (2026-12-16 덕주 요청, 일반·걷기 여행 모두): 사진 자리에 구글맵 링크를 둬 구글맵에서 사진을 보게 한다.
+// 구글맵 사진은 앱에 가져오지 않는다 (2026-12-11 사진 출처 결정). 구글맵 검색어가 있으면 그 검색어, 없으면 판정 좌표(없으면 첫 좌표) 위치.
+function photoMapLinks(step) {
+  const coord = step.judgeCoord ?? step.coords[0] ?? null;
+  const link = (href, label) => el('a', { class: 'button secondary', href, target: '_blank', rel: 'noopener', 'data-test': 'photo-map-link' }, label);
+  const links = step.mapSearches.length
+    ? step.mapSearches.map((q) => link(mapSearchUrl(q.query), q.label ? `구글맵에서 사진 보기: ${q.label}` : '구글맵에서 사진 보기'))
+    : coord ? [link(mapSearchUrl(`${coord.lat},${coord.lng}`), '구글맵에서 이 위치 보기')] : [];
+  if (!links.length) return null;
+  return section('사진', el('p', { class: 'muted' }, step.mapSearches.length
+    ? '앱에 넣은 사진이 없어요. 구글맵에서 이 장소의 사진을 찾아보세요.'
+    : '앱에 넣은 사진이 없어요. 구글맵에서 이 위치의 사진이나 거리뷰를 찾아보세요.'), links);
+}
+
 const row = (label, value) => (value ? el('div', { class: 'row' }, el('span', { class: 'muted' }, label), el('span', {}, value)) : null);
 
 export function stepScreen(ctx, stepId) {
@@ -45,6 +59,6 @@ export function stepScreen(ctx, stepId) {
     step.photos.length ? section('사진', step.photos.map((p) =>
       el('figure', {},
         el('img', { src: p.url, alt: p.caption, loading: 'lazy' }),
-        el('figcaption', {}, p.caption, ' · ', el('a', { href: p.page, target: '_blank', rel: 'noopener' }, p.credit))))) : null,
+        el('figcaption', {}, p.caption, ' · ', el('a', { href: p.page, target: '_blank', rel: 'noopener' }, p.credit))))) : photoMapLinks(step),
   ];
 }
