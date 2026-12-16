@@ -141,6 +141,7 @@ const remote = remoteController({
     return trip;
   },
   loadGpx: (files) => actions.walk.loadGpx(files),
+  splitGpx: (files) => actions.walk.splitGpx(files),
   render: () => render(),
   settingsOpen: () => parseRoute().name === 'settings',
 });

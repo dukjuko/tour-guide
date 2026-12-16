@@ -125,6 +125,40 @@ export function walkActions(get, ui, done) {
       if (loc) record(trip, loc, now, tz, true);
       done();
     },
+    /**
+     * 드라이브에서 받으려는 GPX(files: [{name, id, updated}])를 다시 받을 것(fetch)과 폰에 이미 같은 것이 있는 것(kept)으로 나눈다 (2026-12-16 덕주 결정).
+     * 진행용 파일의 GPX 이름 하나에 맞는 파일이 하나뿐이고, 그 이름으로 저장된 GPX가 같은 드라이브 파일·같은 고친 시각에서 받은 것이면 kept.
+     * 비슷한 이름은 지금 진행용 파일의 그날 장소도 트랙이 지나야 kept. 그 밖에는 전처럼 모두 받는다.
+     */
+    splitGpx(files) {
+      const { trip } = get();
+      const days = walkDays(trip);
+      const names = days.map((d) => d.walk.gpx);
+      const groups = new Map(); // GPX 이름 → [{file, m}]
+      const fetch = [];
+      for (const file of files) {
+        const m = matchGpxName(file.name, names);
+        if (m.how === 'none' || m.how === 'ambiguous') {
+          fetch.push(file); // 받아서 loadGpx가 이유를 알린다 (전과 같음)
+          continue;
+        }
+        if (!groups.has(m.name)) groups.set(m.name, []);
+        groups.get(m.name).push({ file, m });
+      }
+      const kept = [];
+      for (const [name, list] of groups) {
+        const only = list.length === 1 ? list[0] : null;
+        const src = only && store.gpxSource(name);
+        let same = Boolean(src && src.id === only.file.id && src.updated === only.file.updated);
+        if (same && only.m.how === 'similar') {
+          const track = store.loadTrack(name);
+          same = Boolean(track) && days.filter((d) => d.walk.gpx === name).every((d) => trackFitsDay(d, track));
+        }
+        if (same) kept.push(only.file);
+        else fetch.push(...list.map((x) => x.file));
+      }
+      return { fetch, kept };
+    },
     async loadGpx(files) {
       const { trip } = get();
       const days = walkDays(trip);
@@ -164,11 +198,11 @@ export function walkActions(get, ui, done) {
           Object.assign(entry.result, { ok: false, message: `같은 날짜에 "${prev.file.name}"을 먼저 골라 이 파일은 저장하지 않았어요.` });
         }
       }
-      for (const { m, points, track, result } of picked.values()) {
+      for (const { file, m, points, track, result } of picked.values()) {
         const size = `${(track.length / 1000).toFixed(1)}km, 점 ${points.length}개`;
         try {
           // 진행용 파일의 GPX 이름으로 저장한다 (그날 트랙을 그 이름으로 찾음)
-          store.saveGpx(m.name, points, new Date().toISOString());
+          store.saveGpx(m.name, points, new Date().toISOString(), file.src ?? null);
           result.message = m.how === 'exact' ? `불러옴 (${size})` : `이름이 조금 달라 ${dayText(m.name)} GPX "${m.name}"로 불러옴 (${size})`;
         } catch {
           Object.assign(result, { ok: false, message: '폰 저장 공간이 모자라 저장하지 못했어요.' });

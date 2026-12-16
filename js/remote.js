@@ -6,6 +6,9 @@ import { matchGpxName } from './walk.js';
 
 const LINK_KEY = 'tour-guide.link'; // {url, key, savedAt}
 const REMOTE_KEY = 'tour-guide.remote'; // {trips, checkedAt, error, errorMessage, lost: {name} | null, follow: {tripId, title, fileId, name, updated, gpx: {GPX 파일 번호: 고친 시각} | null, gpxNames: [진행용 파일의 GPX 이름] | null} | null}
+// 드라이브에서 받은 진행용 파일 글. 같은 파일(같은 드라이브 번호·같은 고친 시각)을 다시 고르면 받지 않고 이것을 쓴다 (2026-12-16 덕주 결정).
+// 지금 여행 목록에 있는 파일만 남긴다. GPX는 걷기 칸 저장(tour-guide.gpx)에 받은 곳을 함께 적는다 (js/walk-store.js).
+const COPIES_KEY = 'tour-guide.remote-files'; // {[드라이브 파일 번호]: {updated, name, text}}
 export const CHECK_EVERY_MS = 30 * 60 * 1000; // 여행 목록을 다시 확인하는 간격 (앱을 열어 둔 동안, 화면이 다시 보일 때)
 const TIMEOUT_MS = 30000;
 const EXEC_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
@@ -50,10 +53,31 @@ export const loadLink = () => read(LINK_KEY);
 export function saveLink(link) {
   localStorage.setItem(LINK_KEY, JSON.stringify({ url: link.url, key: link.key, savedAt: new Date().toISOString() }));
 }
-/** 연결을 지운다. 이미 불러온 진행용 파일과 GPX는 그대로 남는다. */
+/** 연결을 지운다. 이미 불러온 진행용 파일과 GPX는 그대로 남는다 (받아 둔 다른 여행의 진행용 파일 글은 지운다). */
 export function forgetLink() {
   localStorage.removeItem(LINK_KEY);
   localStorage.removeItem(REMOTE_KEY);
+  localStorage.removeItem(COPIES_KEY);
+}
+
+/** 목록의 파일({id, updated})과 같은 것을 받아 둔 적이 있으면 {updated, name, text}, 없으면 null. */
+export function loadCopy(file) {
+  const c = read(COPIES_KEY)?.[file?.id];
+  return c && c.updated === file.updated && typeof c.text === 'string' ? c : null;
+}
+
+/** 받아 둔 글 중 여행 목록(trips)의 진행용 파일이 아닌 것을 지우고, copy({id, updated, name, text})가 있으면 더한다. 저장 공간이 모자라면 남기지 않는다. */
+export function keepCopies(trips, copy = null) {
+  const ids = new Set((trips ?? []).map((t) => t.file?.id));
+  const all = Object.fromEntries(Object.entries(read(COPIES_KEY) ?? {}).filter(([id]) => ids.has(id)));
+  if (copy && ids.has(copy.id)) all[copy.id] = { updated: copy.updated, name: copy.name, text: copy.text };
+  try {
+    localStorage.setItem(COPIES_KEY, JSON.stringify(all));
+  } catch {
+    try {
+      localStorage.removeItem(COPIES_KEY); // 다음에 다시 받으면 된다
+    } catch { /* 그대로 둔다 */ }
+  }
 }
 
 export const loadRemote = () => read(REMOTE_KEY) ?? { trips: null, checkedAt: null, follow: null };
