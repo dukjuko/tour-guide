@@ -166,6 +166,7 @@ export function walkActions(get, ui, done) {
       }
       ui.gpxResult = results;
       done();
+      return results; // 드라이브에서 받기가 저장한 GPX 수를 결과 한 줄에 쓴다
     },
   };
 }

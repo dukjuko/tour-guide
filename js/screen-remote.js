@@ -38,8 +38,10 @@ function tripRow(ctx, t, shared) {
   const current = f?.tripId === t.id;
   const newer = current && ctx.remote.newer;
   const busy = Boolean(ctx.remote.ui.busy);
-  const button = el('button', { type: 'button', class: 'small', disabled: busy || (current && !newer), onclick: () => ctx.actions.remote.pick(t.id) },
-    current ? (newer ? '새로 받기' : '받음') : '받기');
+  // 받는 동안 그 줄의 버튼은 "받는 중…", 모든 버튼은 끝날 때까지 못 누른다 (2026-12-16 덕주 요청)
+  const label = ctx.remote.ui.pickId === t.id ? '받는 중…' : current ? (newer ? '새로 받기' : '받음') : '받기';
+  const button = el('button', { type: 'button', class: 'small', 'data-test': 'remote-pick', disabled: busy || (current && !newer), onclick: () => ctx.actions.remote.pick(t.id) },
+    label);
   return el('li', { class: current ? 'remote-trip current' : 'remote-trip', 'data-test': 'remote-trip' },
     el('div', {},
       el('div', { class: 'remote-trip-name' }, shared ? `${t.folder} · ${t.title}` : t.folder),
@@ -78,7 +80,8 @@ function connectForm(ctx) {
 /** 설정 화면의 "드라이브에서 받기" 칸 */
 export function remoteSection(ctx) {
   const r = ctx.remote;
-  const msg = r.ui.message ? el('p', { class: r.ui.message.tone, 'data-test': 'remote-message' }, r.ui.message.text) : null;
+  // 결과 한 줄. 'done'은 받기·확인이 끝났다는 글 (흐린 글씨보다 눈에 띄게)
+  const msg = r.ui.message ? el('p', { class: r.ui.message.tone === 'done' ? 'remote-done' : r.ui.message.tone, 'data-test': 'remote-message' }, r.ui.message.text) : null;
   if (!r.link) {
     return el('section', { class: 'card', 'data-test': 'remote' },
       el('h2', {}, '드라이브에서 받기'),
@@ -90,17 +93,17 @@ export function remoteSection(ctx) {
   const busy = r.ui.busy === 'check';
   return el('section', { class: 'card', 'data-test': 'remote' },
     el('h2', {}, '드라이브에서 받기'),
-    msg,
     remote.error && !r.ui.message ? el('p', { class: 'warn' }, (ERROR_LINE[remote.error] ?? ERROR_LINE.server) + (remote.errorMessage ? ` (${remote.errorMessage})` : '')) : null,
     remote.lost ? el('p', { class: 'warn', 'data-test': 'remote-lost-line' }, `따라가던 진행용 파일(${remote.lost.name})이 드라이브 목록에서 빠져 새 판을 알려 줄 수 없어요. 파일 이름이 "진행용-이름-N판.md" 규칙에 맞는지 보고, 아래 목록에서 다시 골라 주세요.`) : null,
     trips === null ? el('p', { class: 'muted' }, busy ? '여행 목록을 받는 중…' : '아직 여행 목록을 받지 못했어요.')
       : trips.length ? el('ul', { class: 'remote-trips' }, trips.map((t) => tripRow(ctx, t, trips.filter((x) => x.folder === t.folder).length > 1)))
         : el('p', { class: 'muted' }, '드라이브에 받을 수 있는 진행용 파일이 없어요.'),
+    msg, // 누른 버튼(여행 목록, 지금 확인) 가까이에 둔다
     remote.follow ? el('p', { class: 'muted small', 'data-test': 'remote-follow' }, `지금 따라가는 여행: ${remote.follow.name}. 새 판이 나오면 맨 위에 알려 줘요.`)
       : trips?.length ? el('p', { class: 'muted small' }, '받을 여행을 고르세요. 직접 고른 파일을 쓰는 동안에는 새 판을 알려 주지 않아요.') : null,
     el('p', { class: 'muted small' }, remote.checkedAt ? `마지막 확인 ${when(remote.checkedAt)} (앱을 열어 둔 동안 30분마다)` : ''),
     el('div', { class: 'inline' },
-      el('button', { type: 'button', class: 'small', disabled: Boolean(r.ui.busy), 'data-test': 'remote-check', onclick: () => ctx.actions.remote.check() }, '지금 확인'),
+      el('button', { type: 'button', class: 'small', disabled: Boolean(r.ui.busy), 'data-test': 'remote-check', onclick: () => ctx.actions.remote.check() }, busy ? '확인 중…' : '지금 확인'),
       el('button', { type: 'button', class: 'small', 'data-test': 'remote-qr-toggle', onclick: () => ctx.actions.remote.toggleQr() }, r.ui.showQr ? 'QR 닫기' : '다른 폰 연결 QR 보이기')),
     r.ui.showQr ? el('div', { class: 'remote-qr-box' },
       qrCanvas(linkUrl(location.href, r.link)),
