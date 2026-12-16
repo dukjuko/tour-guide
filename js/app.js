@@ -22,7 +22,8 @@ const DEFAULT_TZ = 'Asia/Tokyo';
 const REFRESH_MS = 30000;
 
 // realLocation: null(아직 안 받음) | {error: 'unavailable'|'denied'} | {lat, lng, accuracy, at}
-const state = { saved: loadSaved(), rejected: null, inspect: loadInspect(), realLocation: null, locating: false, updateReady: false };
+const stored = loadSaved();
+const state = { saved: stored.saved, rejected: stored.broken, inspect: loadInspect(), realLocation: null, locating: false, updateReady: false };
 // 걷기 여행 파일에서만 쓰는 화면 상태 (js/walk-app.js): 막 불러왔다는 알림, GPX 불러오기 결과
 const walkUi = { justLoaded: false, gpxResult: null };
 
@@ -66,14 +67,18 @@ function requestLocation({ fresh = false } = {}) {
   );
 }
 
+// 폰에 저장된 진행용 파일을 다시 해석한다. 돌려줌: {saved, broken}
+// broken: 저장돼 있지만 이 앱 버전에서 형식 오류가 나는 파일 (앱을 바꾼 뒤 규칙이 달라진 경우).
+// 예전에는 조용히 "파일 없음"이 되었다. 이제 홈과 설정에 이유를 보여준다 (2026-12-16 정합성 검토). 저장된 글은 지우지 않는다.
 function loadSaved() {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (!stored) return null;
+    if (!stored) return { saved: null, broken: null };
     const trip = parseTrip(stored.text);
-    return trip.errors.length ? null : { ...stored, trip };
+    if (trip.errors.length) return { saved: null, broken: { name: stored.name, trip, stored: true } };
+    return { saved: { ...stored, trip }, broken: null };
   } catch {
-    return null;
+    return { saved: null, broken: null };
   }
 }
 

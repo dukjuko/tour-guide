@@ -20,7 +20,9 @@ function fileSection(ctx) {
   return [
     rejected ? el('section', { class: 'card', 'data-test': 'errors' },
       el('h2', { class: 'error' }, `형식 오류 ${rejected.trip.errors.length}개`),
-      el('p', { class: 'muted' }, `"${rejected.name}"을 불러오지 않았어요. ${saved ? '앞서 불러온 파일을 그대로 써요.' : ''}`),
+      el('p', { class: 'muted' }, rejected.stored
+        ? `폰에 저장된 "${rejected.name}"을 이 앱 버전에서 읽을 수 없어요. 진행용 파일 새 판을 불러오세요.`
+        : `"${rejected.name}"을 불러오지 않았어요. ${saved ? '앞서 불러온 파일을 그대로 써요.' : ''}`),
       el('ol', { class: 'errors' }, rejected.trip.errors.map((e) => el('li', {}, el('span', { class: 'line' }, `${e.line}번째 줄`), e.message)))) : null,
     // 불러온 파일에서 건너뛴 줄 (모르는 키, 2026-12-16). 다시 열어도 보이도록 저장된 파일의 해석 결과로 그린다.
     saved?.trip.warnings?.length ? el('section', { class: 'card', 'data-test': 'warnings' },
@@ -91,7 +93,7 @@ function aboutSection(ctx) {
     el('h2', {}, '앱'),
     el('dl', {},
       el('dt', {}, '버전'), el('dd', { 'data-test': 'app-version' }, ctx.appVersion)),
-    el('p', { class: 'muted small' }, '가족 폰끼리 버전과 진행용 파일의 가공 시각이 같은지 확인하세요. 지도 © OpenStreetMap contributors, Leaflet(BSD-2).'));
+    el('p', { class: 'muted small' }, '가족 폰끼리 버전과 진행용 파일의 가공 시각이 같은지 확인하세요. 지도 © OpenStreetMap contributors, 바탕 지도 OpenFreeMap·OpenMapTiles, Leaflet(BSD-2), MapLibre GL JS(BSD-3).'));
 }
 
 export function settingsScreen(ctx) {

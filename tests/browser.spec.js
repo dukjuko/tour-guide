@@ -193,6 +193,23 @@ test('틀린 파일은 줄 번호와 함께 오류를 보여주고 앞 파일을
   await page.context().close();
 });
 
+test('폰에 저장된 파일이 이 앱 버전에서 형식 오류가 나면 "파일 없음" 대신 이유를 보여준다 (2026-12-16)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  const broken = (await readFile(SAMPLE, 'utf8')).replace('- 할 일: 산책', '할 일: 산책');
+  // 예전 앱 버전에서 불러와 저장된 파일이 새 버전 규칙에 안 맞는 경우를 흉내 낸다
+  await page.evaluate((text) => localStorage.setItem('tour-guide.trip', JSON.stringify({ text, name: 'old.md', loadedAt: new Date().toISOString() })), broken);
+  await page.reload();
+  assert.match(await text(page, '[data-test=saved-broken]'), /저장된 진행용 파일을 읽을 수 없어요[\s\S]*old\.md[\s\S]*형식 오류 1개/);
+  await page.goto(`${base}#settings`);
+  assert.match(await text(page, '[data-test=errors]'), /폰에 저장된 "old\.md"을 이 앱 버전에서 읽을 수 없어요[\s\S]*47번째 줄/);
+  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('tour-guide.trip'))).name, 'old.md'); // 저장된 글은 지우지 않는다
+  // 새 파일을 불러오면 오류 안내가 사라지고 그 파일을 쓴다
+  await page.setInputFiles('input[type=file]', SAMPLE);
+  await page.locator('[data-test=saved]').waitFor();
+  assert.equal(await page.locator('[data-test=errors]').count(), 0);
+  await page.context().close();
+});
+
 test('모르는 키가 있는 파일은 그 줄만 건너뛰고 불러와 경고를 보여준다 (2026-12-16)', async () => {
   const page = await openAt('2030-01-01T09:30');
   await loadSample(page);

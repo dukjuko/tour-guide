@@ -206,7 +206,7 @@ export function showAll() {
   fitTo(view.options.points.map((p) => [p.lat, p.lng]));
 }
 
-// "지금 단계로": 지금 단계, 다음 단계, 내 위치가 보이게
+// "지금 단계로": 지금 단계(좌표가 없으면 다음 단계)와 가까이 있는 내 위치가 보이게 (screen-map.js focus)
 export function showFocus() {
   fitTo((view.options.focus ?? []).map((p) => [p.lat, p.lng]));
 }
