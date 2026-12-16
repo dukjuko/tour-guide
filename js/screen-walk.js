@@ -1,0 +1,142 @@
+// 걷기 여행 화면 조각 (2026-12-16 덕주 결정): 홈의 걷기 카드, 단계 상세의 도착 한계, 설정의 걷기 여행 칸.
+// app.js가 걷기 여행 파일(머리말 "모드: 걷기")일 때만 ctx.walk를 채운다. 일반 여행 파일에서는 ctx.walk가 null이라 여기 함수는 모두 null을 돌려준다.
+import { el } from './dom.js';
+import { localParts, formatMinutes } from './progress.js';
+import { MAX_ACCURACY_M, MIN_SPEED_BASIS } from './walk.js';
+
+const km = (m) => `${(m / 1000).toFixed(1)}km`;
+const kmh = (v) => `${v.toFixed(1)}km/h`;
+// 표시 시각은 분 단위로 반올림한다 (localParts는 초를 버린다)
+const hm = (epoch, tz) => localParts(epoch + 30000, tz).time;
+
+const STATUS = {
+  ok: { text: (l) => `여유 ${formatMinutes(l.slackMin)}`, cls: 'walk-ok' },
+  tight: { text: () => '빠듯해요: 빠른 속도로 걸어야 맞춰요', cls: 'walk-tight' },
+  miss: { text: () => '지금 속도로는 못 맞춰요', cls: 'walk-miss' },
+  passed: { text: () => '한계 시각이 지났어요', cls: 'walk-miss' },
+};
+
+function speedLine(info) {
+  const { actual, plan } = info.speed;
+  if (actual) return `속도 ${kmh(actual.kmh)} (오늘 ${km(actual.meters)}·${formatMinutes(Math.round(actual.minutes))} 걸은 평균, 쉰 시간 포함)`;
+  return `속도 계획값 ${plan.slow}~${plan.fast}km/h (오늘 ${km(MIN_SPEED_BASIS.meters)}·${MIN_SPEED_BASIS.minutes}분 넘게 걸으면 실제 속도로 바꿔요)`;
+}
+
+// 빠른·느린 속도의 도착 예상이 같은 분이면 하나만 적는다 (실제 속도가 계획보다 느리면 둘이 같다)
+function etaRange(fast, slow, tz) {
+  const a = hm(fast, tz);
+  const b = hm(slow, tz);
+  return a === b ? a : `${a}~${b}`;
+}
+
+function limitBlock(info, tz) {
+  const l = info.limit;
+  if (!l) return el('div', { class: 'muted', 'data-test': 'walk-limit' }, '남은 도착 한계가 없어요.');
+  const st = STATUS[l.status];
+  return el('div', { class: `walk-limit ${st.cls}`, 'data-test': 'walk-limit', 'data-status': l.status },
+    el('div', { class: 'walk-limit-head' }, `${l.time}까지 ${l.step.title}`),
+    el('div', { class: 'muted' }, l.label),
+    el('div', { class: 'walk-status' }, st.text(l)),
+    l.status !== 'passed' ? el('div', {}, `남은 ${km(l.remaining)} · 도착 예상 ${etaRange(l.etaFast, l.etaSlow, tz)}`) : null,
+    l.status === 'ok' ? el('div', { class: 'muted' }, `느린 속도로도 ${hm(l.leaveBy, tz)}까지 걷기 시작하면 맞춰요`) : null,
+    l.fallback && l.status !== 'ok' ? el('div', { class: 'walk-fallback' }, `못 맞추면: ${l.fallback}`) : null);
+}
+
+function sunBlock(info, tz) {
+  const s = info.sun;
+  if (s.sunset === null) return null;
+  return el('div', { class: 'walk-sun', 'data-test': 'walk-sun' },
+    el('div', {}, `해 지는 시각 ${hm(s.sunset, tz)} · 어두워짐 ${s.civilDusk !== null ? hm(s.civilDusk, tz) : '-'} (트랙 끝 지점)`),
+    s.leftAtSunset > 30 ? el('div', { class: 'muted' }, `느린 속도면 해 질 때 ${km(s.leftAtSunset)} 남아요`) : null,
+    s.darkAtEnd ? el('div', { class: 'warn' }, `느린 속도면 어두워진 뒤(${hm(s.endSlow, tz)}) 끝 지점에 닿아요`) : null);
+}
+
+function positionLine(ctx, info, tz) {
+  const last = info.last;
+  const lines = [];
+  if (info.pos) lines.push(`트랙 위 위치 ${hm(info.pos.t, tz)}에 기록 (오늘 ${ctx.walk.fixCount}번)`);
+  else lines.push('오늘 위치 기록이 아직 없어 출발점 기준으로 계산했어요.');
+  if (last && !last.ok && last.reason === 'accuracy') lines.push(`지금 위치는 오차가 커서 쓰지 않았어요 (${MAX_ACCURACY_M}m 이하만 써요).`);
+  if (last && !last.ok && last.reason === 'offTrack') lines.push(`지금 위치가 트랙에서 ${last.off === null ? '멀리' : `${Math.round(last.off)}m`} 떨어져 있어 쓰지 않았어요.`);
+  return el('div', { class: 'muted small', 'data-test': 'walk-position' }, lines.join(' '));
+}
+
+/** 홈 화면 걷기 카드. 걷기 여행이 아니거나 오늘 GPX가 없는 날이면 null. */
+export function walkCard(ctx) {
+  const info = ctx.walk?.enabled ? ctx.walk.info : null;
+  if (!info) return null;
+  if (info.missing) {
+    return el('a', { class: 'card walk-card', href: '#settings', 'data-test': 'walk' },
+      el('div', { class: 'card-label' }, '걷기'),
+      el('p', {}, `오늘 GPX "${info.missing}"을 아직 불러오지 않았어요.`),
+      el('p', { class: 'muted' }, '설정에서 불러오면 남은 거리와 도착 한계를 계산해요.'));
+  }
+  const { tz } = ctx;
+  return el('section', { class: 'card walk-card', 'data-test': 'walk' },
+    el('div', { class: 'card-label' }, '걷기'),
+    el('div', { class: 'walk-distance', 'data-test': 'walk-distance' }, `걸은 거리 ${km(info.walked)} · 남은 ${km(info.toEnd)} / 전체 ${km(info.total)}`),
+    el('div', { class: 'muted small' }, speedLine(info)),
+    limitBlock(info, tz),
+    sunBlock(info, tz),
+    positionLine(ctx, info, tz));
+}
+
+/** 단계 상세의 도착 한계 (걷기 여행 파일에서만 step.walk가 있다). */
+export function stepWalkBox(step) {
+  if (!step.walk?.limit) return null;
+  return el('div', { class: 'tag', 'data-test': 'step-walk-limit' }, `도착 한계 ${step.walk.limit.time} (${step.walk.limit.label})`,
+    step.walk.fallback ? el('div', { class: 'muted' }, `못 맞추면: ${step.walk.fallback}`) : null);
+}
+
+/** 설정 화면의 걷기 여행 칸. 걷기 여행 파일이 아니면 null. */
+export function walkSettings(ctx) {
+  const w = ctx.walk;
+  if (!w) return null;
+  const { actions } = ctx;
+  const input = el('input', { type: 'file', accept: '.gpx,application/gpx+xml', multiple: true, 'data-test': 'gpx-input', onchange: (ev) => {
+    const files = [...ev.target.files];
+    if (files.length) actions.walk.loadGpx(files);
+  } });
+  return [
+    w.justLoaded ? el('section', { class: 'card walk-notice', 'data-test': 'walk-notice' },
+      el('h2', {}, '걷기 여행 파일이에요'),
+      el('p', {}, '홈 화면에 걷기 카드(남은 거리, 도착 한계, 해 지는 시각)가 보여요. 아래에서 날짜별 GPX를 불러오세요.'),
+      el('p', { class: 'muted' }, '이 폰에서만 일반 화면으로 보려면 아래 "일반 화면으로 보기"를 누르세요.')) : null,
+    w.gpxResult ? el('section', { class: 'card', 'data-test': 'gpx-result' },
+      el('h2', {}, 'GPX 불러오기 결과'),
+      el('ul', {}, w.gpxResult.map((r) => el('li', { class: r.ok ? '' : 'warn' }, `${r.name}: ${r.message}`)))) : null,
+    el('section', { class: 'card', 'data-test': 'walk-settings' },
+      el('h2', {}, '걷기 여행'),
+      el('p', {}, w.enabled ? '이 폰은 걷기 화면으로 보고 있어요.' : '이 폰은 일반 화면으로 보고 있어요 (진행용 파일은 걷기 여행).'),
+      el('button', { type: 'button', class: 'small', 'data-test': 'walk-mode-toggle', onclick: () => actions.walk.setMode(w.enabled ? '일반' : null) },
+        w.enabled ? '일반 화면으로 보기' : '걷기 화면으로 보기'),
+      el('h3', {}, '날짜별 GPX'),
+      el('ul', { 'data-test': 'gpx-list' }, w.days.map((d) => el('li', { class: d.length === null ? 'warn' : '' },
+        `${d.number}일차 ${d.gpx}: ${d.length === null ? '아직 안 불러옴' : `불러옴 (${km(d.length)})`}`))),
+      el('label', { class: 'button' }, 'GPX 불러오기 (여러 개 가능)', input),
+      el('p', { class: 'muted small' }, '구글 드라이브의 GPX를 폰에 내려받은 뒤 고르세요. 파일 이름이 진행용 파일의 "GPX"와 같아야 해요.'),
+      el('h3', {}, '오늘 위치 기록'),
+      el('p', { class: 'muted' }, `${w.inspectLog ? '점검 모드 기록' : '기록'} ${w.fixCount}개. 앱을 열 때 받은 위치만 남아요 (계속 추적하지 않음). 날짜가 바뀌면 새로 시작해요.`),
+      el('button', { type: 'button', class: 'small', 'data-test': 'walk-clear-log', onclick: () => actions.walk.clearLog() }, w.inspectLog ? '점검 기록 지우기' : '오늘 기록 지우기')),
+  ];
+}
+
+/** 점검 모드 "걷기 트랙 위 지점" 조절 칸. */
+export function walkInspectControls(ctx) {
+  const w = ctx.walk;
+  const loc = ctx.inspect.location;
+  if (!w || loc.mode !== 'track') return null;
+  const { actions } = ctx;
+  const dayPick = el('select', { 'data-test': 'inspect-track-day', onchange: (ev) => actions.updateInspect((i) => { i.location.trackDay = Number(ev.target.value); }) },
+    w.days.map((d) => el('option', { value: d.number, selected: d.number === w.trackDay }, `${d.number}일차 ${d.gpx}`)));
+  const num = (key, label, value) => el('label', { class: 'field' }, label,
+    el('input', { type: 'number', inputmode: 'decimal', step: 'any', value, 'data-test': `inspect-${key}`,
+      onchange: (ev) => actions.updateInspect((i) => { i.location[key] = Number(ev.target.value) || 0; }) }));
+  return [
+    dayPick,
+    el('div', { class: 'inline' }, num('trackKm', '트랙 위 거리 (km)', loc.trackKm ?? 0), num('accuracy', '위치 정확도 (m)', loc.accuracy)),
+    w.trackSim ? null : el('p', { class: 'warn' }, '이 날짜의 GPX를 아직 불러오지 않았어요.'),
+    el('button', { type: 'button', class: 'small', 'data-test': 'walk-record', disabled: !w.trackSim, onclick: () => actions.walk.recordSimulated() }, '이 지점을 위치 기록에 넣기'),
+    el('p', { class: 'muted' }, '점검 모드의 위치 기록은 실제 기록과 따로 저장돼요. 시각을 바꿔 가며 여러 번 넣으면 실제 속도 계산도 볼 수 있어요.'),
+  ];
+}

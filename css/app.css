@@ -341,3 +341,20 @@ select, input[type=date], input[type=time], input[type=number] { border-radius: 
 .step-time.none { font-size: 14px; }
 .booking-list li.past, .booking-list li.undated { color: var(--muted); }
 .booking-list li.past .booking-left, .booking-list li.undated .booking-left { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px rgba(255, 236, 214, 0.16); }
+
+/* 걷기 여행 (js/screen-walk.js). 걷기 여행 파일에서만 쓰는 클래스다. */
+.walk-card { outline: 2px solid #6fb7ff; }
+.walk-card .card-label { color: #6fb7ff; }
+.walk-distance { font-size: 20px; font-weight: 700; margin: 4px 0; }
+.walk-limit { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--line); }
+.walk-limit-head { font-weight: 700; }
+.walk-status { font-weight: 700; margin: 4px 0; }
+.walk-ok { border-color: #1f6f43; }
+.walk-ok .walk-status { color: #7ee2a8; }
+.walk-tight { border-color: var(--warn); }
+.walk-tight .walk-status { color: var(--warn); }
+.walk-miss { border-color: var(--error); }
+.walk-miss .walk-status { color: var(--error); }
+.walk-fallback { margin-top: 6px; }
+.walk-sun { margin-top: 10px; }
+.walk-notice { outline: 2px solid #6fb7ff; }

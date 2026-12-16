@@ -16,6 +16,15 @@ const STEP_KEYS = {
   '개찰구': { multi: true }, '출구': { multi: true },
 };
 
+// 걷기 모드 키 (2026-12-16 덕주 결정, docs/format.md "걷기 여행"). 머리말에 "모드: 걷기"가 있을 때만 읽는다.
+// 일반 여행 파일에서는 이 키들이 지금처럼 날짜 메모(날짜 목록)나 건너뛴 줄(단계)이 된다.
+const MODES = ['일반', '걷기'];
+const WALK_DAY_KEYS = ['GPX', '걷는 속도', '걷지 않는 구간'];
+const WALK_STEP_KEYS = { '도착 한계': {}, '못 맞추면': {}, '트랙 거리': {} };
+const RE_SPEED = /^(\d+(?:\.\d+)?)(?:\s*~\s*(\d+(?:\.\d+)?))?\s*km\/h$/;
+const RE_GAP = /^(\d+(?:\.\d+)?)\s*km\s*~\s*(\d+(?:\.\d+)?)\s*km(?:\s*\((.+)\))?$/;
+const RE_KM = /^(\d+(?:\.\d+)?)\s*km$/;
+
 // 역 번호 (2026-12-15): "- 역 (탐): JY07 #9acd32 닛포리 (日暮里)". 갈아탐은 "JY05 #9acd32 우에노 → G16 #ff9500 우에노"
 // (내리는 노선 → 타는 노선). 두 노선이 같은 번호·색이면 하나만 적어도 된다.
 const STATION_ROLES = ['탐', '갈아탐', '내림'];
@@ -48,6 +57,7 @@ export function parseTrip(text) {
   const trip = { meta: {}, common: [], lodging: [], bookings: [], days: [], errors, warnings };
 
   let i = parseFrontMatter(lines, trip, err);
+  const walking = trip.meta['모드'] === '걷기';
   let section = null; // 'common' | 'day'
   let commonPart = null;
   let day = null;
@@ -123,14 +133,15 @@ export function parseTrip(text) {
     if (section !== 'day') { err(n, '목록이 공통 정보나 날짜 제목 아래에 있지 않습니다.'); continue; }
 
     if (!step) {
-      readDayItem(line, n, day);
+      readDayItem(line, n, day, walking, err);
       continue;
     }
-    listTarget = readStepItem(line, n, step, err, warn);
+    listTarget = readStepItem(line, n, step, err, warn, walking);
   }
   if (step) finishStep(step, err);
 
   checkTrip(trip, lines.length, err);
+  if (walking) checkWalk(trip, err);
   errors.sort((a, b) => a.line - b.line);
   warnings.sort((a, b) => a.line - b.line);
   return trip;
@@ -155,6 +166,9 @@ function parseFrontMatter(lines, trip, err) {
   }
   if (trip.meta['형식'] !== FORMAT_VERSION) {
     err(start + 2, `형식이 "${FORMAT_VERSION}"이 아닙니다. 지금 값: "${trip.meta['형식'] ?? '없음'}"`);
+  }
+  if (trip.meta['모드'] !== undefined && !MODES.includes(trip.meta['모드'])) {
+    err(start + 1, `모드는 ${MODES.map((m) => `"${m}"`).join(' 또는 ')}입니다. 지금 값: "${trip.meta['모드']}"`);
   }
   for (const key of ['여행', '가공', '시간대']) {
     if (!trip.meta[key]) err(start + 1, `머리말에 "${key}"가 없습니다.`);
@@ -186,11 +200,45 @@ function makeDay(m, n, trip, err) {
   return day;
 }
 
-function readDayItem(line, n, day) {
+function readDayItem(line, n, day, walking, err) {
   const m = line.match(RE_ITEM);
+  if (walking && m && !m[2] && WALK_DAY_KEYS.includes(m[1])) { readWalkDayItem(m[1], (m[3] ?? '').trim(), n, day, err); return; }
   if (m && m[1] === '요약' && !m[2]) { day.summary = (m[3] ?? '').trim(); return; }
   if (m && m[1] === '선택안') { day.options.push({ label: m[2] ?? '', text: (m[3] ?? '').trim(), line: n }); return; }
   day.notes.push(line.slice(2).trim());
+}
+
+// 걷기 여행의 날짜 키: GPX(파일 이름), 걷는 속도(계획), 걷지 않는 구간(트랙 위 거리, 여러 줄)
+function readWalkDayItem(key, value, n, day, err) {
+  day.walk ??= { gpx: null, speed: null, gaps: [], line: n };
+  if (key === 'GPX') {
+    if (day.walk.gpx) err(n, '"GPX"가 한 날짜에 두 번 있습니다.');
+    else if (!/\.gpx$/i.test(value) || /[\\/]/.test(value)) err(n, 'GPX에는 설정에서 불러올 GPX 파일 이름(".gpx"로 끝남)을 적습니다.');
+    else day.walk.gpx = value;
+  } else if (key === '걷는 속도') {
+    const s = value.match(RE_SPEED);
+    const slow = s && Number(s[1]);
+    const fast = s && Number(s[2] ?? s[1]);
+    if (day.walk.speed) err(n, '"걷는 속도"가 한 날짜에 두 번 있습니다.');
+    else if (!s || !(slow > 0) || fast < slow) err(n, '걷는 속도는 "3.3~3.6 km/h"처럼 느린 값~빠른 값으로 적습니다.');
+    else day.walk.speed = { slow, fast };
+  } else {
+    const g = value.match(RE_GAP);
+    if (!g || Number(g[2]) <= Number(g[1])) err(n, '걷지 않는 구간은 "12.0km~15.5km (버스)"처럼 트랙 위 거리로 적습니다.');
+    else day.walk.gaps.push({ from: Number(g[1]) * 1000, to: Number(g[2]) * 1000, label: g[3]?.trim() ?? null });
+  }
+}
+
+function checkWalk(trip, err) {
+  for (const day of trip.days) {
+    const w = day.walk;
+    if (w && !w.gpx) err(w.line, `${day.number}일차에 "걷는 속도"나 "걷지 않는 구간"이 있는데 "GPX"가 없습니다.`);
+    if (w?.gpx && !w.speed) err(w.line, `${day.number}일차에 "GPX"가 있는데 "걷는 속도"가 없습니다.`);
+    for (const s of day.steps) {
+      if (s.walk && !w?.gpx) err(s.line, `"${s.title}" 단계에 걷기 키가 있는데 ${day.number}일차에 "GPX"가 없습니다.`);
+      if (s.walk?.fallback && !s.walk.limit) err(s.line, `"${s.title}" 단계에 "못 맞추면"이 있는데 "도착 한계"가 없습니다.`);
+    }
+  }
 }
 
 function makeStep(line, n, day, err) {
@@ -212,13 +260,13 @@ function makeStep(line, n, day, err) {
 }
 
 // 단계 항목 한 줄을 읽는다. 하위 목록을 받을 배열을 돌려준다.
-function readStepItem(line, n, step, err, warn) {
+function readStepItem(line, n, step, err, warn, walking = false) {
   const m = line.match(RE_ITEM);
   if (!m) { err(n, '"- 키: 값" 형식이 아닙니다.'); return null; }
   const key = m[1].trim();
   const label = m[2] ?? null;
   const value = (m[3] ?? '').trim();
-  const spec = STEP_KEYS[key];
+  const spec = STEP_KEYS[key] ?? (walking ? WALK_STEP_KEYS[key] : undefined);
   // 모르는 키는 그 줄(과 밑의 하위 목록)만 건너뛰고 경고한다 (2026-12-16). 새 키를 쓴 진행용 파일도
   // 그 키를 읽는 앱이 배포되기 전에 불러올 수 있게 하려는 것이다. 오타("할일")도 경고로 보이므로 불러온 뒤 확인한다.
   if (!spec) { warn(n, `알 수 없는 키 "${key}"입니다. 이 줄은 건너뛰고 불러왔습니다 (앱이 아직 모르는 키이거나 키 이름이 틀림, format.md의 표).`); return []; }
@@ -283,6 +331,23 @@ function readStepItem(line, n, step, err, warn) {
       else step.mapSearches.push({ query: value, label });
       break;
     case '사진': readPhoto(value, n, step, err); break;
+    case '도착 한계': {
+      const d = value.match(/^(\d{1,2}:\d{2})\s*\((.+)\)$/);
+      const t = d && (d[1].length === 4 ? '0' + d[1] : d[1]);
+      if (!d || !RE_TIME.test(t)) err(n, '도착 한계는 "HH:MM (이 시각에 맞춰야 하는 것)" 형식이어야 합니다.');
+      else (step.walk ??= {}).limit = { time: t, label: d[2].trim() };
+      break;
+    }
+    case '못 맞추면':
+      if (!value) err(n, '못 맞추면에는 도착 한계를 못 맞출 때 할 일을 적습니다.');
+      else (step.walk ??= {}).fallback = value;
+      break;
+    case '트랙 거리': {
+      const k = value.match(RE_KM);
+      if (!k) err(n, '트랙 거리는 "12.5km"처럼 GPX 출발점부터의 거리로 적습니다.');
+      else (step.walk ??= {}).trackKm = Number(k[1]);
+      break;
+    }
     case '역': {
       if (!STATION_ROLES.includes(label)) { err(n, '역은 "- 역 (탐):", "- 역 (갈아탐):", "- 역 (내림):" 중 하나로 적습니다.'); break; }
       const parts = value.split('→').map((s) => s.trim());

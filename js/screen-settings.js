@@ -4,6 +4,10 @@ import { el } from './dom.js';
 import { zonedEpoch, localParts } from './progress.js';
 import { LOCATION_MODES, simulatedLocation } from './inspect.js';
 import { allSteps, dateTimeLabel } from './screen-parts.js';
+import { walkSettings, walkInspectControls } from './screen-walk.js';
+
+// 걷기 여행 파일에서만 점검 모드 위치 흉내에 "걷기 트랙 위 지점"을 더한다
+const WALK_LOCATION_MODE = { track: '걷기 트랙 위 지점' };
 
 function fileSection(ctx) {
   const { saved, rejected, actions, tz } = ctx;
@@ -57,13 +61,13 @@ function inspectSection(ctx) {
   const mode = el('select', { 'data-test': 'inspect-location-mode', onchange: (ev) => actions.updateInspect((i) => {
     i.location.mode = ev.target.value;
     if (i.location.mode === 'step' && !i.location.stepId) i.location.stepId = steps[0]?.id ?? null;
-  }) }, Object.entries(LOCATION_MODES).map(([k, v]) => el('option', { value: k, selected: k === loc.mode }, v)));
+  }) }, Object.entries(ctx.walk ? { ...LOCATION_MODES, ...WALK_LOCATION_MODE } : LOCATION_MODES).map(([k, v]) => el('option', { value: k, selected: k === loc.mode }, v)));
   const stepPick = el('select', { 'data-test': 'inspect-location-step', onchange: (ev) => actions.updateInspect((i) => { i.location.stepId = ev.target.value; }) },
     steps.map((s) => el('option', { value: s.id, selected: s.id === loc.stepId }, `${s.day}일차 ${s.time ?? ''} ${s.title}`)));
   const num = (key, label) => el('label', { class: 'field' }, label,
     el('input', { type: 'number', inputmode: 'numeric', value: loc[key], 'data-test': `inspect-${key}`,
       onchange: (ev) => actions.updateInspect((i) => { i.location[key] = Number(ev.target.value) || 0; }) }));
-  const sim = simulatedLocation(inspect, trip);
+  const sim = loc.mode === 'track' ? ctx.walk?.trackSim ?? null : simulatedLocation(inspect, trip);
 
   return el('section', { class: 'card', 'data-test': 'inspect' },
     el('h2', {}, '점검 모드'), toggle,
@@ -75,6 +79,7 @@ function inspectSection(ctx) {
     mode,
     loc.mode === 'step' ? [stepPick, el('div', { class: 'inline' }, num('north', '북쪽으로 (m)'), num('accuracy', '위치 정확도 (m)'))] : null,
     loc.mode === 'pick' ? [el('p', { class: 'muted' }, '지도 탭에서 지도를 누르면 그곳이 흉내 위치가 돼요.'), num('accuracy', '위치 정확도 (m)')] : null,
+    walkInspectControls(ctx),
     sim && !sim.error ? el('p', { class: 'muted' }, `흉내 위치: ${sim.lat.toFixed(6)}, ${sim.lng.toFixed(6)}`) : null,
     el('p', { class: 'muted' }, '흉내 위치를 쓰는 동안에는 실제 위치를 받지 않아요.'),
   );
@@ -89,5 +94,5 @@ function aboutSection(ctx) {
 }
 
 export function settingsScreen(ctx) {
-  return [fileSection(ctx), inspectSection(ctx), aboutSection(ctx)];
+  return [fileSection(ctx), walkSettings(ctx), inspectSection(ctx), aboutSection(ctx)];
 }

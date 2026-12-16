@@ -12,6 +12,7 @@ import { settingsScreen } from './screen-settings.js';
 import { mapScreen } from './screen-map.js';
 import { infoScreen } from './screen-info.js';
 import { forgetFit } from './map.js';
+import { walkContext, walkTrackLocation, recordRealLocation, afterTripLoaded, walkActions } from './walk-app.js';
 
 const STORAGE_KEY = 'tour-guide.trip';
 const PAUSE_KEY = 'tour-guide.paused'; // 오늘 일정 안내를 멈춘 날짜. 폰마다 따로, 다음 날에는 자동으로 풀림
@@ -20,11 +21,19 @@ const REFRESH_MS = 30000;
 
 // realLocation: null(아직 안 받음) | {error: 'unavailable'|'denied'} | {lat, lng, accuracy, at}
 const state = { saved: loadSaved(), rejected: null, inspect: loadInspect(), realLocation: null, locating: false, updateReady: false };
+// 걷기 여행 파일에서만 쓰는 화면 상태 (js/walk-app.js): 막 불러왔다는 알림, GPX 불러오기 결과
+const walkUi = { justLoaded: false, gpxResult: null };
+
+// 흉내 위치. 점검 모드의 "걷기 트랙 위 지점"(걷기 여행 파일에서만 고를 수 있음)이 아니면 지금과 같다.
+function simLocation(trip) {
+  if (state.inspect.enabled && state.inspect.location.mode === 'track') return walkTrackLocation(state.inspect, trip);
+  return simulatedLocation(state.inspect, trip);
+}
 
 // 위치는 앱을 열 때, 화면이 다시 보일 때, 사용자가 새로 고칠 때만 한 번씩 받는다 (연속 추적 안 함, docs/plan.md 배터리 원칙).
 // fresh: 사용자가 직접 새로 고칠 때는 브라우저가 앞서 받아 둔 위치를 쓰지 않는다.
 function requestLocation({ fresh = false } = {}) {
-  if (simulatedLocation(state.inspect, state.saved?.trip) || state.locating) return;
+  if (simLocation(state.saved?.trip) || state.locating) return;
   if (!navigator.geolocation) {
     state.realLocation = { error: 'unavailable' };
     render();
@@ -36,6 +45,8 @@ function requestLocation({ fresh = false } = {}) {
     (p) => {
       state.locating = false;
       state.realLocation = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, at: Date.now() };
+      const trip = state.saved?.trip;
+      if (trip) recordRealLocation({ trip, location: state.realLocation, inspect: state.inspect, now: state.realLocation.at, tz: trip.meta['시간대'] ?? DEFAULT_TZ });
       render();
     },
     (e) => {
@@ -69,6 +80,7 @@ const actions = {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
       state.saved = { ...stored, trip };
       state.rejected = null;
+      if (afterTripLoaded(trip, state.inspect, walkUi)) saveInspect(state.inspect);
     }
     render();
   },
@@ -78,7 +90,7 @@ const actions = {
     fn(i, { clock: (ms) => setClock(i, ms), forward: (ms) => fastForward(i, ms) });
     saveInspect(i);
     render();
-    if (!simulatedLocation(i, state.saved?.trip) && !state.realLocation) requestLocation();
+    if (!simLocation(state.saved?.trip) && !state.realLocation) requestLocation();
   },
   refreshLocation: () => requestLocation({ fresh: true }),
   // 받아 둔 새 버전을 적용한다. 서비스 워커가 바뀌면 화면을 다시 읽는다.
@@ -91,6 +103,10 @@ const actions = {
     else localStorage.removeItem(PAUSE_KEY);
     render();
   },
+  walk: walkActions(() => {
+    const trip = state.saved?.trip;
+    return { trip, inspect: state.inspect, now: nowMs(state.inspect), tz: trip?.meta['시간대'] ?? DEFAULT_TZ };
+  }, walkUi, () => render()),
 };
 
 function parseRoute() {
@@ -111,7 +127,7 @@ function render() {
   const ctx = {
     trip, saved: state.saved, rejected: state.rejected, inspect: state.inspect,
     tz, local, pos: trip ? findPosition(trip, local) : null, actions,
-    location: simulatedLocation(state.inspect, trip) ?? state.realLocation,
+    location: simLocation(trip) ?? state.realLocation,
     locating: state.locating,
     updateReady: state.updateReady,
     appVersion: self.APP_VERSION ?? '알 수 없음',
@@ -119,6 +135,8 @@ function render() {
   ctx.time = ctx.pos ? timeInfo(trip, ctx.pos, local, localStorage.getItem(PAUSE_KEY)) : null;
   // 안내를 멈춘 날에는 위치 판정과 도착 표시도 보여주지 않는다 (규칙 6)
   ctx.judged = ctx.pos && !ctx.time.paused ? judgeLocation(ctx.pos, ctx.location) : { judgement: null, nextArrived: null };
+  // 걷기 여행 파일일 때만 채운다. 일반 여행 파일이면 null이라 화면에 아무것도 더하지 않는다.
+  ctx.walk = trip ? walkContext({ trip, pos: ctx.pos, location: ctx.location, inspect: state.inspect, now: nowMs(state.inspect), tz, ui: walkUi }) : null;
   const route = parseRoute();
   if (route.name !== 'map') forgetFit();
   const screen = route.name === 'timeline' ? timelineScreen(ctx, route.day)

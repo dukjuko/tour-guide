@@ -243,3 +243,27 @@ test('개찰구·출구: 안내판 글자와 한국어 설명을 순서대로 �
   assert.match(broken(line, '- 출구: 東口 | 동쪽 | 숙소 쪽').errors[0].message, /한 번/);
   assert.match(broken(line, '- 출구:').errors[0].message, /안내판 글자/);
 });
+
+// 걷기 여행 (2026-12-16): 머리말 "모드: 걷기"일 때만 걷기 키를 읽는다. 모드가 없으면 같은 줄이 지금처럼 날짜 메모·건너뛴 줄이 된다.
+test('걷기 키는 "모드: 걷기"일 때만 읽고, 일반 여행 파일은 지금과 같다', () => {
+  const add = (text) => text
+    .replace('- 요약: 우에노 공원', '- GPX: day1.gpx\n- 걷는 속도: 3.3~3.6 km/h\n- 걷지 않는 구간: 4km~5.5km (버스)\n- 요약: 우에노 공원')
+    .replace('- 도착 반경: 80m\n', '- 도착 반경: 80m\n- 도착 한계: 9:30 (배 시각)\n- 못 맞추면: 다음 배를 타요\n- 트랙 거리: 2.5km\n');
+  const walk = parseTrip(add(SAMPLE.replace('시간대: Asia/Tokyo\n', '시간대: Asia/Tokyo\n모드: 걷기\n')));
+  assert.deepEqual(walk.errors, []);
+  assert.deepEqual(walk.warnings, []);
+  assert.deepEqual(walk.days[0].walk, { gpx: 'day1.gpx', speed: { slow: 3.3, fast: 3.6 }, gaps: [{ from: 4000, to: 5500, label: '버스' }], line: walk.days[0].walk.line });
+  assert.deepEqual(walk.days[0].steps[0].walk, { limit: { time: '09:30', label: '배 시각' }, fallback: '다음 배를 타요', trackKm: 2.5 });
+  assert.deepEqual(walk.days[0].notes, sample.days[0].notes);
+
+  const general = parseTrip(add(SAMPLE));
+  assert.deepEqual(general.errors, []);
+  assert.equal(general.days[0].walk, undefined);
+  assert.equal(general.days[0].steps[0].walk, undefined);
+  assert.deepEqual(general.days[0].notes.slice(0, 3), ['GPX: day1.gpx', '걷는 속도: 3.3~3.6 km/h', '걷지 않는 구간: 4km~5.5km (버스)']);
+  assert.deepEqual(general.warnings.map((w) => w.message.match(/"(.+?)"/)[1]), ['도착 한계', '못 맞추면', '트랙 거리']);
+
+  assert.match(parseTrip(SAMPLE.replace('시간대: Asia/Tokyo\n', '시간대: Asia/Tokyo\n모드: 산책\n')).errors[0].message, /모드는/);
+  const noSpeed = parseTrip(SAMPLE.replace('시간대: Asia/Tokyo\n', '시간대: Asia/Tokyo\n모드: 걷기\n').replace('- 요약: 우에노 공원', '- GPX: day1.gpx\n- 요약: 우에노 공원'));
+  assert.match(noSpeed.errors[0].message, /"걷는 속도"가 없습니다/);
+});

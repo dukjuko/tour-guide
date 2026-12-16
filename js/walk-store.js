@@ -1,0 +1,69 @@
+// 걷기 모드가 폰(localStorage)에 두는 것: 불러온 GPX 트랙, 오늘 받은 위치 기록, 이 폰에서 바꾼 모드.
+// 일반 여행 파일에서는 이 키들을 읽지도 쓰지도 않는다 (app.js가 isWalkTrip일 때만 부른다).
+import { makeTrack } from './walk-track.js';
+
+const GPX_KEY = 'tour-guide.gpx'; // { [파일 이름]: { points: [[위도, 경도]...], loadedAt } }
+const LOG_KEY = 'tour-guide.walklog'; // { date, gpx, fixes: [{t, d}] } 오늘 것만. 날짜가 바뀌면 지운다
+const INSPECT_LOG_KEY = 'tour-guide.walklog-inspect'; // 점검 모드에서 흉내 낸 위치 기록 (실제 기록과 섞지 않음)
+const MODE_KEY = 'tour-guide.mode'; // 이 폰에서 바꾼 모드 ('일반' | '걷기'). 진행용 파일을 새로 불러오면 지운다
+
+function read(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export const loadModeOverride = () => localStorage.getItem(MODE_KEY);
+export function saveModeOverride(mode) {
+  if (mode) localStorage.setItem(MODE_KEY, mode);
+  else localStorage.removeItem(MODE_KEY);
+}
+
+export function gpxList() {
+  const all = read(GPX_KEY, {});
+  return Object.entries(all).map(([name, g]) => ({ name, count: g.points.length, loadedAt: g.loadedAt }));
+}
+
+const trackCache = new Map();
+/** 불러온 GPX의 계산용 트랙. 없으면 null. */
+export function loadTrack(name) {
+  if (!name) return null;
+  const all = read(GPX_KEY, {});
+  const g = all[name];
+  if (!g) return null;
+  const key = `${name}|${g.loadedAt}`;
+  if (!trackCache.has(key)) trackCache.set(key, makeTrack(g.points));
+  return trackCache.get(key);
+}
+
+/** GPX를 저장한다. 폰 저장 공간이 모자라면 예외를 던진다. */
+export function saveGpx(name, points, loadedAt) {
+  const all = read(GPX_KEY, {});
+  all[name] = { points, loadedAt };
+  localStorage.setItem(GPX_KEY, JSON.stringify(all));
+}
+
+export function removeGpx(name) {
+  const all = read(GPX_KEY, {});
+  delete all[name];
+  localStorage.setItem(GPX_KEY, JSON.stringify(all));
+}
+
+const logKey = (inspect) => (inspect ? INSPECT_LOG_KEY : LOG_KEY);
+
+/** 오늘(date) 그 GPX의 위치 기록. 다른 날짜나 다른 GPX의 기록이면 빈 목록. */
+export function loadFixes(date, gpx, inspect) {
+  const log = read(logKey(inspect), null);
+  return log && log.date === date && log.gpx === gpx ? log.fixes : [];
+}
+
+export function addFix(date, gpx, fix, inspect) {
+  const fixes = [...loadFixes(date, gpx, inspect), fix].sort((a, b) => a.t - b.t);
+  localStorage.setItem(logKey(inspect), JSON.stringify({ date, gpx, fixes }));
+}
+
+export function clearFixes(inspect) {
+  localStorage.removeItem(logKey(inspect));
+}

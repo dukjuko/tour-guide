@@ -83,3 +83,56 @@ test('"지도에서 보기" 맞출 점: 고른 단계와 앞·뒤 단계에 딱 
   assert.deepEqual(stepFit({ steps: [a, b, far] }, b), [{ lat: 35.71, lng: 139.70 }, { lat: 35.70, lng: 139.70 }]);
   assert.deepEqual(stepFit({ steps: [a, b, near] }, b), [{ lat: 35.71, lng: 139.70 }, { lat: 35.70, lng: 139.70 }, { lat: 35.72, lng: 139.70 }]);
 });
+
+// 걷기 여행 계산 (2026-12-16, js/walk.js·walk-track.js). 가짜 트랙: 북쪽으로 곧게 10km.
+import { parseGpx, thinPoints, makeTrack, projectOnTrack, pointAt, sunTimes } from '../js/walk-track.js';
+import { placeFix, actualSpeed, walkInfo, walkedBetween } from '../js/walk.js';
+
+const M_PER_DEG = (6371000 * Math.PI) / 180;
+const line = Array.from({ length: 101 }, (_, i) => [35 + (i * 100) / M_PER_DEG, 139]);
+const track = makeTrack(line);
+
+test('걷기: GPX 읽기와 점 줄이기, 트랙 위 거리', () => {
+  const gpx = `<gpx><trk><trkseg>${line.map(([a, b]) => `<trkpt lat="${a}" lon="${b}"><ele>1</ele></trkpt>`).join('')}</trkseg></trk></gpx>`;
+  const g = parseGpx(gpx);
+  assert.equal(g.error, null);
+  assert.equal(g.points.length, 101);
+  assert.equal(thinPoints(g.points, 250).length, 35); // 100m 간격 → 300m마다 + 마지막 점
+  assert.match(parseGpx('<html></html>').error, /GPX/);
+  assert.ok(Math.abs(track.length - 10000) < 1);
+  const p = projectOnTrack(track, { lat: pointAt(track, 3200).lat, lng: 139 + 50 / (M_PER_DEG * Math.cos((35 * Math.PI) / 180)) });
+  assert.ok(Math.abs(p.d - 3200) < 1 && Math.abs(p.off - 50) < 1);
+  assert.equal(walkedBetween(1000, 6000, [{ from: 4000, to: 5500 }]), 3500);
+});
+
+test('걷기: 오차 큰 위치·트랙 밖 위치는 쓰지 않고, 실제 속도는 2km·45분부터', () => {
+  const at = (d, accuracy = 10) => ({ ...pointAt(track, d), accuracy });
+  assert.deepEqual(placeFix(track, [], at(1000, 80), 0), { ok: false, reason: 'accuracy' });
+  assert.equal(placeFix(track, [], { lat: 35.2, lng: 139.5, accuracy: 10 }, 0).reason, 'offTrack');
+  assert.ok(Math.abs(placeFix(track, [], at(1000), 0).d - 1000) < 1);
+  const h = 3600000;
+  assert.equal(actualSpeed([{ t: 0, d: 0 }, { t: 0.5 * h, d: 1900 }]), null);
+  assert.equal(actualSpeed([{ t: 0, d: 0 }, { t: 2 * h, d: 6000 }]).kmh, 3);
+  // 버스 구간(4~5.5km)을 건넌 시간과 거리는 뺀다
+  assert.equal(actualSpeed([{ t: 0, d: 0 }, { t: h, d: 3000 }, { t: 1.5 * h, d: 5600 }, { t: 2.5 * h, d: 8600 }], [{ from: 4000, to: 5500 }]).kmh, 3);
+});
+
+test('걷기: 도착 한계 판정과 해 지는 시각', () => {
+  const tz = 'Asia/Tokyo';
+  const day = {
+    date: '2030-01-01', walk: { gpx: 'a.gpx', speed: { slow: 3, fast: 4 }, gaps: [] },
+    steps: [{ id: '1-1', title: '배', walk: { trackKm: 6, limit: { time: '12:00', label: '배' } } }],
+  };
+  const at = (time) => zonedEpoch('2030-01-01', time, tz);
+  const info = (time, fixes) => walkInfo({ day, track, fixes, last: null, now: at(time), tz });
+  assert.equal(info('09:00', []).limit.status, 'ok'); // 6km, 느리면 2시간 → 11:00
+  assert.equal(info('09:00', []).limit.leaveBy, at('10:00'));
+  assert.equal(info('10:15', []).limit.status, 'tight'); // 빠르면 11:45, 느리면 12:15
+  assert.equal(info('10:45', []).limit.status, 'miss');
+  assert.equal(info('12:01', []).limit.status, 'passed');
+  assert.equal(info('11:00', [{ t: at('10:00'), d: 3000 }]).limit.remaining, 3000);
+  assert.deepEqual(walkInfo({ day, track: null, fixes: [], last: null, now: at('09:00'), tz }), { day, missing: 'a.gpx' });
+  // 해 지는 시각: 도쿄 근처(35°N 139°E) 1월 1일 일몰은 16시 30분대
+  const sunset = localParts(sunTimes('2030-01-01', 35, 139).sunset, tz).time;
+  assert.ok(sunset >= '16:30' && sunset < '16:45', sunset);
+});

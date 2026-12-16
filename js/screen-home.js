@@ -4,6 +4,7 @@ import { el } from './dom.js';
 import { daysBetween, judgeRange, formatMinutes } from './progress.js';
 import { distanceMeters } from './geo.js';
 import { dayLabel, stepTime, kindKey, todoBox, stationRow, signRow, bookingItem } from './screen-parts.js';
+import { walkCard } from './screen-walk.js';
 
 const JUDGEMENT_TEXT = {
   arrived: '도착함', notYet: '아직', lowAccuracy: '위치 정확도 낮음', noCompare: '위치 비교 안 함',
@@ -167,6 +168,7 @@ export function homeScreen(ctx) {
   if (ctx.time.paused) return [head, pausedCard(ctx), tomorrowCard(ctx.time.tomorrow)];
   return [
     head,
+    walkCard(ctx), // 걷기 여행 파일에서만 (일반 여행이면 null)
     slackCard(ctx.time.slack),
     current
       ? stepCard(current, '지금', { current: true, judgement, location: ctx.location, deadlines: ctx.time.deadlines })

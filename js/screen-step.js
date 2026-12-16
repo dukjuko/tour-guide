@@ -2,6 +2,7 @@
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
 import { dayLabel, stepTime, allSteps, directionsTo, mapSearchUrl, kindKey, todoBox, stationRow, signRow } from './screen-parts.js';
+import { stepWalkBox } from './screen-walk.js';
 
 function section(title, ...children) {
   const body = children.flat().filter(Boolean);
@@ -25,6 +26,7 @@ export function stepScreen(ctx, stepId) {
       step.timing && !step.timing.exact ? el('div', { class: 'muted' }, `시각: ${step.timing.text}`) : null,
       step.fixed ? el('div', { class: 'tag' }, `고정: ${step.fixed.reason || '시간을 맞춰야 해요'}`) : null,
       step.deadlines.map((d) => el('div', { class: 'tag' }, `마감 ${d.time} (${d.label})`)),
+      stepWalkBox(step), // 걷기 여행 파일에서만 (일반 여행이면 null)
       todoBox(step.todo)),
     stationRow(step),
     signRow(step),
