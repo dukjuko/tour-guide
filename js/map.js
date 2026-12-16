@@ -165,7 +165,7 @@ function update(L) {
   if (fitKey !== view.fitKey) {
     view.fitKey = fitKey;
     // 날짜를 고르면 그날 장소들이 한 화면에 들어오게 연다 (2026-12-14 덕주 요청).
-    // 단계 상세의 "지도에서 보기"로 왔으면 그 단계 장소가 가운데, 앞·뒤 단계 장소도 보이게 맞춘다 (screen-map.js stepFit).
+    // 단계 상세의 "지도에서 보기"로 왔으면 그 단계 장소와 앞·뒤 단계 장소에 딱 맞춘다 (screen-map.js stepFit).
     if (view.options.fit?.length) fitTo(view.options.fit.map((p) => [p.lat, p.lng]));
     else showAll();
   }
@@ -176,10 +176,14 @@ export function forgetFit() {
   view.fitKey = null;
 }
 
+// 점이 하나면 확대 16 (주변 길이 보이게). 여럿이면 그 점들에 맞추되, 가까운 곳끼리는 확대 17까지 (2026-12-16 덕주 요청,
+// 전에는 16에서 멈춰 몇십 m 떨어진 점들이 작게 모여 보였다). 이 맞춤은 "지도에서 보기", "하루 전체 보기", "지금 단계로"가 함께 쓴다.
+// 여백 40px: 지도 안에서 점을 가리는 것은 Leaflet 확대 버튼(왼쪽 위, 바깥 10px + 34×64px)과 출처 표시(오른쪽 아래 한 줄)뿐이고,
+// 번호 점은 지름 26~32px다. "고른 단계" 줄, 번호 목록, 아래 탭은 지도 밖에 있어 지도를 가리지 않는다 (css/app.css .map).
 function fitTo(list) {
   if (!view.map || !list.length) return;
   if (list.length === 1) view.map.setView(list[0], 16);
-  else view.map.fitBounds(list, { padding: [40, 40], maxZoom: 16 });
+  else view.map.fitBounds(list, { padding: [40, 40], maxZoom: 17 });
 }
 
 // "하루 전체 보기": 그날 장소들만 다 보이게. 내 위치는 점으로만 그리고 맞추는 데 넣지 않는다

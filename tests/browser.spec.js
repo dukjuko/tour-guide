@@ -324,7 +324,7 @@ test('지도: 내 위치가 멀어도(여행 전 한국) 그날 장소들만 한
   await page.context().close();
 });
 
-test('지도: 단계 상세의 "지도에서 보기"는 그 단계 장소를 가운데에, 앞·뒤 단계도 보이게 연다 (2026-12-14)', async () => {
+test('지도: 단계 상세의 "지도에서 보기"는 그 단계 장소와 앞·뒤 단계에 딱 맞춰 연다 (2026-12-14, 가운데 고정은 2026-12-16에 뺌)', async () => {
   const page = await openAt('2029-12-30T12:00');
   await loadSample(page);
   const centerOf = (sel) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
@@ -334,7 +334,6 @@ test('지도: 단계 상세의 "지도에서 보기"는 그 단계 장소를 가
   await page.waitForFunction(() => document.querySelectorAll('[data-test=map] .step-marker').length === 3);
   await page.waitForTimeout(300);
   const dayView = await markerCenter();
-  const mapCenter = await centerOf('[data-test=map]');
   // 스카이트리(5번) 상세 → 지도에서 보기
   await page.goto(`${base}#step/1-5`);
   assert.equal(await page.locator('[data-test=step-map]').getAttribute('href'), '#map/1/1-5');
@@ -347,10 +346,15 @@ test('지도: 단계 상세의 "지도에서 보기"는 그 단계 장소를 가
   const mapBox = await page.locator('[data-test=map]').boundingBox();
   const prevBox = await page.locator('[data-test=map] .step-marker span', { hasText: '2·3' }).boundingBox();
   assert.ok(prevBox.x > mapBox.x && prevBox.x + prevBox.width < mapBox.x + mapBox.width && prevBox.y > mapBox.y && prevBox.y + prevBox.height < mapBox.y + mapBox.height, `앞 단계 점이 지도 안: ${JSON.stringify(prevBox)} / ${JSON.stringify(mapBox)}`);
+  const selBox = await page.locator('[data-test=map] .step-marker span', { hasText: /^5$/ }).boundingBox();
+  assert.ok(selBox.x > mapBox.x && selBox.x + selBox.width < mapBox.x + mapBox.width && selBox.y > mapBox.y && selBox.y + selBox.height < mapBox.y + mapBox.height, `고른 단계 점이 지도 안: ${JSON.stringify(selBox)}`);
+  // 반대쪽 점 없이 두 점에 딱 맞춘다: 두 점의 가운데가 지도 가운데이고, 두 점 사이가 지도의 넓은 쪽을 거의 채운다
+  // (전에는 고른 점이 가운데라 앞 단계까지 거리가 지도 절반 이하였다).
   const selCenter = await centerOf('[data-test=map]'); // "고른 단계" 줄만큼 지도가 내려간다
   const [x, y] = await markerCenter();
-  assert.ok(Math.abs(x - selCenter[0]) < 3 && Math.abs(y - selCenter[1]) < 3, `5번 점이 가운데: ${[x, y]} / ${selCenter}`);
-  assert.ok(Math.abs(dayView[0] - mapCenter[0]) > 20, `하루 전체 보기에서는 가운데가 아니었다: ${dayView}`);
+  const [px, py] = [prevBox.x + prevBox.width / 2, prevBox.y + prevBox.height / 2];
+  assert.ok(Math.abs((x + px) / 2 - selCenter[0]) < 3 && Math.abs((y + py) / 2 - selCenter[1]) < 3, `두 점의 가운데가 지도 가운데: ${[x, y]} ${[px, py]} / ${selCenter}`);
+  assert.ok(Math.abs(x - px) > mapBox.width / 2 || Math.abs(y - py) > mapBox.height / 2, `두 점이 지도를 채운다: ${[x, y]} ${[px, py]}`);
   // 하루 전체 보기 버튼은 그대로 그날 전체로
   await page.locator('[data-test=map-all]').click();
   await page.waitForTimeout(300);
@@ -362,7 +366,7 @@ test('지도: 단계 상세의 "지도에서 보기"는 그 단계 장소를 가
   await page.waitForFunction(() => document.querySelector('[data-test=map-selected]'));
   await page.waitForTimeout(300);
   const [bx, by] = await markerCenter();
-  assert.ok(Math.abs(bx - selCenter[0]) < 3 && Math.abs(by - selCenter[1]) < 3, '다시 와도 가운데');
+  assert.ok(Math.abs(bx - x) < 3 && Math.abs(by - y) < 3, '다시 와도 같은 자리');
   await page.context().close();
 });
 

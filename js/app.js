@@ -96,7 +96,7 @@ const actions = {
 function parseRoute() {
   const [name, arg, arg2] = location.hash.replace(/^#/, '').split('/');
   if (name === 'timeline') return { name, day: arg ? Number(arg) : null };
-  // #map/2/2-5: 단계 상세의 "지도에서 보기"는 그 단계 장소를 가운데에 놓고 연다
+  // #map/2/2-5: 단계 상세의 "지도에서 보기"는 그 단계 장소와 앞·뒤 단계 장소에 맞춰 연다
   if (name === 'map') return { name, day: arg ? Number(arg) : null, step: arg2 ? decodeURIComponent(arg2) : null };
   if (name === 'info') return { name };
   if (name === 'step') return { name, id: arg };

@@ -51,24 +51,21 @@ test('다가오는 예약: 지난 것은 빼고 날짜·시각 순서', async ()
   assert.deepEqual(list.map((b) => `${b.date} ${b.time}`), ['2029-12-31 null', '2029-12-31 18:00']);
 });
 
-test('"지도에서 보기" 맞출 점: 고른 단계가 가운데, 앞·뒤 단계와 그 반대쪽 점 (2026-12-14)', async () => {
+test('"지도에서 보기" 맞출 점: 고른 단계와 앞·뒤 단계에 딱 맞춤, 반대쪽 점 없음 (2026-12-16)', async () => {
   const { stepFit } = await import('../js/screen-map.js');
   const day = trip.days[0];
   const sky = day.steps.find((s) => s.title.includes('스카이트리'));
   const pts = stepFit(day, sky);
   const c = sky.judgeCoord;
-  assert.deepEqual(pts[0], { lat: c.lat, lng: c.lng });
-  // 앞 단계(아사쿠사 가미나리몬)와 그 반대쪽. 점들의 가운데가 고른 단계 자리
-  assert.ok(pts.some((p) => p.lat === 35.711133 && p.lng === 139.796368));
-  const mid = (k) => (Math.min(...pts.map((p) => p[k])) + Math.max(...pts.map((p) => p[k]))) / 2;
-  assert.ok(Math.abs(mid('lat') - c.lat) < 1e-9 && Math.abs(mid('lng') - c.lng) < 1e-9);
+  // 첫 점은 고른 단계, 다음은 앞 단계(아사쿠사 가미나리몬). 다음 단계(숙소로)는 좌표가 없어 빠진다.
+  assert.deepEqual(pts, [{ lat: c.lat, lng: c.lng }, { lat: 35.711133, lng: 139.796368 }]);
   // 앞·뒤가 모두 없거나 같은 곳이면 고른 단계 한 점 (지도는 확대 16)
   const first = day.steps.find((s) => s.judgeCoord);
   const alone = { steps: [first] };
   assert.equal(stepFit(alone, first).length, 1);
-  // 다음 단계가 5km보다 멀면 빼고 앞 단계까지만. 가까우면 넣는다.
+  // 다음 단계가 5km보다 멀면 빼고 앞 단계까지만. 가까우면 넣는다. 맞출 점 밖에 다른 점(반대쪽 점)을 만들지 않는다.
   const at = (lat, lng) => ({ judgeCoord: { lat, lng }, coords: [{ lat, lng }] });
   const a = at(35.70, 139.70); const b = at(35.71, 139.70); const near = at(35.72, 139.70); const far = at(35.80, 139.70);
-  assert.equal(stepFit({ steps: [a, b, far] }, b).length, 3); // 가운데 + 앞 + 앞의 반대쪽
-  assert.equal(stepFit({ steps: [a, b, near] }, b).length, 5);
+  assert.deepEqual(stepFit({ steps: [a, b, far] }, b), [{ lat: 35.71, lng: 139.70 }, { lat: 35.70, lng: 139.70 }]);
+  assert.deepEqual(stepFit({ steps: [a, b, near] }, b), [{ lat: 35.71, lng: 139.70 }, { lat: 35.70, lng: 139.70 }, { lat: 35.72, lng: 139.70 }]);
 });
