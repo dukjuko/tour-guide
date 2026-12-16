@@ -101,7 +101,7 @@ export function remoteController(deps) {
     connect(text) {
       const link = typeof text === 'string' ? parseLink(text) : text;
       if (!link) {
-        setMessage('상어투어 연결 주소가 아니에요. 덕주님이 보낸 주소나 QR을 그대로 넣어 주세요.', 'warn');
+        setMessage('상어투어 연결 주소가 아니에요. 받은 연결 주소나 QR을 그대로 넣어 주세요.', 'warn');
         deps.render();
         return false;
       }

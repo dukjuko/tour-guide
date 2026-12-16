@@ -93,7 +93,7 @@ export async function fetchFile(link, id, fetchFn = fetch) {
 }
 
 export const ERROR_TEXT = {
-  key: '연결이 더는 맞지 않아요. 덕주님께 새 QR을 받아 다시 연결하세요.',
+  key: '이 연결로는 받을 수 없어요. 새 연결 주소나 QR로 다시 연결하세요.',
   network: '인터넷에 연결되지 않았거나 드라이브가 답하지 않아요. 앞서 받은 파일을 그대로 써요.',
   server: '드라이브에서 받아 오지 못했어요. 앞서 받은 파일을 그대로 써요.',
   file: '그 파일이 드라이브 목록에서 빠졌어요. 여행 목록을 새로 고쳐 주세요.',

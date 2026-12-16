@@ -77,7 +77,7 @@ export function remoteSection(ctx) {
   if (!r.link) {
     return el('section', { class: 'card', 'data-test': 'remote' },
       el('h2', {}, '드라이브에서 받기'),
-      el('p', { class: 'muted' }, '덕주님이 보여 주는 연결 QR을 한 번 찍으면, 드라이브의 진행용 파일을 골라 받고 새 판이 나오면 맨 위에 알려 줘요.'),
+      el('p', { class: 'muted' }, '이미 연결된 폰에 뜬 연결 QR을 한 번 찍으면, 드라이브의 진행용 파일을 골라 받고 새 판이 나오면 맨 위에 알려 줘요.'),
       msg, connectForm(ctx));
   }
   const remote = r.remote;
@@ -103,7 +103,7 @@ export function remoteSection(ctx) {
 }
 
 const ERROR_LINE = {
-  key: '연결이 더는 맞지 않아요. 덕주님께 새 QR을 받아 다시 연결하세요.',
+  key: '이 연결로는 받을 수 없어요. 새 연결 주소나 QR로 다시 연결하세요.',
   network: '마지막 확인 때 인터넷이나 드라이브에 닿지 못했어요.',
   server: '마지막 확인 때 드라이브에서 받아 오지 못했어요.',
   file: '마지막 확인 때 드라이브에서 받아 오지 못했어요.',
@@ -127,12 +127,12 @@ async function openScanner(ctx) {
   const remote = ctx.actions.remote;
   const Detector = globalThis.BarcodeDetector;
   if (!Detector || !navigator.mediaDevices?.getUserMedia) {
-    remote.notify('이 폰에서는 앱 안에서 QR을 못 찍어요. 폰 카메라로 QR을 찍거나, 덕주님이 보낸 연결 주소를 붙여 넣으세요.', 'warn');
+    remote.notify('이 폰에서는 앱 안에서 QR을 못 찍어요. 폰 카메라로 QR을 찍거나, 받은 연결 주소를 붙여 넣으세요.', 'warn');
     return;
   }
   closeScanner();
   const video = el('video', { playsinline: true, muted: true, class: 'scanner-video' });
-  const status = el('p', { class: 'muted' }, '덕주님 폰의 연결 QR을 네모 안에 비춰 주세요.');
+  const status = el('p', { class: 'muted' }, '연결 QR을 네모 안에 비춰 주세요.');
   const node = el('div', { class: 'scanner', 'data-test': 'scanner' },
     video, status,
     el('button', { type: 'button', class: 'button', onclick: () => closeScanner() }, '닫기'));
