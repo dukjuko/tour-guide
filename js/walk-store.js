@@ -2,7 +2,7 @@
 // 일반 여행 파일에서는 이 키들을 읽지도 쓰지도 않는다 (app.js가 isWalkTrip일 때만 부른다).
 import { makeTrack } from './walk-track.js';
 
-const GPX_KEY = 'tour-guide.gpx'; // { [파일 이름]: { points: [[위도, 경도]...], loadedAt } }
+const GPX_KEY = 'tour-guide.gpx'; // { [파일 이름]: { points: [[위도, 경도]...], loadedAt, src?: { id, updated } } } src는 드라이브에서 받은 GPX만
 const LOG_KEY = 'tour-guide.walklog'; // { date, gpx, fixes: [{t, d}] } 오늘 것만. 날짜가 바뀌면 지운다
 const INSPECT_LOG_KEY = 'tour-guide.walklog-inspect'; // 점검 모드에서 흉내 낸 위치 기록 (실제 기록과 섞지 않음)
 const MODE_KEY = 'tour-guide.mode'; // 이 폰에서 바꾼 모드 ('일반' | '걷기'). 진행용 파일을 새로 불러오면 지운다
@@ -38,11 +38,20 @@ export function loadTrack(name) {
   return trackCache.get(key);
 }
 
-/** GPX를 저장한다. 폰 저장 공간이 모자라면 예외를 던진다. */
-export function saveGpx(name, points, loadedAt) {
+/**
+ * GPX를 저장한다. 폰 저장 공간이 모자라면 예외를 던진다.
+ * src: 드라이브에서 받은 GPX의 {id: 드라이브 파일 번호, updated: 고친 시각}. 같은 파일을 다시 받지 않는 데 쓴다 (2026-12-16 덕주 결정).
+ * 직접 고른 GPX는 src 없이 저장되므로, 그 이름은 다음에 드라이브에서 받을 때 다시 받는다.
+ */
+export function saveGpx(name, points, loadedAt, src = null) {
   const all = read(GPX_KEY, {});
-  all[name] = { points, loadedAt };
+  all[name] = src ? { points, loadedAt, src: { id: src.id, updated: src.updated } } : { points, loadedAt };
   localStorage.setItem(GPX_KEY, JSON.stringify(all));
+}
+
+/** 그 이름으로 저장된 GPX를 드라이브에서 받았으면 {id, updated}, 아니면 null. */
+export function gpxSource(name) {
+  return read(GPX_KEY, {})[name]?.src ?? null;
 }
 
 export function removeGpx(name) {

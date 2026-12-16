@@ -2,19 +2,29 @@
 // app.js가 걷기 여행 파일(머리말 "모드: 걷기")일 때만 ctx.walk를 채운다. 일반 여행 파일에서는 ctx.walk가 null이라 여기 함수는 모두 null을 돌려준다.
 import { el } from './dom.js';
 import { localParts, formatMinutes } from './progress.js';
-import { MAX_ACCURACY_M, MIN_SPEED_BASIS } from './walk.js';
+import { MAX_ACCURACY_M, MIN_SPEED_BASIS, ARRIVED_M } from './walk.js';
 
 const km = (m) => `${(m / 1000).toFixed(1)}km`;
 const kmh = (v) => `${v.toFixed(1)}km/h`;
 // 표시 시각은 분 단위로 반올림한다 (localParts는 초를 버린다)
 const hm = (epoch, tz) => localParts(epoch + 30000, tz).time;
 
+// 오늘 실제 속도가 아직 없으면 계획 속도로 계산한 것이라 "지금 속도"라고 하지 않는다 (2026-12-16 다듬기 점검)
 const STATUS = {
   ok: { text: (l) => `여유 ${formatMinutes(l.slackMin)}`, cls: 'walk-ok' },
   tight: { text: () => '빠듯해요: 빠른 속도로 걸어야 맞춰요', cls: 'walk-tight' },
-  miss: { text: () => '지금 속도로는 못 맞춰요', cls: 'walk-miss' },
+  miss: { text: (l, info) => (info.speed.actual ? '지금 속도로는 못 맞춰요' : '계획 속도로는 못 맞춰요'), cls: 'walk-miss' },
   passed: { text: () => '한계 시각이 지났어요', cls: 'walk-miss' },
 };
+
+// 걸은 거리와 남은 거리를 따로 0.1km로 반올림하면 더한 값이 전체와 어긋난다 (7.8 + 0.1 / 7.8).
+// 전체와 걸은 거리를 반올림하고, 남은 거리는 그 둘의 차로 적는다.
+function distanceLine(info) {
+  const total = Math.round(info.total / 100);
+  const walked = Math.min(total, Math.round(info.walked / 100));
+  const k = (n) => `${(n / 10).toFixed(1)}km`;
+  return `걸은 거리 ${k(walked)} · 남은 ${k(total - walked)} / 전체 ${k(total)}`;
+}
 
 function speedLine(info) {
   const { actual, plan } = info.speed;
@@ -36,9 +46,10 @@ function limitBlock(info, tz) {
   return el('div', { class: `walk-limit ${st.cls}`, 'data-test': 'walk-limit', 'data-status': l.status },
     el('div', { class: 'walk-limit-head' }, `${l.time}까지 ${l.step.title}`),
     el('div', { class: 'muted' }, l.label),
-    el('div', { class: 'walk-status' }, st.text(l)),
+    el('div', { class: 'walk-status' }, st.text(l, info)),
+    // 위치 기록이 없으면 출발점에서 계산한 값이라는 것을 결과 바로 아래에 적는다 (자세히를 펼치지 않아도 보이게)
+    !info.pos && l.status !== 'passed' ? noFixLine() : null,
     l.status !== 'passed' ? el('div', {}, `남은 ${km(l.remaining)} · 도착 예상 ${etaRange(l.etaFast, l.etaSlow, tz)}`) : null,
-    l.status === 'ok' ? el('div', { class: 'muted' }, `느린 속도로도 ${hm(l.leaveBy, tz)}까지 걷기 시작하면 맞춰요`) : null,
     l.fallback && l.status !== 'ok' ? el('div', { class: 'walk-fallback' }, `못 맞추면: ${l.fallback}`) : null);
 }
 
@@ -47,38 +58,71 @@ function sunBlock(info, tz) {
   if (s.sunset === null) return null;
   return el('div', { class: 'walk-sun', 'data-test': 'walk-sun' },
     el('div', {}, `해 지는 시각 ${hm(s.sunset, tz)} · 어두워짐 ${s.civilDusk !== null ? hm(s.civilDusk, tz) : '-'} (트랙 끝 지점)`),
-    s.leftAtSunset > 30 ? el('div', { class: 'muted' }, `느린 속도면 해 질 때 ${km(s.leftAtSunset)} 남아요`) : null,
-    s.darkAtEnd ? el('div', { class: 'warn' }, `느린 속도면 어두워진 뒤(${hm(s.endSlow, tz)}) 끝 지점에 닿아요`) : null);
+    s.leftAtSunset > 30 ? el('div', { class: 'muted' }, `느린 속도면 해 질 때 ${km(s.leftAtSunset)} 남아요`) : null);
+}
+
+// 어두워진 뒤 도착하게 되면 접지 않고 카드에 바로 보인다
+function darkWarning(info, tz) {
+  const s = info.sun;
+  if (s.sunset === null || !s.darkAtEnd) return null;
+  return el('div', { class: 'warn walk-sun', 'data-test': 'walk-dark' }, `느린 속도면 어두워진 뒤(${hm(s.endSlow, tz)}) 끝 지점에 닿아요`);
+}
+
+// 홈 걷기 카드의 "자세히" (2026-12-16 다듬기 점검: 카드가 9줄쯤이라 "지금" 카드가 밀렸다).
+// 다시 그려도 펼친 상태가 유지되게 앱을 연 동안 기억한다. 앱을 다시 열면 접힌 채로 시작한다.
+let detailsOpen = false;
+
+function detailsBlock(ctx, info, tz) {
+  const l = info.limit;
+  return el('details', { class: 'walk-details', 'data-test': 'walk-details', open: detailsOpen, ontoggle: (ev) => { detailsOpen = ev.target.open; } },
+    el('summary', { class: 'muted small' }, '자세히 (속도, 해 지는 시각, 위치 기록)'),
+    l?.status === 'ok' ? el('div', { class: 'muted' }, `느린 속도로도 ${hm(l.leaveBy, tz)}까지 걷기 시작하면 맞춰요`) : null,
+    el('div', { class: 'muted small' }, speedLine(info)),
+    sunBlock(info, tz),
+    positionLine(ctx, info, tz));
 }
 
 function positionLine(ctx, info, tz) {
   const last = info.last;
   const lines = [];
+  // 위치 기록이 없다는 말은 카드에 바로 보이는 noFixLine이 한다
   if (info.pos) lines.push(`트랙 위 위치 ${hm(info.pos.t, tz)}에 기록 (오늘 ${ctx.walk.fixCount}번)`);
-  else lines.push('오늘 위치 기록이 아직 없어 출발점 기준으로 계산했어요.');
   if (last && !last.ok && last.reason === 'accuracy') lines.push(`지금 위치는 오차가 커서 쓰지 않았어요 (${MAX_ACCURACY_M}m 이하만 써요).`);
   if (last && !last.ok && last.reason === 'offTrack') lines.push(`지금 위치가 트랙에서 ${last.off === null ? '멀리' : `${Math.round(last.off)}m`} 떨어져 있어 쓰지 않았어요.`);
+  if (!lines.length) return null;
   return el('div', { class: 'muted small', 'data-test': 'walk-position' }, lines.join(' '));
 }
+
+const noFixLine = () => el('div', { class: 'muted small', 'data-test': 'walk-no-fix' }, '오늘 위치 기록이 없어 출발점에서 계산했어요.');
 
 /** 홈 화면 걷기 카드. 걷기 여행이 아니거나 오늘 GPX가 없는 날이면 null. */
 export function walkCard(ctx) {
   const info = ctx.walk?.enabled ? ctx.walk.info : null;
   if (!info) return null;
   if (info.missing) {
+    // 파일 이름이 길어 문장 안에 넣지 않고 따로 적는다 (좁은 화면에서는 아무 데서나 줄을 바꿈)
     return el('a', { class: 'card walk-card', href: '#settings', 'data-test': 'walk' },
       el('div', { class: 'card-label' }, '걷기'),
-      el('p', {}, `오늘 GPX "${info.missing}"을 아직 불러오지 않았어요.`),
+      el('p', {}, '오늘 걸을 GPX를 아직 불러오지 않았어요.'),
+      el('p', { class: 'muted small walk-gpx-name' }, `파일 이름: ${info.missing}`),
       el('p', { class: 'muted' }, '설정에서 불러오면 남은 거리와 도착 한계를 계산해요.'));
   }
   const { tz } = ctx;
+  // 트랙 끝 가까이에 위치가 기록됐으면 남은 거리와 도착 한계 대신 도착만 알린다 (2026-12-16 다듬기 점검)
+  if (info.arrived) {
+    return el('section', { class: 'card walk-card', 'data-test': 'walk', 'data-arrived': '' },
+      el('div', { class: 'card-label' }, '걷기'),
+      el('div', { class: 'walk-distance', 'data-test': 'walk-distance' }, '도착했어요'),
+      el('div', { class: 'muted' }, `전체 ${km(info.total)} 트랙의 끝 ${ARRIVED_M}m 안에 위치가 기록됐어요.`),
+      positionLine(ctx, info, tz));
+  }
   return el('section', { class: 'card walk-card', 'data-test': 'walk' },
     el('div', { class: 'card-label' }, '걷기'),
-    el('div', { class: 'walk-distance', 'data-test': 'walk-distance' }, `걸은 거리 ${km(info.walked)} · 남은 ${km(info.toEnd)} / 전체 ${km(info.total)}`),
-    el('div', { class: 'muted small' }, speedLine(info)),
+    el('div', { class: 'walk-distance', 'data-test': 'walk-distance' }, distanceLine(info)),
     limitBlock(info, tz),
-    sunBlock(info, tz),
-    positionLine(ctx, info, tz));
+    !info.pos && !info.limit ? noFixLine() : null,
+    darkWarning(info, tz),
+    detailsBlock(ctx, info, tz));
 }
 
 /** 단계 상세의 도착 한계 (걷기 여행 파일에서만 step.walk가 있다). */
@@ -114,10 +158,15 @@ export function walkSettings(ctx) {
       el('ul', { 'data-test': 'gpx-list' }, w.days.map((d) => el('li', { class: d.length === null ? 'warn' : '' },
         `${d.number}일차 ${d.gpx}: ${d.length === null ? '아직 안 불러옴' : `불러옴 (${km(d.length)})`}`))),
       el('label', { class: 'button' }, 'GPX 불러오기 (여러 개 가능)', input),
-      el('p', { class: 'muted small' }, '구글 드라이브의 GPX를 폰에 내려받은 뒤 고르세요. 파일 이름이 진행용 파일의 "GPX"와 조금 달라도(기호, 띄어쓰기, 끝에 붙은 (1), 덧붙인 글자) 맞춰 써요. "기본"과 "선택"처럼 글자가 바뀐 이름은 쓰지 않아요.'),
+      el('p', { class: 'muted small' }, '설정의 "드라이브에서 받기"로 이 여행을 받으면 이름이 맞는 GPX도 함께 받아요. 직접 고를 때는 구글 드라이브의 GPX를 폰에 내려받은 뒤 고르세요. 파일 이름이 진행용 파일의 "GPX"와 조금 달라도(기호, 띄어쓰기, 끝에 붙은 (1), 덧붙인 글자) 맞춰 써요. "기본"과 "선택"처럼 글자가 바뀐 이름은 쓰지 않아요.'),
       el('h3', {}, '오늘 위치 기록'),
       el('p', { class: 'muted' }, `${w.inspectLog ? '점검 모드 기록' : '기록'} ${w.fixCount}개. 앱을 열 때 받은 위치만 남아요 (계속 추적하지 않음). 날짜가 바뀌면 새로 시작해요.`),
-      el('button', { type: 'button', class: 'small', 'data-test': 'walk-clear-log', onclick: () => actions.walk.clearLog() }, w.inspectLog ? '점검 기록 지우기' : '오늘 기록 지우기')),
+      // 지우면 되돌릴 수 없어 묻고 지운다 (2026-12-16 다듬기 점검)
+      el('button', { type: 'button', class: 'small', 'data-test': 'walk-clear-log',
+        onclick: () => {
+          const q = w.inspectLog ? '점검 모드 위치 기록을 지울까요?' : '오늘 위치 기록을 지울까요? 걸은 거리와 실제 속도를 처음부터 다시 계산해요.';
+          if (confirm(q)) actions.walk.clearLog();
+        } }, w.inspectLog ? '점검 기록 지우기' : '오늘 기록 지우기')),
   ];
 }
 

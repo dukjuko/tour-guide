@@ -5,6 +5,7 @@ import { distanceMeters } from './geo.js';
 import { mapElement, showAll, showFocus } from './map.js';
 import { stepTime, directionsTo } from './screen-parts.js';
 import { homeScreen } from './screen-home.js';
+import { walkMapTrack } from './walk-app.js';
 
 const FOCUS_ME_MAX_M = 30000;
 
@@ -46,6 +47,8 @@ export function mapScreen(ctx, dayNumber, stepId = null) {
   const meNear = me && target && distanceMeters(me, target) <= FOCUS_ME_MAX_M ? me : null;
   const focus = target ? [target, meNear].filter(Boolean) : [];
   const picking = inspect.enabled && inspect.location.mode === 'pick';
+  // 걷기 모드에서만 그날 GPX 트랙을 함께 그린다 (일반 여행이면 null이라 지도에 넘기지 않는다)
+  const track = walkMapTrack(trip, day);
   return [
     el('nav', { class: 'day-tabs' }, trip.days.map((d) =>
       el('a', { href: `#map/${d.number}`, class: d === day ? 'active' : null }, `${d.number}일차`))),
@@ -54,6 +57,7 @@ export function mapScreen(ctx, dayNumber, stepId = null) {
     selected ? el('p', { class: 'small map-current', 'data-test': 'map-selected' }, `고른 단계: ${order(selected)}. ${stepTime(selected)} ${selected.title}`) : null,
     mapElement({
       points, me, focus, route,
+      ...(track ? { track } : {}),
       fit: selected ? stepFit(day, selected) : null,
       fitKey: selected ? `step-${selected.id}` : `day-${day.number}`,
       onPick: picking ? (c) => actions.updateInspect((i) => { i.location.lat = c.lat; i.location.lng = c.lng; }) : null,
@@ -67,8 +71,19 @@ export function mapScreen(ctx, dayNumber, stepId = null) {
     el('p', { class: 'muted small' }, points.length
       ? '번호 점: 그날 단계 순서(흰 테두리: 지금 단계), 회색 점: 함께 보는 곳, 초록 점: 내 위치. 점을 누르면 이름, 상세, 길찾기. 화살표 점선은 순서만 보여주는 직선이라 실제 길이 아니에요 (지나온 길은 흐리게).'
       : '이날 단계에는 좌표가 없어요.'),
-    me ? null : el('p', { class: 'muted small' }, '내 위치는 아직 없어요. 홈에서 "위치 새로 고침"을 눌러 보세요.'),
+    track ? el('p', { class: 'muted small', 'data-test': 'map-track' }, '파란 실선: 이날 GPX 트랙. 폰에 저장된 선이라 인터넷이 없어 바탕 지도가 안 보여도 보여요. "하루 전체 보기"는 트랙 전체가 들어오게 맞춰요.') : null,
+    me ? null : el('p', { class: 'muted small', 'data-test': 'map-no-location' }, noLocationText(ctx)),
   ];
+}
+
+// 내 위치가 없을 때 그 까닭에 맞는 말 (2026-12-16 다듬기). 위치 요청은 늘리지 않는다.
+function noLocationText(ctx) {
+  const error = ctx.location?.error;
+  if (error === 'denied') return '위치 권한이 꺼져 있어 내 위치를 보여줄 수 없어요. 폰 설정에서 이 앱(브라우저)의 위치 사용을 허용하면 보여요.';
+  if (error === 'unavailable') return '내 위치를 받지 못했어요. 홈에서 "위치 새로 고침"을 눌러 다시 받아 보세요.';
+  if (ctx.time?.paused) return '오늘 안내를 멈춰 두어 위치를 받지 않았어요.';
+  if (!ctx.locationNeeded) return '지금은 위치로 판정할 단계가 없어 위치를 받지 않았어요. 필요하면 홈에서 "위치 새로 고침"을 눌러 보세요.';
+  return '내 위치는 아직 없어요. 홈에서 "위치 새로 고침"을 눌러 보세요.';
 }
 
 // "지도에서 보기"로 맞출 점들: 고른 단계 장소와 그 단계의 다른 좌표, 바로 앞·뒤 단계 장소 (2026-12-14 덕주 요청:

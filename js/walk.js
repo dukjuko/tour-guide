@@ -106,6 +106,9 @@ export function actualSpeed(fixes, gaps = []) {
   return { kmh: meters / 1000 / (minutes / 60), meters, minutes };
 }
 
+// 트랙 끝에서 이만큼 안에 위치가 기록되면 도착으로 본다 (홈 걷기 카드를 "도착했어요"로 줄임, 2026-12-16 다듬기 점검)
+export const ARRIVED_M = 100;
+
 const after = (now, meters, kmh) => now + (meters / 1000 / kmh) * 3600000;
 
 /**
@@ -145,6 +148,7 @@ export function walkInfo({ day, track, fixes, last, now, tz }) {
   const endSlow = after(now, toEnd, slow);
   return {
     day, total, pos, at, walked: walkedBetween(0, at, gaps), toEnd,
+    arrived: Boolean(pos) && toEnd <= ARRIVED_M,
     speed: { actual, plan: walk.speed, slow, fast },
     limit,
     sun: {

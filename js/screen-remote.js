@@ -14,9 +14,14 @@ const when = (iso) => {
   return dateTimeLabel(p.date, p.time);
 };
 
-/** 맨 위 띠: 따라가는 여행에 새 판이 있거나 걷기 여행 GPX가 바뀌었을 때 */
+/** 맨 위 띠: 따라가는 여행에 새 판이 있거나 걷기 여행 GPX가 바뀌었을 때, 또는 따라가던 파일이 드라이브 목록에서 빠졌을 때 */
 export function remoteBanner(ctx) {
   const n = ctx.remote?.newer;
+  const lost = ctx.remote?.remote?.lost;
+  if (!n && lost) {
+    return el('button', { type: 'button', class: 'update-banner remote-banner', 'data-test': 'remote-lost',
+      onclick: () => { location.hash = '#settings'; } }, '따라가던 진행용 파일이 드라이브 목록에서 빠졌어요 · 눌러서 다시 고르기');
+  }
   if (!n) return null;
   const busy = ctx.remote.ui.busy === 'pick';
   const f = ctx.remote.remote.follow;
@@ -25,7 +30,17 @@ export function remoteBanner(ctx) {
       : `새 판이 있어요 (${n.trip.file.edition}판) · 눌러서 바꾸기`;
   return el('button', { type: 'button', class: 'update-banner remote-banner', 'data-test': 'remote-update', disabled: busy,
     title: f ? `지금 ${f.name}` : null,
-    onclick: () => ctx.actions.remote.pick(n.trip.id) }, label);
+    onclick: () => ctx.actions.remote.pick(n.trip.id, { fromBanner: true }) }, label);
+}
+
+const BANNER_NOTE_MS = 60000;
+
+/** 맨 위 띠를 눌러 받은 결과 한 줄 (1분 동안, 누르면 닫힘). 설정 화면에서는 "드라이브에서 받기" 칸에 같은 글이 있어 그리지 않는다. */
+export function remoteBannerNote(ctx, now = Date.now()) {
+  const note = ctx.remote?.ui.bannerNote;
+  if (!note || now - note.at > BANNER_NOTE_MS) return null;
+  return el('button', { type: 'button', class: `remote-note ${note.tone === 'done' ? 'remote-done' : 'warn'}`, 'data-test': 'remote-note',
+    onclick: () => ctx.actions.remote.closeBannerNote() }, `${note.text} · 닫기`);
 }
 
 function tripRow(ctx, t, shared) {
@@ -33,8 +48,10 @@ function tripRow(ctx, t, shared) {
   const current = f?.tripId === t.id;
   const newer = current && ctx.remote.newer;
   const busy = Boolean(ctx.remote.ui.busy);
-  const button = el('button', { type: 'button', class: 'small', disabled: busy || (current && !newer), onclick: () => ctx.actions.remote.pick(t.id) },
-    current ? (newer ? '새로 받기' : '받음') : '받기');
+  // 받는 동안 그 줄의 버튼은 "받는 중…", 모든 버튼은 끝날 때까지 못 누른다 (2026-12-16 덕주 요청)
+  const label = ctx.remote.ui.pickId === t.id ? '받는 중…' : current ? (newer ? '새로 받기' : '받음') : '받기';
+  const button = el('button', { type: 'button', class: 'small', 'data-test': 'remote-pick', disabled: busy || (current && !newer), onclick: () => ctx.actions.remote.pick(t.id) },
+    label);
   return el('li', { class: current ? 'remote-trip current' : 'remote-trip', 'data-test': 'remote-trip' },
     el('div', {},
       el('div', { class: 'remote-trip-name' }, shared ? `${t.folder} · ${t.title}` : t.folder),
@@ -73,7 +90,8 @@ function connectForm(ctx) {
 /** 설정 화면의 "드라이브에서 받기" 칸 */
 export function remoteSection(ctx) {
   const r = ctx.remote;
-  const msg = r.ui.message ? el('p', { class: r.ui.message.tone, 'data-test': 'remote-message' }, r.ui.message.text) : null;
+  // 결과 한 줄. 'done'은 받기·확인이 끝났다는 글 (흐린 글씨보다 눈에 띄게)
+  const msg = r.ui.message ? el('p', { class: r.ui.message.tone === 'done' ? 'remote-done' : r.ui.message.tone, 'data-test': 'remote-message' }, r.ui.message.text) : null;
   if (!r.link) {
     return el('section', { class: 'card', 'data-test': 'remote' },
       el('h2', {}, '드라이브에서 받기'),
@@ -85,21 +103,26 @@ export function remoteSection(ctx) {
   const busy = r.ui.busy === 'check';
   return el('section', { class: 'card', 'data-test': 'remote' },
     el('h2', {}, '드라이브에서 받기'),
-    msg,
-    remote.error && !r.ui.message ? el('p', { class: 'warn' }, ERROR_LINE[remote.error] ?? ERROR_LINE.server) : null,
+    remote.error && !r.ui.message ? el('p', { class: 'warn' }, (ERROR_LINE[remote.error] ?? ERROR_LINE.server) + (remote.errorMessage ? ` (${remote.errorMessage})` : '')) : null,
+    remote.lost ? el('p', { class: 'warn', 'data-test': 'remote-lost-line' }, `따라가던 진행용 파일(${remote.lost.name})이 드라이브 목록에서 빠져 새 판을 알려 줄 수 없어요. 파일 이름이 "진행용-이름-N판.md" 규칙에 맞는지 보고, 아래 목록에서 다시 골라 주세요.`) : null,
     trips === null ? el('p', { class: 'muted' }, busy ? '여행 목록을 받는 중…' : '아직 여행 목록을 받지 못했어요.')
       : trips.length ? el('ul', { class: 'remote-trips' }, trips.map((t) => tripRow(ctx, t, trips.filter((x) => x.folder === t.folder).length > 1)))
         : el('p', { class: 'muted' }, '드라이브에 받을 수 있는 진행용 파일이 없어요.'),
+    msg, // 누른 버튼(여행 목록, 지금 확인) 가까이에 둔다
     remote.follow ? el('p', { class: 'muted small', 'data-test': 'remote-follow' }, `지금 따라가는 여행: ${remote.follow.name}. 새 판이 나오면 맨 위에 알려 줘요.`)
       : trips?.length ? el('p', { class: 'muted small' }, '받을 여행을 고르세요. 직접 고른 파일을 쓰는 동안에는 새 판을 알려 주지 않아요.') : null,
     el('p', { class: 'muted small' }, remote.checkedAt ? `마지막 확인 ${when(remote.checkedAt)} (앱을 열어 둔 동안 30분마다)` : ''),
     el('div', { class: 'inline' },
-      el('button', { type: 'button', class: 'small', disabled: Boolean(r.ui.busy), 'data-test': 'remote-check', onclick: () => ctx.actions.remote.check() }, '지금 확인'),
+      el('button', { type: 'button', class: 'small', disabled: Boolean(r.ui.busy), 'data-test': 'remote-check', onclick: () => ctx.actions.remote.check() }, busy ? '확인 중…' : '지금 확인'),
       el('button', { type: 'button', class: 'small', 'data-test': 'remote-qr-toggle', onclick: () => ctx.actions.remote.toggleQr() }, r.ui.showQr ? 'QR 닫기' : '다른 폰 연결 QR 보이기')),
     r.ui.showQr ? el('div', { class: 'remote-qr-box' },
       qrCanvas(linkUrl(location.href, r.link)),
       el('p', { class: 'warn small' }, '이 QR에는 열쇠가 들어 있어요. 가족 폰에만 보여 주고 사진으로 보내지 마세요.')) : null,
-    el('button', { type: 'button', class: 'small', 'data-test': 'remote-forget', onclick: () => ctx.actions.remote.forget() }, '이 폰의 연결 지우기'));
+    // 되돌리려면 연결 QR을 다시 찍어야 해서 묻고 지운다. QR 버튼과 붙어 있지 않게 따로 한 줄에 둔다 (2026-12-16 다듬기 점검)
+    el('div', { class: 'remote-forget-row' },
+      el('button', { type: 'button', class: 'small', 'data-test': 'remote-forget',
+        onclick: () => { if (confirm('이 폰의 드라이브 연결을 지울까요? 받아 둔 진행용 파일은 그대로 있어요. 다시 받으려면 연결 QR을 다시 찍어야 해요.')) ctx.actions.remote.forget(); } },
+      '이 폰의 연결 지우기')));
 }
 
 const ERROR_LINE = {
@@ -107,6 +130,8 @@ const ERROR_LINE = {
   network: '마지막 확인 때 인터넷이나 드라이브에 닿지 못했어요.',
   server: '마지막 확인 때 드라이브에서 받아 오지 못했어요.',
   file: '마지막 확인 때 드라이브에서 받아 오지 못했어요.',
+  setup: '마지막 확인 때 Apps Script 설정(스크립트 속성)이 덜 돼 있었어요.',
+  drive: '마지막 확인 때 Apps Script가 드라이브를 읽다가 오류가 났어요.',
 };
 
 // ---- QR 찍기 (앱 안에서 카메라로). 화면을 다시 그려도 카메라가 끊기지 않게 따로 둔다 ----

@@ -33,12 +33,15 @@ function fileSection(ctx) {
       el('h2', {}, '진행용 파일'),
       el('dl', {},
         el('dt', {}, '여행'), el('dd', {}, saved.trip.meta['여행']),
-        el('dt', {}, '형식'), el('dd', { 'data-test': 'format' }, saved.trip.meta['형식']),
-        el('dt', {}, '가공'), el('dd', { 'data-test': 'processed' }, saved.trip.meta['가공']),
-        el('dt', {}, '원본'), el('dd', {}, saved.trip.meta['원본'] ?? '없음'),
+        el('dt', {}, '가공'), processedLine(saved.trip.meta['가공']),
         el('dt', {}, '일정'), el('dd', {}, `${saved.trip.days[0].date} ~ ${saved.trip.days.at(-1).date}, ${saved.trip.days.length}일, 단계 ${allSteps(saved.trip).length}개`),
         el('dt', {}, '파일'), el('dd', {}, saved.name),
-        el('dt', {}, '불러옴'), el('dd', { 'data-test': 'loaded-at' }, dateTimeLabel(loaded.date, loaded.time))))
+        el('dt', {}, '불러옴'), el('dd', { 'data-test': 'loaded-at' }, dateTimeLabel(loaded.date, loaded.time))),
+      // 파일 형식 버전과 원본 문서는 평소에 볼 일이 적어 접어 둔다 (2026-12-16 다듬기)
+      el('details', { class: 'file-more' }, el('summary', { class: 'muted small' }, '파일 자세히 (형식, 원본)'),
+        el('dl', {},
+          el('dt', {}, '형식'), el('dd', { 'data-test': 'format' }, saved.trip.meta['형식']),
+          el('dt', {}, '원본'), el('dd', {}, saved.trip.meta['원본'] ?? '없음'))))
       : el('section', { class: 'card' }, el('h2', {}, '진행용 파일'), el('p', { class: 'muted' }, '아직 불러온 파일이 없어요.')),
     el('label', { class: 'button' }, '진행용 파일 불러오기', input),
   ];
@@ -94,6 +97,25 @@ function aboutSection(ctx) {
     el('dl', {},
       el('dt', {}, '버전'), el('dd', { 'data-test': 'app-version' }, ctx.appVersion)),
     el('p', { class: 'muted small' }, '가족 폰끼리 버전과 진행용 파일의 가공 시각이 같은지 확인하세요. 지도 © OpenStreetMap contributors, 바탕 지도 OpenFreeMap·OpenMapTiles, Leaflet(BSD-2), MapLibre GL JS(BSD-3).'));
+}
+
+/**
+ * "가공" 줄을 짧게 (2026-12-16 덕주 요청: 판마다 바뀐 내용까지 다 보여 너무 길었다).
+ * "2026-12-16 (Claude, 17판: 16판에서 … 16판: …)" → "2026-12-16 (Claude, 17판)" 한 줄, 판마다 바뀐 내용은 접어 둔다.
+ * 짧은 줄("2026-12-11 16:30 (Claude)")은 그대로. 진행용 파일 자체는 그대로다.
+ */
+function shortProcessed(text) {
+  const full = String(text ?? '');
+  const m = full.match(/^([^(]*?)\s*\(([^,:()]+),\s*(\d+)판\s*:/);
+  if (m) return `${m[1]} (${m[2].trim()}, ${m[3]}판)`;
+  return full.length > 40 ? `${full.slice(0, 40)}…` : full;
+}
+
+function processedLine(text) {
+  const short = shortProcessed(text);
+  if (short === String(text ?? '')) return el('dd', { 'data-test': 'processed' }, short);
+  return el('dd', { 'data-test': 'processed' }, short,
+    el('details', { class: 'processed-history' }, el('summary', { class: 'muted small' }, '판마다 바뀐 내용'), el('p', { class: 'muted small' }, text)));
 }
 
 export function settingsScreen(ctx) {

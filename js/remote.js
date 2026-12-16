@@ -2,8 +2,13 @@
 // 덕주가 배포한 구글 Apps Script 주소와 열쇠("연결")를 폰에 저장해 두고, 여행 목록과 진행용 파일·GPX를 받아 온다.
 // 연결이 없는 폰에서는 아무것도 받지 않고 아무것도 저장하지 않는다. 진행용 파일을 직접 고르는 방법은 그대로 있다.
 
+import { matchGpxName } from './walk.js';
+
 const LINK_KEY = 'tour-guide.link'; // {url, key, savedAt}
-const REMOTE_KEY = 'tour-guide.remote'; // {trips, checkedAt, error, follow: {tripId, title, fileId, name, updated, gpx: {GPX 파일 번호: 고친 시각} | null} | null}
+const REMOTE_KEY = 'tour-guide.remote'; // {trips, checkedAt, error, errorMessage, lost: {name} | null, follow: {tripId, title, fileId, name, updated, gpx: {GPX 파일 번호: 고친 시각} | null, gpxNames: [진행용 파일의 GPX 이름] | null} | null}
+// 드라이브에서 받은 진행용 파일 글. 같은 파일(같은 드라이브 번호·같은 고친 시각)을 다시 고르면 받지 않고 이것을 쓴다 (2026-12-16 덕주 결정).
+// 지금 여행 목록에 있는 파일만 남긴다. GPX는 걷기 칸 저장(tour-guide.gpx)에 받은 곳을 함께 적는다 (js/walk-store.js).
+const COPIES_KEY = 'tour-guide.remote-files'; // {[드라이브 파일 번호]: {updated, name, text}}
 export const CHECK_EVERY_MS = 30 * 60 * 1000; // 여행 목록을 다시 확인하는 간격 (앱을 열어 둔 동안, 화면이 다시 보일 때)
 const TIMEOUT_MS = 30000;
 const EXEC_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
@@ -48,10 +53,31 @@ export const loadLink = () => read(LINK_KEY);
 export function saveLink(link) {
   localStorage.setItem(LINK_KEY, JSON.stringify({ url: link.url, key: link.key, savedAt: new Date().toISOString() }));
 }
-/** 연결을 지운다. 이미 불러온 진행용 파일과 GPX는 그대로 남는다. */
+/** 연결을 지운다. 이미 불러온 진행용 파일과 GPX는 그대로 남는다 (받아 둔 다른 여행의 진행용 파일 글은 지운다). */
 export function forgetLink() {
   localStorage.removeItem(LINK_KEY);
   localStorage.removeItem(REMOTE_KEY);
+  localStorage.removeItem(COPIES_KEY);
+}
+
+/** 목록의 파일({id, updated})과 같은 것을 받아 둔 적이 있으면 {updated, name, text}, 없으면 null. */
+export function loadCopy(file) {
+  const c = read(COPIES_KEY)?.[file?.id];
+  return c && c.updated === file.updated && typeof c.text === 'string' ? c : null;
+}
+
+/** 받아 둔 글 중 여행 목록(trips)의 진행용 파일이 아닌 것을 지우고, copy({id, updated, name, text})가 있으면 더한다. 저장 공간이 모자라면 남기지 않는다. */
+export function keepCopies(trips, copy = null) {
+  const ids = new Set((trips ?? []).map((t) => t.file?.id));
+  const all = Object.fromEntries(Object.entries(read(COPIES_KEY) ?? {}).filter(([id]) => ids.has(id)));
+  if (copy && ids.has(copy.id)) all[copy.id] = { updated: copy.updated, name: copy.name, text: copy.text };
+  try {
+    localStorage.setItem(COPIES_KEY, JSON.stringify(all));
+  } catch {
+    try {
+      localStorage.removeItem(COPIES_KEY); // 다음에 다시 받으면 된다
+    } catch { /* 그대로 둔다 */ }
+  }
 }
 
 export const loadRemote = () => read(REMOTE_KEY) ?? { trips: null, checkedAt: null, follow: null };
@@ -68,7 +94,9 @@ async function call(link, params, fetchFn) {
     const res = await fetchFn(`${link.url}?${q}`, { signal: ctrl?.signal, cache: 'no-store' });
     const body = await res.json();
     if (body?.ok) return body;
-    return { error: body?.error === 'key' ? 'key' : body?.error === 'file' ? 'file' : 'server', message: body?.message ?? null };
+    // setup·drive는 Code.gs가 원인 글(message)과 함께 돌려준다 (2026-12-16 정합성 검토: 전에는 모두 'server' 한 문구로 뭉쳤다)
+    const known = ['key', 'file', 'setup', 'drive'];
+    return { error: known.includes(body?.error) ? body.error : 'server', message: typeof body?.message === 'string' ? body.message.slice(0, 200) : null };
   } catch {
     return { error: 'network' };
   } finally {
@@ -76,7 +104,7 @@ async function call(link, params, fetchFn) {
   }
 }
 
-/** 여행 목록. {trips} 또는 {error: 'key'|'network'|'server'|'file'} */
+/** 여행 목록. {trips} 또는 {error: 'key'|'network'|'server'|'file'|'setup'|'drive', message} */
 export async function fetchTrips(link, fetchFn = fetch) {
   const r = await call(link, {}, fetchFn);
   if (r.error) return r;
@@ -97,14 +125,25 @@ export const ERROR_TEXT = {
   network: '인터넷에 연결되지 않았거나 드라이브가 답하지 않아요. 앞서 받은 파일을 그대로 써요.',
   server: '드라이브에서 받아 오지 못했어요. 앞서 받은 파일을 그대로 써요.',
   file: '그 파일이 드라이브 목록에서 빠졌어요. 여행 목록을 새로 고쳐 주세요.',
+  setup: 'Apps Script 설정이 덜 됐어요 (스크립트 속성). 앞서 받은 파일을 그대로 써요.',
+  drive: 'Apps Script가 드라이브를 읽다가 오류가 났어요. 앞서 받은 파일을 그대로 써요.',
 };
 
-/** GPX 목록을 바뀜 비교용 {파일 번호: 고친 시각}으로. */
-export const gpxStamp = (trip) => Object.fromEntries((trip?.gpx ?? []).map((g) => [g.id, g.updated]));
+/** 화면에 보일 오류 글. Code.gs가 원인 글을 주면 괄호 안에 붙인다. */
+export const errorText = (r) => (ERROR_TEXT[r.error] ?? ERROR_TEXT.server) + (r.message ? ` (${r.message})` : '');
+
+/**
+ * 여행 폴더의 GPX 중 진행용 파일의 GPX 이름(names)에 맞는 것만 (2026-12-16 정합성 검토: 선택 경로 GPX까지 받아 "맞는 이름이 없어" 오류가 보였다).
+ * names가 없으면(예전에 받아 둔 follow) 모두.
+ */
+export const relatedGpx = (trip, names) => (trip?.gpx ?? []).filter((g) => !names || matchGpxName(g.name, names).how !== 'none');
+
+/** GPX 목록을 바뀜 비교용 {파일 번호: 고친 시각}으로. names를 주면 그 이름에 맞는 GPX만 본다. */
+export const gpxStamp = (trip, names) => Object.fromEntries(relatedGpx(trip, names).map((g) => [g.id, g.updated]));
 
 /**
  * 따라가는 여행에 새 판이 있으면 {trip, why: 'file'}, 걷기 여행의 GPX가 바뀌었으면 {trip, why: 'gpx'}, 없으면 null.
- * follow.gpx는 걷기 여행일 때만 채운다 (일반 여행은 GPX를 쓰지 않음).
+ * follow.gpx는 걷기 여행일 때만 채운다 (일반 여행은 GPX를 쓰지 않음). 진행용 파일의 GPX 이름에 맞지 않는 GPX가 바뀐 것은 알리지 않는다.
  */
 export function newerTrip(remote) {
   const f = remote?.follow;
@@ -112,7 +151,7 @@ export function newerTrip(remote) {
   const t = remote.trips.find((x) => x.id === f.tripId);
   if (!t) return null;
   if (t.file.id !== f.fileId || t.file.updated !== f.updated) return { trip: t, why: 'file' };
-  if (f.gpx && JSON.stringify(gpxStamp(t)) !== JSON.stringify(f.gpx)) return { trip: t, why: 'gpx' };
+  if (f.gpx && JSON.stringify(gpxStamp(t, f.gpxNames)) !== JSON.stringify(f.gpx)) return { trip: t, why: 'gpx' };
   return null;
 }
 

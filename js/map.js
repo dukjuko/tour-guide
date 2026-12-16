@@ -12,6 +12,9 @@ const VECTOR_ATTRIBUTION = '<a href="https://openfreemap.org">OpenFreeMap</a> &c
 
 // 이동 순서 선과 화살표 색 (css/app.css .route-arrow와 같은 값)
 const ROUTE_COLOR = '#6a1fb0';
+// 걷기 모드 GPX 트랙 색 (2026-12-16 덕주 요청 "3번 PR 만들기"): 진한 파랑 실선. 이동 순서 선(보라 점선), 번호 점(살구),
+// 내 위치(초록)와 다르게 보이게 하고, 흰 테두리를 깔아 바탕 지도가 없어도(인터넷이 없어도) 선이 보이게 한다.
+const TRACK_COLOR = '#0b5ed7';
 
 let loading = null;
 
@@ -63,7 +66,7 @@ function webglSupported() {
   }
 }
 
-const view = { container: null, map: null, layer: null, fitKey: null, options: null, base: null, baseLayer: null };
+const view = { container: null, map: null, layer: null, fitKey: null, options: null, base: null, baseLayer: null, trackLayer: null, track: null };
 
 function setBase(L, kind, layer) {
   if (view.baseLayer) view.map.removeLayer(view.baseLayer);
@@ -103,6 +106,7 @@ async function useVector(L) {
  * @param options.route [{from:{lat,lng}, to:{lat,lng}, passed, focus, dim}] 이동 순서 선. 직선 점선과 가운데 화살표로 그린다 (누를 수 없음).
  *   focus: 고른 단계로 들어오는 선 (굵게), dim: 고른 단계가 있을 때 나머지 선 (흐리게).
  * @param options.fit [{lat, lng}] | null 처음 열 때 맞출 점들 (단계 상세에서 고른 단계). 없으면 하루 전체에 맞춘다.
+ * @param options.track [[위도, 경도]...] | 없음. 걷기 모드에서 그날 GPX 트랙 (screen-map.js). 파란 실선으로 그리고 "하루 전체 보기" 맞춤에 넣는다.
  * @param options.fitKey 바뀌면 지도를 다시 맞춘다 (같으면 사용자가 옮긴 지도를 그대로 둔다)
  * @param options.onPick 있으면 지도를 누른 곳의 좌표로 부른다 (점검 모드 위치 고르기)
  */
@@ -133,6 +137,7 @@ function update(L) {
   requestAnimationFrame(() => view.map.invalidateSize());
   view.container.classList.toggle('picking', Boolean(onPick));
 
+  drawTrack(L, view.options.track ?? null);
   view.layer.clearLayers();
   // 이동 순서 선을 먼저 그린다 (점 아래에 깔리고, 누를 수 없어 점을 가리지 않는다).
   // 강조할 선은 마지막에 그려 다른 선 위에 오게 한다 (같은 길로 오가는 날 겹쳐도 보이게).
@@ -185,6 +190,23 @@ function update(L) {
   }
 }
 
+// 걷기 모드 GPX 트랙 ([[위도, 경도]...], 폰에 저장된 간추린 점). 일반 여행에서는 넘어오지 않아(null) 아무것도 만들지 않는다.
+// 트랙은 점이 수천 개라 30초마다 다시 그리지 않는다: 트랙 배열이 바뀔 때만(다른 날짜, GPX를 새로 불러옴) 따로 둔 층을 다시 만든다.
+// 위치·인터넷을 쓰지 않고 저장된 점을 선으로 그리기만 한다. 층은 이동 순서 선보다 먼저 지도에 올려 선과 점 아래에 깔린다
+// (이동 순서 선은 다시 그릴 때마다 새로 올라가므로 늘 트랙 위에 온다). 누를 수 없어 점을 가리지 않는다.
+function drawTrack(L, track) {
+  if (track === view.track) return;
+  view.track = track;
+  if (!view.trackLayer) {
+    if (!track) return;
+    view.trackLayer = L.layerGroup().addTo(view.map);
+  }
+  view.trackLayer.clearLayers();
+  if (!(track?.length > 1)) return;
+  L.polyline(track, { color: '#ffffff', weight: 7, opacity: 0.85, interactive: false, className: 'gpx-track-casing' }).addTo(view.trackLayer);
+  L.polyline(track, { color: TRACK_COLOR, weight: 4, opacity: 0.9, interactive: false, className: 'gpx-track' }).addTo(view.trackLayer);
+}
+
 // 지도 탭을 떠나면 부른다. 다시 들어오면 (같은 날, 같은 단계라도) 처음처럼 다시 맞춘다.
 export function forgetFit() {
   view.fitKey = null;
@@ -200,10 +222,27 @@ function fitTo(list) {
   else view.map.fitBounds(list, { padding: [40, 40], maxZoom: 17 });
 }
 
-// "하루 전체 보기": 그날 장소들만 다 보이게. 내 위치는 점으로만 그리고 맞추는 데 넣지 않는다
+// "하루 전체 보기": 그날 장소들(걷기 모드면 트랙까지) 다 보이게. 내 위치는 점으로만 그리고 맞추는 데 넣지 않는다
 // (여행 전 한국에서 열면 한국까지 넣느라 일본 전체가 보였다, 2026-12-14).
+// 걷기 모드에서 그날 GPX 트랙을 그렸으면 트랙 전체도 화면에 들어오게 맞춘다 (2026-12-16 덕주 요청 "1번 가즈아":
+// 단계 점에만 맞추면 트랙 끝이 화면 밖으로 나갔다). 트랙은 점이 수천 개라 남북·동서 끝 두 점(모서리)만 더한다.
+// 트랙이 없으면(일반 여행, GPX를 안 불러온 날) 전처럼 단계 점에만 맞춘다. 날짜를 처음 열 때도 이 맞춤을 쓴다.
 export function showAll() {
-  fitTo(view.options.points.map((p) => [p.lat, p.lng]));
+  const list = view.options.points.map((p) => [p.lat, p.lng]);
+  const track = view.options.track;
+  fitTo(track?.length > 1 ? [...list, ...trackCorners(track)] : list);
+}
+
+function trackCorners(track) {
+  let [s, w] = track[0];
+  let [n, e] = track[0];
+  for (const [lat, lng] of track) {
+    if (lat < s) s = lat;
+    if (lat > n) n = lat;
+    if (lng < w) w = lng;
+    if (lng > e) e = lng;
+  }
+  return [[s, w], [n, e]];
 }
 
 // "지금 단계로": 지금 단계(좌표가 없으면 다음 단계)와 가까이 있는 내 위치가 보이게 (screen-map.js focus)

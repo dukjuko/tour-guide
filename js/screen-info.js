@@ -12,10 +12,14 @@ function lodgingFor(trip, dayNumber) {
 // 비상 연락처의 전화번호(+81-3-3455-2601, 050-3816-2787, 110, 119)를 누르면 전화가 걸리게 한다.
 const PHONE = /\+?\d{2,4}(?:-\d{1,4}){1,3}|\b11[09]\b/g;
 
-export function withTelLinks(text) {
+// 단계 가이드 글의 전화번호 (2026-12-16 다듬기). 주소 번지(5-52-4)나 날짜를 잘못 잡지 않게
+// 0이나 +국가번호로 시작하고 끝이 네 자리인 번호만 (050-5484-6666, 052-238-3355, +81-3-3455-2601).
+export const GUIDE_PHONE = /(?<![\d-])(?:\+\d{1,3}-\d{1,4}|0\d{1,3})-\d{3,4}-\d{4}(?![\d-])/g;
+
+export function withTelLinks(text, pattern = PHONE) {
   const parts = [];
   let last = 0;
-  for (const m of text.matchAll(PHONE)) {
+  for (const m of text.matchAll(pattern)) {
     parts.push(text.slice(last, m.index), el('a', { href: `tel:${m[0].replace(/-/g, '')}`, 'data-test': 'tel' }, m[0]));
     last = m.index + m[0].length;
   }
@@ -27,6 +31,10 @@ export function infoScreen(ctx) {
   if (!ctx.trip) return homeScreen(ctx);
   const { trip, pos } = ctx;
   const lodging = lodgingFor(trip, pos.day?.number ?? null);
+  if (!trip.common.length) { // 빈 화면 대신 까닭을 보여준다 (2026-12-16 다듬기)
+    return el('section', { class: 'card', 'data-test': 'info-empty' },
+      el('p', { class: 'muted' }, '이 진행용 파일에는 공통 정보(숙소, 비상 연락처 같은)가 없어요.'));
+  }
   return trip.common.map((part) => {
     // 예약 일정은 홈의 "다가오는 예약"과 같은 표기로, 지난 것과 날짜 미정까지 모두 (2026-12-16)
     if (part.title === '예약 일정' && trip.bookings.length) {

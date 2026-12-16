@@ -1,6 +1,6 @@
 // 드라이브 받아 오기를 앱 상태에 잇는다 (docs/drive-fetch.md). 화면은 js/screen-remote.js.
 // 연결(tour-guide.link)이 없으면 아무것도 받지 않고 저장하지도 않는다. 그래서 연결하지 않은 폰은 예전과 같다.
-import { parseLink, loadLink, saveLink, forgetLink, loadRemote, saveRemote, fetchTrips, fetchFile, newerTrip, checkDue, gpxStamp, ERROR_TEXT } from './remote.js';
+import { parseLink, loadLink, saveLink, forgetLink, loadRemote, saveRemote, fetchTrips, fetchFile, newerTrip, checkDue, gpxStamp, relatedGpx, errorText, loadCopy, keepCopies } from './remote.js';
 import { isWalkTrip } from './walk.js';
 
 /**
@@ -18,12 +18,33 @@ export function takeLinkFromHash() {
  * deps: {
  *   loadText(text, name) → 파싱한 trip(오류 없을 때) 또는 null (state.rejected는 loadText가 채운다),
  *   loadGpx(fileLikes) → 걷기 여행 GPX 저장 (js/walk-app.js walkActions.loadGpx),
+ *   splitGpx([{name, id, updated}]) → {fetch, kept} 다시 받을 GPX와 폰에 같은 것이 있는 GPX (walkActions.splitGpx),
  *   render(), settingsOpen() → 지금 설정 화면인지
  * }
  */
+/** "지금 확인" 결과 한 줄. 따라가는 여행이 있으면 새 판이 있는지, 없으면 받은 여행 수. */
+function checkResult(remote) {
+  const n = newerTrip(remote);
+  if (n?.why === 'file') return `새 판이 있어요 (${n.trip.title} ${n.trip.file.edition}판). 맨 위 띠나 "새로 받기"를 누르세요.`;
+  if (n?.why === 'gpx') return 'GPX가 바뀌었어요. 맨 위 띠나 "새로 받기"를 누르세요.';
+  if (remote.follow) {
+    const t = remote.trips.find((x) => x.id === remote.follow.tripId);
+    return `새 판 없음 (지금 ${t ? `${t.title} ${t.file.edition}판` : remote.follow.name}).`;
+  }
+  if (remote.lost) return null; // 아래 "목록에서 빠졌어요" 줄이 알린다
+  return `여행 목록을 받았어요 (${remote.trips.length}개). 받을 여행을 고르세요.`;
+}
+
 export function remoteController(deps) {
-  // busy: 'check' | 'pick' | null. message: 화면에 한 줄로 보이는 결과. scan, showQr: 설정 화면 상태
-  const ui = { busy: null, message: null, scan: null, showQr: false };
+  // busy: 'check' | 'pick' | null. pickId: 받는 중인 여행 번호. message: 화면에 한 줄로 보이는 결과. scan, showQr: 설정 화면 상태
+  // bannerNote: 맨 위 새 판 띠를 눌러 받은 결과 {text, tone, at}. 설정 밖 화면에서 띠 자리에 잠깐 보인다
+  // (2026-12-16 다듬기 점검: 띠로 받다가 실패하면 설정 화면에만 적혀 있었고, 성공하면 띠가 말없이 사라졌다)
+  const ui = { busy: null, pickId: null, message: null, scan: null, showQr: false, bannerNote: null };
+
+  function idle() {
+    ui.busy = null;
+    ui.pickId = null;
+  }
 
   function setMessage(text, tone = 'muted') {
     ui.message = text ? { text, tone } : null;
@@ -33,64 +54,109 @@ export function remoteController(deps) {
     const link = loadLink();
     if (!link || ui.busy) return;
     ui.busy = 'check';
-    if (!background) deps.render();
+    if (!background) {
+      setMessage('드라이브에서 새 판을 확인하는 중…'); // 누른 뒤 바로 보이게 (2026-12-16 덕주 요청: 받는 3초 동안 화면에 변화가 없었다)
+      deps.render();
+    }
     const r = await fetchTrips(link);
-    ui.busy = null;
+    idle();
     const remote = loadRemote();
     if (!loadLink()) return; // 받는 동안 연결을 지웠다
     remote.checkedAt = new Date().toISOString();
     if (r.error) {
       remote.error = r.error;
+      remote.errorMessage = r.message ?? null;
     } else {
       remote.trips = r.trips;
+      keepCopies(r.trips); // 목록에서 빠진 진행용 파일의 받아 둔 글은 지운다
       remote.error = null;
-      if (remote.follow && !r.trips.some((t) => t.id === remote.follow.tripId)) remote.follow = null; // 드라이브에서 빠진 여행
+      remote.errorMessage = null;
+      // 따라가던 여행이 목록에서 빠졌다 (파일 이름이 규칙에서 벗어남, 폴더 이동·삭제 등). 조용히 멈추지 않고 알린다 (2026-12-16 정합성 검토)
+      if (remote.follow && !r.trips.some((t) => t.id === remote.follow.tripId)) {
+        remote.lost = { name: remote.follow.name };
+        remote.follow = null;
+      }
     }
     saveRemote(remote);
-    if (!background) setMessage(r.error ? ERROR_TEXT[r.error] : null, r.error ? 'warn' : 'muted');
+    if (!background) {
+      if (r.error) setMessage(errorText(r), 'warn');
+      else setMessage(checkResult(remote), 'done');
+    }
     if (!background || !deps.settingsOpen()) deps.render();
   }
 
   // 여행 하나를 받아 불러온다. 걷기 여행이면 그 여행 폴더의 GPX도 받는다.
-  async function pick(tripId) {
+  // fromBanner: 맨 위 띠를 눌렀으면 결과를 띠 자리에도 남긴다 (설정 화면의 결과 한 줄은 그대로)
+  async function pick(tripId, { fromBanner = false } = {}) {
     const link = loadLink();
     const remote = loadRemote();
     const t = remote.trips?.find((x) => x.id === tripId);
     if (!link || !t || ui.busy) return;
     ui.busy = 'pick';
-    setMessage(`${t.folder} 받는 중…`);
+    ui.pickId = t.id;
+    ui.bannerNote = null;
+    setMessage(`${t.title} ${t.file.edition}판 받는 중…`);
     deps.render();
-    const f = await fetchFile(link, t.file.id);
-    if (f.error) {
-      ui.busy = null;
-      setMessage(ERROR_TEXT[f.error], 'warn');
+    const done = (text, tone) => {
+      idle();
+      setMessage(text, tone);
+      if (fromBanner) ui.bannerNote = { text, tone, at: Date.now() };
       deps.render();
-      return;
+    };
+    // 같은 파일(드라이브 번호·고친 시각이 목록과 같음)을 받아 둔 적이 있으면 다시 받지 않는다 (2026-12-16 덕주 결정)
+    const copy = loadCopy(t.file);
+    let f = copy;
+    if (!copy) {
+      f = await fetchFile(link, t.file.id);
+      if (f.error) {
+        done(errorText(f), 'warn');
+        return;
+      }
     }
     const trip = deps.loadText(f.text, f.name);
     if (!trip) {
-      ui.busy = null;
-      setMessage(`"${f.name}"에 형식 오류가 있어 불러오지 않았어요.`, 'warn');
-      deps.render();
+      done(`"${f.name}"에 형식 오류가 있어 불러오지 않았어요.`, 'warn');
       return;
     }
+    if (!copy) keepCopies(loadRemote().trips, { id: t.file.id, updated: f.updated ?? t.file.updated, name: f.name, text: f.text });
     const walk = isWalkTrip(trip);
+    // 진행용 파일의 "GPX" 줄에 맞는 GPX만 받는다. 같은 폴더의 선택 경로 GPX 같은 다른 파일은 받지 않는다.
+    const names = walk ? [...new Set(trip.days.filter((d) => d.walk?.gpx).map((d) => d.walk.gpx))] : null;
+    const want = walk ? relatedGpx(t, names) : [];
+    // 폰에 같은 드라이브 파일·같은 고친 시각으로 저장된 GPX는 다시 받지 않는다
+    const { fetch: need, kept } = want.length ? deps.splitGpx(want) : { fetch: [], kept: [] };
     let gpxNote = '';
-    if (walk && t.gpx.length) {
+    let failed = 0;
+    let saved = 0;
+    let unsaved = 0;
+    if (need.length) {
       const got = [];
-      for (const g of t.gpx) {
+      for (const g of need) {
         const r = await fetchFile(link, g.id);
-        if (!r.error) got.push({ name: r.name, text: async () => r.text });
+        if (!r.error) got.push({ name: r.name, text: async () => r.text, src: { id: g.id, updated: r.updated ?? g.updated } });
       }
-      await deps.loadGpx(got);
-      if (got.length < t.gpx.length) gpxNote = ` GPX ${t.gpx.length}개 중 ${t.gpx.length - got.length}개는 받지 못했어요.`;
+      const results = await deps.loadGpx(got);
+      saved = Array.isArray(results) ? results.filter((x) => x.ok).length : got.length;
+      failed = need.length - got.length;
+      if (failed) gpxNote += ` GPX ${need.length}개 중 ${failed}개는 받지 못했어요.`;
+      unsaved = got.length - saved;
+      if (unsaved) gpxNote += ` 받은 GPX ${unsaved}개는 저장하지 않았어요 (걷기 칸에 이유).`;
     }
+    const skipped = walk ? t.gpx.length - want.length : 0;
+    if (skipped) gpxNote += ` 진행용 파일의 GPX 이름과 맞지 않는 GPX ${skipped}개는 받지 않았어요.`;
     const latest = loadRemote();
-    latest.follow = { tripId: t.id, title: t.title, fileId: t.file.id, name: t.file.name, updated: t.file.updated, gpx: walk ? gpxStamp(t) : null };
+    latest.follow = { tripId: t.id, title: t.title, fileId: t.file.id, name: t.file.name, updated: t.file.updated, gpx: walk ? gpxStamp(t, names) : null, gpxNames: names };
+    latest.lost = null;
     saveRemote(latest);
-    ui.busy = null;
-    setMessage(`${t.file.name}을 받았어요.${gpxNote}`, gpxNote ? 'warn' : 'muted');
-    deps.render();
+    // 결과 한 줄: 무엇을 받았는지 (몇 판, GPX 몇 개), 폰에 있던 것을 그대로 썼으면 그것도
+    const total = saved + kept.length;
+    const what = total ? `${t.title} ${t.file.edition}판과 GPX ${total}개를` : `${t.title} ${t.file.edition}판을`;
+    const fetched = !copy || need.length > 0;
+    const reused = [copy ? '진행용 파일' : null, kept.length ? `GPX ${kept.length}개` : null].filter(Boolean);
+    let head = `${what} 받았어요.`;
+    if (!fetched) head = `${what} 폰에 있던 것으로 열었어요. 드라이브와 같아 다시 받지 않았어요.`;
+    else if (reused.length) head = `${what} 준비했어요. 폰에 있던 ${reused.join('과 ')}${kept.length ? '는' : '은'} 드라이브와 같아 다시 받지 않았어요.`;
+    done(`${head}${gpxNote}`, failed || unsaved ? 'warn' : 'done');
   }
 
   return {
@@ -106,7 +172,7 @@ export function remoteController(deps) {
         return false;
       }
       saveLink(link);
-      saveRemote({ trips: null, checkedAt: null, error: null, follow: null });
+      saveRemote({ trips: null, checkedAt: null, error: null, errorMessage: null, lost: null, follow: null });
       setMessage('연결했어요. 아래 여행 목록에서 받을 여행을 고르세요.');
       check();
       return true;
@@ -114,6 +180,7 @@ export function remoteController(deps) {
     forget() {
       forgetLink();
       ui.showQr = false;
+      ui.bannerNote = null;
       setMessage('연결을 지웠어요. 받아 둔 진행용 파일은 그대로 있어요.');
       deps.render();
     },
@@ -121,11 +188,17 @@ export function remoteController(deps) {
     manualLoaded() {
       if (!loadLink()) return;
       const remote = loadRemote();
-      if (!remote.follow) return;
+      if (!remote.follow && !remote.lost) return;
       remote.follow = null;
+      remote.lost = null;
       saveRemote(remote);
     },
     due: (now) => checkDue(loadLink(), loadRemote(), now),
+    /** 띠 자리의 받기 결과를 닫는다 */
+    closeBannerNote() {
+      ui.bannerNote = null;
+      deps.render();
+    },
     toggleQr() {
       ui.showQr = !ui.showQr;
       deps.render();

@@ -14,7 +14,7 @@ import { infoScreen } from './screen-info.js';
 import { forgetFit } from './map.js';
 import { walkContext, walkTrackLocation, recordRealLocation, afterTripLoaded, walkActions, walkPosition } from './walk-app.js';
 import { remoteController, takeLinkFromHash } from './remote-app.js';
-import { remoteBanner, scannerNode, closeScanner } from './screen-remote.js';
+import { remoteBanner, remoteBannerNote, scannerNode, closeScanner } from './screen-remote.js';
 
 const STORAGE_KEY = 'tour-guide.trip';
 const PAUSE_KEY = 'tour-guide.paused'; // 오늘 일정 안내를 멈춘 날짜. 폰마다 따로, 다음 날에는 자동으로 풀림
@@ -141,6 +141,7 @@ const remote = remoteController({
     return trip;
   },
   loadGpx: (files) => actions.walk.loadGpx(files),
+  splitGpx: (files) => actions.walk.splitGpx(files),
   render: () => render(),
   settingsOpen: () => parseRoute().name === 'settings',
 });
@@ -187,7 +188,7 @@ function render() {
   const judgeWith = ctx.locationStale ? { error: JUDGEMENT.stale } : ctx.location;
   ctx.judged = ctx.pos && !ctx.time.paused ? judgeLocation(ctx.pos, judgeWith) : { judgement: null, nextArrived: null };
   // 걷기 여행 파일일 때만 채운다. 일반 여행 파일이면 null이라 화면에 아무것도 더하지 않는다.
-  ctx.walk = trip ? walkContext({ trip, pos: ctx.pos, location: ctx.location, inspect: state.inspect, now: nowMs(state.inspect), tz, ui: walkUi }) : null;
+  ctx.walk = trip ? walkContext({ trip, pos: ctx.pos, location: ctx.location, locationStale: ctx.locationStale, inspect: state.inspect, now: nowMs(state.inspect), tz, ui: walkUi }) : null;
   const route = parseRoute();
   if (route.name !== 'map') forgetFit();
   const screen = route.name === 'timeline' ? timelineScreen(ctx, route.day)
@@ -196,10 +197,12 @@ function render() {
     : route.name === 'step' ? stepScreen(ctx, route.id)
       : route.name === 'settings' ? settingsScreen(ctx)
         : homeScreen(ctx);
+  // 위쪽 띠들은 한 묶음으로 위에 붙인다. 따로 붙이면 서로 겹쳐 하나만 보였다 (2026-12-16 다듬기).
+  // 띠를 눌러 받은 결과 한 줄은 지금처럼 붙이지 않아 위로 밀려 올라간다.
+  const bars = [updateBanner(ctx), remoteBanner(ctx), inspectBanner(ctx)].filter(Boolean);
   document.body.replaceChildren(...[
-    updateBanner(ctx),
-    remoteBanner(ctx),
-    inspectBanner(ctx),
+    bars.length ? el('div', { class: 'top-bars' }, ...bars) : null,
+    route.name !== 'settings' ? remoteBannerNote(ctx) : null,
     el('header', {}, el('h1', {}, '상어투어'), el('span', { class: 'muted clock', 'data-test': 'clock' }, `${local.date.slice(5).replace('-', '/')} ${local.time}`)),
     el('main', { id: 'app' }, screen),
     tabBar(route),
