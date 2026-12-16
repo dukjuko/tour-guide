@@ -3,7 +3,7 @@
 import { el } from './dom.js';
 import { daysBetween, judgeRange, formatMinutes } from './progress.js';
 import { distanceMeters } from './geo.js';
-import { shortDate, dayLabel, stepTime, kindKey, todoBox, stationRow, signRow, withUrlLinks } from './screen-parts.js';
+import { dayLabel, stepTime, kindKey, todoBox, stationRow, signRow, bookingItem } from './screen-parts.js';
 
 const JUDGEMENT_TEXT = {
   arrived: '도착함', notYet: '아직', lowAccuracy: '위치 정확도 낮음', noCompare: '위치 비교 안 함',
@@ -25,7 +25,7 @@ function arrivalDetails(step) {
   const more = [rest > 0 ? `가이드 ${rest}줄 더` : null, step.photos.length ? `사진 ${step.photos.length}장` : null].filter(Boolean);
   return [
     step.guide.length ? el('ul', { class: 'guide' }, step.guide.slice(0, GUIDE_PREVIEW).map((g) => el('li', {}, g))) : null,
-    more.length ? el('div', { class: 'more', 'data-test': 'more' }, `${more.join(', ')} · 눌러서 보기 ›`) : null,
+    more.length ? el('div', { class: 'more', 'data-test': 'more' }, `${more.join(', ')} · 눌러서 보기`) : null,
   ];
 }
 
@@ -86,20 +86,10 @@ function slackCard(slack) {
 // 다가오는 예약 (2026-12-14 덕주 요청): 여행 전에만, 보기만 한다(체크 없음). 지난 항목은 숨기고 가까운 3개만.
 const BOOKING_LIMIT = 3;
 
-const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
-
 export function upcomingBookings(bookings, local) {
   return bookings
     .filter((b) => b.date && (b.date > local.date || (b.date === local.date && (!b.time || b.time >= local.time))))
     .sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')));
-}
-
-function bookingWhen(b, local) {
-  const n = daysBetween(local.date, b.date);
-  const wd = WEEKDAY_KO[new Date(`${b.date}T00:00:00Z`).getUTCDay()];
-  const time = b.time ? ` ${b.time}` : '';
-  const left = n === 0 ? '오늘' : n === 1 ? '내일' : `D-${n}`;
-  return { left, date: `${shortDate(b.date)} (${wd})${time}` };
 }
 
 function bookingsCard(trip, local) {
@@ -111,12 +101,7 @@ function bookingsCard(trip, local) {
   return el('section', { class: 'card bookings', 'data-test': 'bookings' },
     el('div', { class: 'card-label' }, '다가오는 예약'),
     shown.length
-      ? el('ul', { class: 'booking-list' }, shown.map((b) => {
-        const w = bookingWhen(b, local);
-        return el('li', { 'data-test': 'booking' },
-          el('span', { class: 'booking-left' }, w.left),
-          el('div', {}, el('div', { class: 'booking-date' }, w.date), el('div', {}, withUrlLinks(b.text))));
-      }))
+      ? el('ul', { class: 'booking-list' }, shown.map((b) => bookingItem(b, local)))
       : el('p', { class: 'muted' }, '날짜가 남은 예약이 없어요.'),
     rest || undated
       ? el('a', { class: 'muted small booking-more', href: '#info' },

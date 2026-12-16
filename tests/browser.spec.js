@@ -97,7 +97,7 @@ test('여행 전과 여행 끝', async () => {
   assert.match(await text(page, '[data-test=bookings]'), /날짜 미정 1개는 정보 탭/);
   // 예약 주소는 사이트 이름만 보이는 링크로 (2026-12-15)
   const link = page.locator('[data-test=booking] [data-test=url]').first();
-  assert.equal(await link.innerText(), 'example.com ↗');
+  assert.equal(await link.innerText(), 'example.com'); // 바깥 링크 표시는 CSS 그림 (2026-12-16)
   assert.equal(await link.getAttribute('href'), 'https://www.example.com/ticket/');
   await page.goto(`${base}#info`);
   assert.equal(await page.locator('main [data-test=url], body [data-test=url]').first().getAttribute('href'), 'https://www.example.com/ticket/');
@@ -117,7 +117,7 @@ test('타임라인: 지난 단계는 흐리게, 지금 단계 강조, 날짜 탭
   assert.match(await text(page, '[data-test=timeline] li.current'), /아사쿠사/);
   assert.match(await text(page, '[data-test=timeline] li.current [data-test=marks]'), /마감 17:00/); // 시간을 맞춰야 하는 곳 표시
   assert.match(await text(page, '[data-test=timeline] li:first-child [data-test=marks]'), /할 일/);
-  assert.match(await text(page, '[data-test=timeline] li:nth-child(2) [data-test=stations]'), /G\s*16\s*→\s*G\s*19/); // 역 번호는 이름 없이 작게
+  assert.match(await text(page, '[data-test=timeline] li:nth-child(2) [data-test=stations]'), /G\s*16\s*G\s*19/); // 역 번호는 이름 없이 작게, 사이 화살표는 CSS 그림 (2026-12-16)
   assert.equal(await page.locator('[data-test=timeline] [data-test=signs]').count(), 0); // 안내판은 일정 목록에 넣지 않는다
   await page.getByRole('link', { name: '2일차' }).click();
   await page.locator('[data-test=timeline]', { hasText: '도쿄역' }).waitFor(); // 주소가 바뀐 뒤 다시 그려질 때까지

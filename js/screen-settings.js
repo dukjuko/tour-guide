@@ -1,12 +1,13 @@
 // 설정 화면: 진행용 파일 불러오기(형식 오류·건너뛴 줄), 점검 모드, 앱 버전.
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
-import { zonedEpoch } from './progress.js';
+import { zonedEpoch, localParts } from './progress.js';
 import { LOCATION_MODES, simulatedLocation } from './inspect.js';
-import { allSteps } from './screen-parts.js';
+import { allSteps, dateTimeLabel } from './screen-parts.js';
 
 function fileSection(ctx) {
-  const { saved, rejected, actions } = ctx;
+  const { saved, rejected, actions, tz } = ctx;
+  const loaded = saved ? localParts(Date.parse(saved.loadedAt), tz) : null;
   const input = el('input', { type: 'file', accept: '.md,.txt,text/markdown,text/plain', onchange: (ev) => {
     const file = ev.target.files[0];
     if (file) actions.loadFile(file);
@@ -30,7 +31,7 @@ function fileSection(ctx) {
         el('dt', {}, '원본'), el('dd', {}, saved.trip.meta['원본'] ?? '없음'),
         el('dt', {}, '일정'), el('dd', {}, `${saved.trip.days[0].date} ~ ${saved.trip.days.at(-1).date}, ${saved.trip.days.length}일, 단계 ${allSteps(saved.trip).length}개`),
         el('dt', {}, '파일'), el('dd', {}, saved.name),
-        el('dt', {}, '불러옴'), el('dd', {}, new Date(saved.loadedAt).toLocaleString('ko-KR'))))
+        el('dt', {}, '불러옴'), el('dd', { 'data-test': 'loaded-at' }, dateTimeLabel(loaded.date, loaded.time))))
       : el('section', { class: 'card' }, el('h2', {}, '진행용 파일'), el('p', { class: 'muted' }, '아직 불러온 파일이 없어요.')),
     el('label', { class: 'button' }, '진행용 파일 불러오기', input),
   ];

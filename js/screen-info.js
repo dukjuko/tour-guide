@@ -1,7 +1,7 @@
 // 정보 화면: 여행 공통 정보 카드, 숙소로 돌아가기, 전화번호 링크.
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
-import { directionsTo, withUrlLinks } from './screen-parts.js';
+import { directionsTo, withUrlLinks, bookingItem } from './screen-parts.js';
 import { homeScreen } from './screen-home.js';
 
 // 숙소가 바뀌는 여행이면 오늘 일차에 맞는 숙소 좌표를 고른다.
@@ -28,6 +28,12 @@ export function infoScreen(ctx) {
   const { trip, pos } = ctx;
   const lodging = lodgingFor(trip, pos.day?.number ?? null);
   return trip.common.map((part) => {
+    // 예약 일정은 홈의 "다가오는 예약"과 같은 표기로, 지난 것과 날짜 미정까지 모두 (2026-12-16)
+    if (part.title === '예약 일정' && trip.bookings.length) {
+      return el('section', { class: 'card', 'data-test': 'all-bookings' },
+        el('h2', {}, part.title),
+        el('ul', { class: 'booking-list' }, trip.bookings.map((b) => bookingItem(b, ctx.local))));
+    }
     const lodgingPart = part.title === '숙소';
     const items = part.items.filter((it) => !(lodgingPart && it.text.startsWith('좌표')));
     return el('section', { class: 'card', 'data-test': lodgingPart ? 'lodging' : null },

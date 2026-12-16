@@ -18,7 +18,7 @@ export function stepScreen(ctx, stepId) {
   if (!step) return el('section', { class: 'card' }, el('p', {}, '단계를 찾을 수 없어요.'), el('a', { class: 'button', href: '#timeline' }, '일정으로'));
   const day = ctx.trip.days.find((d) => d.number === step.day);
   return [
-    el('a', { class: 'back', href: `#timeline/${day.number}` }, `← ${dayLabel(day)}`),
+    el('a', { class: 'back', href: `#timeline/${day.number}` }, dayLabel(day)),
     el('section', { class: 'step-head', 'data-test': 'step', 'data-kind': kindKey(step.kind) },
       el('div', { class: 'step-time' }, `${stepTime(step)} · ${step.kind ?? ''}`),
       el('h2', {}, step.title),

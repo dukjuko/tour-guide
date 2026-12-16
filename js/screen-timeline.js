@@ -24,7 +24,7 @@ export function timelineScreen(ctx, dayNumber) {
     el('ol', { class: 'timeline', 'data-test': 'timeline' }, day.steps.map((s, i) =>
       el('li', { 'data-kind': kindKey(s.kind), class: [isPast(i) ? 'past' : '', i === currentIndex ? 'current' : ''].join(' ').trim() || null },
         el('a', { href: `#step/${s.id}` },
-          el('span', { class: 'step-time' }, s.time ?? '—'),
+          s.time ? el('span', { class: 'step-time' }, s.time) : el('span', { class: 'step-time none' }, '미정'),
           el('span', { class: 'step-title' }, s.title),
           el('span', { class: 'muted kind' }, s.kind ?? ''),
           stepMarks(s),

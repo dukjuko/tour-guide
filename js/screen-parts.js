@@ -2,8 +2,32 @@
 // 화면 파일(js/screen-*.js)이 함께 쓴다.
 import { el } from './dom.js';
 import { LOCATION_MODES } from './inspect.js';
+import { daysBetween } from './progress.js';
 
 export const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+
+const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
+
+export const weekdayOf = (date) => WEEKDAY_KO[new Date(`${date}T00:00:00Z`).getUTCDay()];
+
+// 앱 곳곳의 날짜·시각 표기: "12/29 (토) 10:00" (2026-12-16, 표기 맞추기)
+export const dateTimeLabel = (date, time = null) => `${shortDate(date)} (${weekdayOf(date)})${time ? ` ${time}` : ''}`;
+
+// 예약 하나의 남은 날 표시와 날짜. 지난 예약은 "지남", 날짜를 모르면 "미정"
+export function bookingWhen(b, local) {
+  if (!b.date) return { left: '미정', date: '날짜 미정', state: 'undated' };
+  const n = daysBetween(local.date, b.date);
+  const past = n < 0 || (n === 0 && b.time && b.time < local.time);
+  const left = past ? '지남' : n === 0 ? '오늘' : n === 1 ? '내일' : `D-${n}`;
+  return { left, date: dateTimeLabel(b.date, b.time), state: past ? 'past' : 'upcoming' };
+}
+
+export function bookingItem(b, local) {
+  const w = bookingWhen(b, local);
+  return el('li', { 'data-test': 'booking', class: w.state === 'upcoming' ? null : w.state },
+    el('span', { class: 'booking-left' }, w.left),
+    el('div', {}, el('div', { class: 'booking-date' }, w.date), el('div', {}, withUrlLinks(b.text))));
+}
 
 export const dayLabel = (day) => `${day.number}일차 · ${shortDate(day.date)} (${day.weekday})`;
 
@@ -66,10 +90,10 @@ export function stationRow(step, { names = true } = {}) {
   if (!step.stations.length) return null;
   const items = [];
   step.stations.forEach((st, i) => {
-    if (i) items.push(el('span', { class: 'station-arrow', 'aria-hidden': 'true' }, '→'));
+    if (i) items.push(el('span', { class: 'station-arrow', 'aria-hidden': 'true' }));
     items.push(el('span', { class: 'station-stop' },
       names ? el('span', { class: 'station-role' }, st.role) : null,
-      el('span', { class: 'station-badges' }, st.stops.map((s, j) => [j ? el('span', { class: 'station-arrow small' }, '›') : null, stationBadge(s)])),
+      el('span', { class: 'station-badges' }, st.stops.map((s, j) => [j ? el('span', { class: 'station-arrow small', 'aria-hidden': 'true' }) : null, stationBadge(s)])),
       names ? el('span', { class: 'station-name' }, st.stops[st.stops.length - 1].name) : null));
   });
   return el('div', { class: `stations${names ? '' : ' compact'}`, 'data-test': 'stations' }, items);
@@ -88,6 +112,7 @@ export function signRow(step) {
 }
 
 // 예약 일정 등의 https 주소를 누를 수 있게 한다. 긴 주소 대신 사이트 이름(호스트)만 보여준다 (2026-12-15, 원본에 예약 링크가 생김).
+// 바깥 링크 표시는 글자(↗) 대신 CSS 그림(.ext-link)으로 (2026-12-16).
 const URL_RE = /https:\/\/[^\s<>()（）]+[^\s<>()（）.,。、]/g;
 
 export function withUrlLinks(parts) {
@@ -98,7 +123,7 @@ export function withUrlLinks(parts) {
     for (const m of p.matchAll(URL_RE)) {
       let host;
       try { host = new URL(m[0]).hostname.replace(/^www\./, ''); } catch { continue; }
-      out.push(p.slice(last, m.index), el('a', { href: m[0], target: '_blank', rel: 'noopener', 'data-test': 'url' }, `${host} ↗`));
+      out.push(p.slice(last, m.index), el('a', { class: 'ext-link', href: m[0], target: '_blank', rel: 'noopener', 'data-test': 'url' }, host));
       last = m.index + m[0].length;
     }
     out.push(p.slice(last));
