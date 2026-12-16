@@ -13,6 +13,8 @@ import { mapScreen } from './screen-map.js';
 import { infoScreen } from './screen-info.js';
 import { forgetFit } from './map.js';
 import { walkContext, walkTrackLocation, recordRealLocation, afterTripLoaded, walkActions, walkPosition } from './walk-app.js';
+import { remoteController, takeLinkFromHash } from './remote-app.js';
+import { remoteBanner, scannerNode, closeScanner } from './screen-remote.js';
 
 const STORAGE_KEY = 'tour-guide.trip';
 const PAUSE_KEY = 'tour-guide.paused'; // 오늘 일정 안내를 멈춘 날짜. 폰마다 따로, 다음 날에는 자동으로 풀림
@@ -75,19 +77,26 @@ function loadSaved() {
   }
 }
 
+// 진행용 파일 글을 해석해 저장한다. 직접 고른 파일과 드라이브에서 받은 파일이 같은 길을 지난다.
+// 형식 오류가 있으면 저장하지 않고 state.rejected에 남긴다. 돌려줌: 불러온 trip 또는 null
+function loadText(text, name) {
+  const trip = parseTrip(text);
+  if (trip.errors.length) {
+    state.rejected = { name, trip };
+    return null;
+  }
+  const stored = { text, name, loadedAt: new Date().toISOString() };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+  state.saved = { ...stored, trip };
+  state.rejected = null;
+  if (afterTripLoaded(trip, state.inspect, walkUi)) saveInspect(state.inspect);
+  return trip;
+}
+
 const actions = {
   async loadFile(file) {
     const text = await file.text();
-    const trip = parseTrip(text);
-    if (trip.errors.length) {
-      state.rejected = { name: file.name, trip };
-    } else {
-      const stored = { text, name: file.name, loadedAt: new Date().toISOString() };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
-      state.saved = { ...stored, trip };
-      state.rejected = null;
-      if (afterTripLoaded(trip, state.inspect, walkUi)) saveInspect(state.inspect);
-    }
+    if (loadText(text, file.name)) remote.manualLoaded(); // 직접 고른 파일을 쓰면 드라이브의 새 판을 따라가지 않는다
     render();
     requestLocation(); // 앱을 열 때 파일이 없어 받지 않았을 수 있다. 쓸 곳이 없으면 받지 않는다
   },
@@ -115,6 +124,19 @@ const actions = {
     return { trip, inspect: state.inspect, now: nowMs(state.inspect), tz: trip?.meta['시간대'] ?? DEFAULT_TZ };
   }, walkUi, () => render()),
 };
+
+// 드라이브 받아 오기 (docs/drive-fetch.md). 연결하지 않은 폰에서는 아무것도 받지 않는다.
+const remote = remoteController({
+  loadText(text, name) {
+    const trip = loadText(text, name);
+    if (trip) requestLocation();
+    return trip;
+  },
+  loadGpx: (files) => actions.walk.loadGpx(files),
+  render: () => render(),
+  settingsOpen: () => parseRoute().name === 'settings',
+});
+actions.remote = remote;
 
 function parseRoute() {
   const [name, arg, arg2] = location.hash.replace(/^#/, '').split('/');
@@ -146,6 +168,7 @@ function render() {
     location: simLocation(trip) ?? state.realLocation,
     locating: state.locating,
     updateReady: state.updateReady,
+    remote: remote.context(),
     appVersion: self.APP_VERSION ?? '알 수 없음',
   };
   ctx.time = time;
@@ -167,26 +190,34 @@ function render() {
         : homeScreen(ctx);
   document.body.replaceChildren(...[
     updateBanner(ctx),
+    remoteBanner(ctx),
     inspectBanner(ctx),
     el('header', {}, el('h1', {}, '상어투어'), el('span', { class: 'muted clock', 'data-test': 'clock' }, `${local.date.slice(5).replace('-', '/')} ${local.time}`)),
     el('main', { id: 'app' }, screen),
     tabBar(route),
+    scannerNode(), // QR 찍는 중이면 카메라 화면을 그대로 위에 둔다
   ].filter(Boolean));
 }
 
 window.addEventListener('hashchange', () => {
+  if (parseRoute().name !== 'settings') closeScanner();
   render();
   window.scrollTo(0, 0);
 });
 
 // 화면이 보일 때만 주기적으로 다시 그린다. 설정 화면은 입력 중인 값이 지워지지 않게 다시 그리지 않는다.
+// 드라이브에 연결한 폰은 같은 때에 여행 목록도 확인한다 (30분이 지났을 때만, 연결이 없으면 하지 않음).
 setInterval(() => {
   if (document.visibilityState === 'visible' && parseRoute().name !== 'settings') render();
+  if (document.visibilityState === 'visible' && remote.due(Date.now())) remote.check({ background: true });
 }, REFRESH_MS);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     render();
     requestLocation();
+    if (remote.due(Date.now())) remote.check({ background: true });
+  } else {
+    closeScanner(); // 다른 앱으로 가면 카메라를 끈다
   }
 });
 
@@ -222,5 +253,11 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// 연결 주소(#link=…)로 열었으면 연결을 저장하고 설정 화면을 연다
+const incoming = takeLinkFromHash();
+if (incoming?.link) remote.connect(incoming.link);
+else if (incoming?.invalid) remote.notify('연결 주소가 맞지 않아요. 덕주님께 새 QR이나 주소를 받아 주세요.', 'warn');
+
 render();
 requestLocation();
+if (!incoming && remote.due(Date.now())) remote.check({ background: true });

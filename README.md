@@ -36,7 +36,7 @@
 - 폰: Android Chrome으로 https://dukjuko.github.io/tour-guide/ 를 열고 (삼성 인터넷으로 열리면 Chrome으로 다시 연다) 메뉴의 "홈 화면에 추가"(또는 "앱 설치")로 설치한다. 새 버전이 나오면 앱 맨 위의 "새 버전이 있어요 · 눌러서 적용"을 누른다. 설정 탭 "앱"에서 버전을 본다.
 - 아이콘: `icons/icon.svg`를 고친 뒤 `node scripts/make-icons.mjs`로 PNG를 다시 만든다.
 
-코드 위치: 진행용 파일 해석 `js/trip-format.js`, 지금 단계 고르기와 시각 계산 `js/progress.js`, 점검 모드 `js/inspect.js`, 지도 `js/map.js`(Leaflet 1.9.4는 `lib/leaflet/`, BSD-2 라이선스 파일 포함, npm 등록 무결성 값으로 확인해 복사. 바탕 지도용 MapLibre GL JS 5.24.1(BSD-3)과 @maplibre/maplibre-gl-leaflet 0.1.4(ISC)는 `lib/maplibre/`, 라이선스 파일 포함, 같은 방법으로 확인해 복사), 화면 `js/screen-*.js`(홈 `screen-home.js`, 일정 `screen-timeline.js`, 단계 상세 `screen-step.js`, 지도 `screen-map.js`, 정보 `screen-info.js`, 설정 `screen-settings.js`, 여러 화면이 함께 쓰는 조각 `screen-parts.js`. 새 화면 파일은 `js/version.js`의 `APP_FILES`에도 넣는다), 상태·주소 이동 `js/app.js`, 서비스 워커 `sw.js`와 앱 버전·저장 목록 `js/version.js`, 시험 `tests/`.
+코드 위치: 진행용 파일 해석 `js/trip-format.js`, 지금 단계 고르기와 시각 계산 `js/progress.js`, 점검 모드 `js/inspect.js`, 지도 `js/map.js`(Leaflet 1.9.4는 `lib/leaflet/`, BSD-2 라이선스 파일 포함, npm 등록 무결성 값으로 확인해 복사. 바탕 지도용 MapLibre GL JS 5.24.1(BSD-3)과 @maplibre/maplibre-gl-leaflet 0.1.4(ISC)는 `lib/maplibre/`, 라이선스 파일 포함, 같은 방법으로 확인해 복사), 드라이브 받아 오기 `js/remote.js`·`js/remote-app.js`·`js/screen-remote.js`와 Apps Script `apps-script/Code.gs`(설정은 [docs/drive-fetch.md](docs/drive-fetch.md)), QR 그리기 `lib/qrcode/`(Kazuhiko Arase MIT, qrcode-terminal 0.12.0 Apache 2.0에서 옮김), 화면 `js/screen-*.js`(홈 `screen-home.js`, 일정 `screen-timeline.js`, 단계 상세 `screen-step.js`, 지도 `screen-map.js`, 정보 `screen-info.js`, 설정 `screen-settings.js`, 여러 화면이 함께 쓰는 조각 `screen-parts.js`. 새 화면 파일은 `js/version.js`의 `APP_FILES`에도 넣는다), 상태·주소 이동 `js/app.js`, 서비스 워커 `sw.js`와 앱 버전·저장 목록 `js/version.js`, 시험 `tests/`.
 
 큰 데이터나 임시 결과가 필요하면 `.local/`에 둔다. `.local/`은 git-safe 백업에서 제외된다.
 
@@ -49,4 +49,4 @@
 - 저장소: 개발 원본은 비공개 작업 공간 저장소 `ai-workspace`의 `projects/tour-guide/`(git subtree, 옮기는 작업은 CONTEXT.md 다음 행동), 배포용은 공개 저장소 `dukjuko/tour-guide`. GitHub Pages 무료 배포에 공개 저장소가 필요해서 공개 저장소로 내보낸다.
 - 배포: GitHub Pages, https://dukjuko.github.io/tour-guide/ (main 브랜치 루트, 2026-12-11 켬)
 - 진행용 파일 원본: 구글 드라이브의 별도 폴더. 개인 일정이라 이 저장소에는 두지 않는다.
-- 문서: [docs/plan.md](docs/plan.md) 설계, [docs/format.md](docs/format.md) 진행용 파일 형식, [docs/test-scenarios.md](docs/test-scenarios.md) 시험 시나리오, [docs/review-tokyo-plan.md](docs/review-tokyo-plan.md) 실제 계획 문서 검토와 좌표 확보 방법, [docs/review-generality-trekking.md](docs/review-generality-trekking.md) 범용성 검토
+- 문서: [docs/plan.md](docs/plan.md) 설계, [docs/format.md](docs/format.md) 진행용 파일 형식, [docs/drive-fetch.md](docs/drive-fetch.md) 드라이브에서 받아 오기, [docs/test-scenarios.md](docs/test-scenarios.md) 시험 시나리오, [docs/review-tokyo-plan.md](docs/review-tokyo-plan.md) 실제 계획 문서 검토와 좌표 확보 방법, [docs/review-generality-trekking.md](docs/review-generality-trekking.md) 범용성 검토

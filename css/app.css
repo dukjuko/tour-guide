@@ -389,3 +389,17 @@ a[href^="tel:"] { color: #6fd3c0; font-weight: 600; }
 .booking-date { color: #e3c7a8; }
 /* 걷기: 거리 숫자는 걷기 파랑 */
 .walk-distance { color: #6fb7ff; }
+
+/* 드라이브에서 받기 (docs/drive-fetch.md): 여행 목록, 연결 QR, QR 찍기 화면 */
+.remote-banner:disabled { opacity: .7; cursor: default; }
+.remote-trips { list-style: none; padding: 0; margin: 8px 0; }
+.remote-trip { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.remote-trip:first-child { border-top: 0; }
+.remote-trip.current .remote-trip-name { color: var(--accent); font-weight: 700; }
+.remote-qr-box { text-align: center; margin: 12px 0; }
+.remote-qr { width: min(100%, 320px); height: auto; image-rendering: pixelated; background: #fff; border-radius: 8px; }
+.scanner { position: fixed; inset: 0; z-index: 10; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
+.scanner-video { width: 100%; max-width: 480px; border-radius: 12px; }
+.scanner p { color: #fff; text-align: center; }
+.remote-paste input { flex: 1; min-width: 0; min-height: 48px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+.remote-paste button.small { margin: 0; }

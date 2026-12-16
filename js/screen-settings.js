@@ -1,10 +1,11 @@
-// 설정 화면: 진행용 파일 불러오기(형식 오류·건너뛴 줄), 점검 모드, 앱 버전.
+// 설정 화면: 진행용 파일 불러오기(형식 오류·건너뛴 줄), 드라이브에서 받기, 점검 모드, 앱 버전.
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
 import { zonedEpoch, localParts } from './progress.js';
 import { LOCATION_MODES, simulatedLocation } from './inspect.js';
 import { allSteps, dateTimeLabel } from './screen-parts.js';
 import { walkSettings, walkInspectControls } from './screen-walk.js';
+import { remoteSection } from './screen-remote.js';
 
 // 걷기 여행 파일에서만 점검 모드 위치 흉내에 "걷기 트랙 위 지점"을 더한다
 const WALK_LOCATION_MODE = { track: '걷기 트랙 위 지점' };
@@ -94,5 +95,5 @@ function aboutSection(ctx) {
 }
 
 export function settingsScreen(ctx) {
-  return [fileSection(ctx), walkSettings(ctx), inspectSection(ctx), aboutSection(ctx)];
+  return [fileSection(ctx), remoteSection(ctx), walkSettings(ctx), inspectSection(ctx), aboutSection(ctx)];
 }
