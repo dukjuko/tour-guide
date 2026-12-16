@@ -1,7 +1,7 @@
 // 걷기 여행을 앱 상태에 잇는 곳 (2026-12-16). app.js는 아래 함수만 부르고, 모두 걷기 여행 파일이 아니면 아무것도 하지 않는다.
 // 그래서 일반 여행 파일에서는 걷기용 저장 키를 읽거나 쓰지 않고 화면도 지금과 같다.
 import { localParts, findPosition } from './progress.js';
-import { isWalkTrip, walkEnabled, placeFix, walkInfo, trackPoint, matchGpxName, trackFitsDay } from './walk.js';
+import { isWalkTrip, walkEnabled, placeFix, walkInfo, trackPoint, matchGpxName, trackFitsDay, stepPositions, stepAtTrack, FIX_FRESH_MS } from './walk.js';
 import { parseGpx, thinPoints, makeTrack } from './walk-track.js';
 import * as store from './walk-store.js';
 
@@ -22,6 +22,26 @@ export function walkTrackLocation(inspect, trip) {
   const track = day && store.loadTrack(day.walk.gpx);
   if (!track) return null;
   return { ...trackPoint(track, Number(inspect.location.trackKm) || 0), accuracy: Number(inspect.location.accuracy) };
+}
+
+/**
+ * 걷기 모드의 "지금" 단계 (2026-12-16 덕주 결정). 오늘 받아들인 마지막 위치의 트랙 위 거리로 지금·다음 단계를 다시 고른다.
+ * 일반 여행 파일, 이 폰에서 일반 모드로 바꾼 경우, 오늘 GPX·위치 기록이 없는 경우,
+ * 마지막 위치가 FIX_FRESH_MS(30분)보다 오래된 경우에는 받은 pos(시각 기준)를 그대로 돌려준다
+ * (일반 여행 파일에서는 걷기용 저장 키를 읽지 않는다).
+ */
+export function walkPosition({ trip, pos, inspect, now }) {
+  if (!isWalkTrip(trip) || pos?.phase !== 'trip' || !pos.day.walk?.gpx) return pos;
+  if (!walkEnabled(trip, store.loadModeOverride())) return pos;
+  const track = store.loadTrack(pos.day.walk.gpx);
+  if (!track) return pos;
+  const fixes = store.loadFixes(pos.day.date, pos.day.walk.gpx, usesInspectLog(inspect));
+  const last = fixes[fixes.length - 1];
+  if (!last || !(now - last.t <= FIX_FRESH_MS)) return pos;
+  const step = stepAtTrack(pos.day, stepPositions(pos.day, track), last.d, pos.current);
+  if (!step || step === pos.current) return pos;
+  const i = pos.day.steps.indexOf(step);
+  return { ...pos, current: step, next: pos.day.steps[i + 1] ?? null, byTrack: true };
 }
 
 /** 화면에 넘길 걷기 정보. 일반 여행 파일이면 null. */

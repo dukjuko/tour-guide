@@ -2,7 +2,7 @@
 // "지금 속도로 다음 도착 한계에 맞추나"와 해 지는 시각만 계산한다. 연속 추적을 하지 않는다 (docs/plan.md 배터리 원칙).
 // 일반 여행 파일(머리말에 "모드: 걷기"가 없음)에서는 isWalkTrip이 false라 여기 함수가 화면에 아무것도 더하지 않는다.
 import { projectOnTrack, pointAt, sunTimes } from './walk-track.js';
-import { zonedEpoch } from './progress.js';
+import { zonedEpoch, judgeRange } from './progress.js';
 
 export const MAX_ACCURACY_M = 50; // 이보다 정확도가 나쁜 위치는 거리 계산에 쓰지 않는다
 export const MAX_OFF_TRACK_M = 150; // 트랙에서 이보다 떨어진 위치는 쓰지 않는다
@@ -10,6 +10,8 @@ export const BACK_WINDOW_M = 300; // 앞 위치에서 뒤로 찾는 거리
 export const MAX_SPEED_KMH = 6; // 앞으로 찾는 거리 = 지난 시간 × 이 속도 + 100m
 export const MIN_SPEED_BASIS = { meters: 2000, minutes: 45 }; // 이만큼 걸어야 실제 속도를 쓴다
 export const STEP_OFF_TRACK_M = 300; // 단계 좌표가 트랙에서 이보다 멀면 그 단계는 트랙 위 위치가 없다
+export const STEP_REACH_M = 50; // 트랙 위 위치로 지금 단계를 고를 때, 판정 범위가 없는 단계의 도착 범위
+export const FIX_FRESH_MS = 30 * 60 * 1000; // 지금 단계를 위치로 고를 때 쓰는 마지막 위치의 유효 시간. 넘으면 시각으로 고른다 (2026-12-16 덕주 결정)
 
 /** 머리말에 "모드: 걷기"가 있는 진행용 파일인지. */
 export const isWalkTrip = (trip) => trip?.meta?.['모드'] === '걷기';
@@ -58,6 +60,25 @@ export function stepPositions(day, track) {
     if (d !== null) { out.set(s.id, d); from = Math.max(from, d - 50); }
   }
   return out;
+}
+
+/**
+ * 트랙 위 위치로 "지금" 단계를 고른다 (2026-12-16 덕주 결정: 걷기 모드에서만 시각 대신 실제 위치로).
+ * 트랙 위 거리가 있는 단계 중, 도착 지점(그 단계의 트랙 거리)을 아직 지나지 않은 첫 단계다.
+ * 도착 지점에서 판정 범위(없으면 STEP_REACH_M) 안이면 그 단계에 머문다 (홈에서 "도착함"으로 보인다).
+ * 시각으로 고른 지금 단계가 트랙 위 마지막 단계보다 뒤면(예: 복귀 버스 시각이 지남) 시각을 따른다.
+ * @param positions stepPositions 결과
+ * @param at 오늘 마지막으로 받아들인 위치의 트랙 위 거리(m)
+ * @param timeCurrent 시각으로 고른 지금 단계(findPosition의 current) 또는 null
+ * @returns 고른 단계, 또는 시각을 따라야 하면 null
+ */
+export function stepAtTrack(day, positions, at, timeCurrent) {
+  const steps = day.steps;
+  const onTrack = steps.filter((s) => positions.has(s.id));
+  if (!onTrack.length) return null;
+  if (timeCurrent && steps.indexOf(timeCurrent) > steps.indexOf(onTrack[onTrack.length - 1])) return null;
+  const reach = (s) => judgeRange(s) ?? STEP_REACH_M;
+  return onTrack.find((s) => positions.get(s.id) + reach(s) > at) ?? onTrack[onTrack.length - 1];
 }
 
 /**

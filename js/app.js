@@ -12,7 +12,7 @@ import { settingsScreen } from './screen-settings.js';
 import { mapScreen } from './screen-map.js';
 import { infoScreen } from './screen-info.js';
 import { forgetFit } from './map.js';
-import { walkContext, walkTrackLocation, recordRealLocation, afterTripLoaded, walkActions } from './walk-app.js';
+import { walkContext, walkTrackLocation, recordRealLocation, afterTripLoaded, walkActions, walkPosition } from './walk-app.js';
 
 const STORAGE_KEY = 'tour-guide.trip';
 const PAUSE_KEY = 'tour-guide.paused'; // 오늘 일정 안내를 멈춘 날짜. 폰마다 따로, 다음 날에는 자동으로 풀림
@@ -126,7 +126,8 @@ function render() {
   const local = localParts(nowMs(state.inspect), tz);
   const ctx = {
     trip, saved: state.saved, rejected: state.rejected, inspect: state.inspect,
-    tz, local, pos: trip ? findPosition(trip, local) : null, actions,
+    // 걷기 여행 파일이면 오늘 위치 기록(30분 안)으로 지금 단계를 다시 고른다. 일반 여행 파일이면 findPosition 결과 그대로다.
+    tz, local, pos: trip ? walkPosition({ trip, pos: findPosition(trip, local), inspect: state.inspect, now: nowMs(state.inspect) }) : null, actions,
     location: simLocation(trip) ?? state.realLocation,
     locating: state.locating,
     updateReady: state.updateReady,
