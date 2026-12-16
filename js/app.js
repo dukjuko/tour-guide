@@ -1,7 +1,7 @@
 // 앱 상태, 주소(#) 이동, 다시 그리기. 화면은 상태가 바뀌면 통째로 다시 그린다.
 // "지금"은 타이머 횟수를 세지 않고 그릴 때마다 현재 시각(점검 모드면 흉내 시각)으로 계산한다.
 import { parseTrip } from './trip-format.js';
-import { findPosition, localParts, judgeLocation, timeInfo } from './progress.js';
+import { findPosition, localParts, judgeLocation, timeInfo, isStaleLocation, JUDGEMENT, usesLocation, LOCATION_REUSE_MS } from './progress.js';
 import { loadInspect, saveInspect, nowMs, setClock, fastForward, simulatedLocation } from './inspect.js';
 import { el } from './dom.js';
 import { updateBanner, inspectBanner, tabBar } from './screen-parts.js';
@@ -32,8 +32,14 @@ function simLocation(trip) {
 
 // 위치는 앱을 열 때, 화면이 다시 보일 때, 사용자가 새로 고칠 때만 한 번씩 받는다 (연속 추적 안 함, docs/plan.md 배터리 원칙).
 // fresh: 사용자가 직접 새로 고칠 때는 브라우저가 앞서 받아 둔 위치를 쓰지 않는다.
+// 자동으로 받을 때(fresh 아님)는 위치를 쓸 곳이 없거나, 3분 안에 받은 위치가 있으면 받지 않는다 (2026-12-16 덕주 결정, 배터리).
 function requestLocation({ fresh = false } = {}) {
   if (simLocation(state.saved?.trip) || state.locating) return;
+  if (!fresh) {
+    const { pos, time } = today();
+    if (!usesLocation(pos, time?.paused)) return;
+    if (state.realLocation?.at && Date.now() - state.realLocation.at < LOCATION_REUSE_MS) return;
+  }
   if (!navigator.geolocation) {
     state.realLocation = { error: 'unavailable' };
     render();
@@ -83,6 +89,7 @@ const actions = {
       if (afterTripLoaded(trip, state.inspect, walkUi)) saveInspect(state.inspect);
     }
     render();
+    requestLocation(); // 앱을 열 때 파일이 없어 받지 않았을 수 있다. 쓸 곳이 없으면 받지 않는다
   },
   // fn(inspect, set): set.clock(ms)는 흉내 시각을 정하고, set.forward(ms)는 그만큼 시간을 보낸다.
   updateInspect(fn) {
@@ -120,22 +127,34 @@ function parseRoute() {
   return { name: 'home' };
 }
 
-function render() {
+// 지금 시각(점검 모드면 흉내 시각)의 여행 위치와 시간 정보. 그리기와 위치를 받을지 정할 때 같이 쓴다.
+function today() {
   const trip = state.saved?.trip ?? null;
   const tz = trip?.meta['시간대'] ?? DEFAULT_TZ;
   const local = localParts(nowMs(state.inspect), tz);
+  // 걷기 여행 파일이면 오늘 위치 기록(30분 안)으로 지금 단계를 다시 고른다. 일반 여행 파일이면 findPosition 결과 그대로다.
+  const pos = trip ? walkPosition({ trip, pos: findPosition(trip, local), inspect: state.inspect, now: nowMs(state.inspect) }) : null;
+  const time = pos ? timeInfo(trip, pos, local, localStorage.getItem(PAUSE_KEY)) : null;
+  return { trip, tz, local, pos, time };
+}
+
+function render() {
+  const { trip, tz, local, pos, time } = today();
   const ctx = {
     trip, saved: state.saved, rejected: state.rejected, inspect: state.inspect,
-    // 걷기 여행 파일이면 오늘 위치 기록(30분 안)으로 지금 단계를 다시 고른다. 일반 여행 파일이면 findPosition 결과 그대로다.
-    tz, local, pos: trip ? walkPosition({ trip, pos: findPosition(trip, local), inspect: state.inspect, now: nowMs(state.inspect) }) : null, actions,
+    tz, local, pos, actions,
     location: simLocation(trip) ?? state.realLocation,
     locating: state.locating,
     updateReady: state.updateReady,
     appVersion: self.APP_VERSION ?? '알 수 없음',
   };
-  ctx.time = ctx.pos ? timeInfo(trip, ctx.pos, local, localStorage.getItem(PAUSE_KEY)) : null;
+  ctx.time = time;
+  ctx.locationNeeded = usesLocation(pos, time?.paused);
   // 안내를 멈춘 날에는 위치 판정과 도착 표시도 보여주지 않는다 (규칙 6)
-  ctx.judged = ctx.pos && !ctx.time.paused ? judgeLocation(ctx.pos, ctx.location) : { judgement: null, nextArrived: null };
+  // 30분 넘은 위치는 도착함/아직과 "다음 단계 장소에 도착함" 판정에 쓰지 않는다 (위치를 더 자주 받지는 않는다)
+  ctx.locationStale = isStaleLocation(ctx.location, Date.now());
+  const judgeWith = ctx.locationStale ? { error: JUDGEMENT.stale } : ctx.location;
+  ctx.judged = ctx.pos && !ctx.time.paused ? judgeLocation(ctx.pos, judgeWith) : { judgement: null, nextArrived: null };
   // 걷기 여행 파일일 때만 채운다. 일반 여행 파일이면 null이라 화면에 아무것도 더하지 않는다.
   ctx.walk = trip ? walkContext({ trip, pos: ctx.pos, location: ctx.location, inspect: state.inspect, now: nowMs(state.inspect), tz, ui: walkUi }) : null;
   const route = parseRoute();

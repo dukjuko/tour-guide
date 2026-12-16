@@ -9,6 +9,7 @@ import { walkCard } from './screen-walk.js';
 const JUDGEMENT_TEXT = {
   arrived: '도착함', notYet: '아직', lowAccuracy: '위치 정확도 낮음', noCompare: '위치 비교 안 함',
   unavailable: '위치를 받지 못함', denied: '위치 권한 없음', pending: '위치 확인 중',
+  stale: '위치가 30분 넘게 지나 판정 안 함',
 };
 
 function judgementBadge(judgement, location, step) {
@@ -65,10 +66,11 @@ function nextArrivedCard(step) {
 function locationBar(ctx) {
   const loc = ctx.location;
   const simulated = ctx.inspect.enabled && ctx.inspect.location.mode !== 'real';
-  let status = '위치를 아직 받지 못했어요';
+  let status = ctx.locationNeeded ? '위치를 아직 받지 못했어요' : '지금은 위치로 판정할 단계가 없어 위치를 받지 않아요';
   if (simulated) status = '점검 모드 흉내 위치';
   else if (ctx.locating) status = '위치 확인 중…';
-  else if (loc?.at) status = `위치 ${new Date(loc.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}에 받음 · 오차 ${Math.round(loc.accuracy)}m`;
+  else if (loc?.at) status = `위치 ${new Date(loc.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}에 받음 · 오차 ${Math.round(loc.accuracy)}m`
+    + (ctx.locationStale ? ' · 30분 넘어 판정에 안 씀' : '');
   else if (loc?.error) status = JUDGEMENT_TEXT[loc.error];
   return el('div', { class: 'location-bar' },
     el('span', { class: 'muted', 'data-test': 'location-status' }, status),

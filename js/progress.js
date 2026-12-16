@@ -70,7 +70,30 @@ export const JUDGEMENT = {
   unavailable: 'unavailable', // 위치를 받지 못함
   denied: 'denied', // 위치 권한 없음
   pending: 'pending', // 위치 확인 중
+  stale: 'stale', // 받은 지 30분 넘은 위치라 판정에 쓰지 않음
 };
+
+// 받은 위치를 도착 판정에 쓰는 시간. 넘으면 판정하지 않는다 (2026-12-16 덕주 결정: 화면을 켜 둔 채 이동하면 오래된 위치로 판정했다).
+// 위치를 더 자주 받지는 않는다 (배터리 원칙). 흉내 위치는 받은 시각(at)이 없어서 해당하지 않는다.
+export const LOCATION_FRESH_MS = 30 * 60 * 1000;
+
+// now: 실제 시각(ms). 위치의 at도 실제 시각이라 점검 모드의 흉내 시각과 섞지 않는다.
+export function isStaleLocation(location, now) {
+  return Boolean(location?.at) && now - location.at > LOCATION_FRESH_MS;
+}
+
+// 화면이 다시 보일 때, 받은 지 이 시간이 안 된 위치가 있으면 위치를 다시 받지 않는다 (2026-12-16 덕주 결정, 배터리)
+export const LOCATION_REUSE_MS = 3 * 60 * 1000;
+
+// 지금 위치를 쓸 곳이 있는지. 없으면 앱을 열 때·화면이 다시 보일 때 위치를 받지 않는다 (2026-12-16 덕주 결정, 배터리).
+// 쓰는 곳: 여행 날(안내 멈춤 아님)의 위치 판정(지금 단계부터 그날 남은 단계 중 판정 좌표가 있는 단계),
+// 걷기 여행 파일의 GPX가 있는 날(오늘 위치 기록). "위치 새로 고침" 버튼은 이와 상관없이 받는다.
+export function usesLocation(pos, paused) {
+  if (pos?.phase !== 'trip' || paused) return false;
+  if (pos.day.walk?.gpx) return true;
+  const start = pos.current ? pos.day.steps.indexOf(pos.current) : 0;
+  return pos.day.steps.slice(Math.max(start, 0)).some((s) => s.judgeCoord);
+}
 
 // 판정 범위: 체류 범위가 있으면 체류 범위, 없으면 도착 반경 (규칙 2)
 export function judgeRange(step) {
