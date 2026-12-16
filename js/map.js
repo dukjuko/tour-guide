@@ -10,6 +10,9 @@ const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">Op
 const VECTOR_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const VECTOR_ATTRIBUTION = '<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
+// 이동 순서 선과 화살표 색 (css/app.css .route-arrow와 같은 값)
+const ROUTE_COLOR = '#6a1fb0';
+
 let loading = null;
 
 export function loadLeaflet() {
@@ -139,7 +142,13 @@ function update(L) {
     // 고른 단계로 들어오는 선(focus)은 굵고 진하게, 나머지(dim)와 지나온 선(passed)은 흐리게. 실제 길이 아니라서 강조해도 점선이다.
     const faded = seg.dim || (seg.passed && !seg.focus);
     const kind = seg.focus ? ' focus' : faded ? ' passed' : '';
-    L.polyline([a, b], { color: '#ffb067', weight: seg.focus ? 5 : 3, opacity: seg.focus ? 1 : faded ? 0.35 : 0.95, dashArray: seg.focus ? '10 7' : '6 6', interactive: false, className: `route-line${kind}` }).addTo(view.layer);
+    // 색 (2026-12-16 덕주 요청: 살구색 선이 주황·노랑 큰길이 많은 바탕 지도에서 잘 안 보였다): 진한 보라 ROUTE_COLOR에
+    // 흰 테두리. 바탕 지도(OpenFreeMap Liberty)에 보라 계열이 거의 없고, 번호 점(살구), 내 위치(초록), 회색 점과도 겹치지 않는다.
+    // 흰 테두리는 2px 더 굵은 흰 실선을 먼저 깔아 만든다 (어느 바탕 위에서도 선이 떠 보이게).
+    const weight = seg.focus ? 5 : 3;
+    const opacity = seg.focus ? 1 : faded ? 0.35 : 0.95;
+    L.polyline([a, b], { color: '#ffffff', weight: weight + 4, opacity: opacity * 0.85, interactive: false, className: `route-casing${kind}` }).addTo(view.layer);
+    L.polyline([a, b], { color: ROUTE_COLOR, weight, opacity, dashArray: seg.focus ? '10 7' : '6 6', interactive: false, className: `route-line${kind}` }).addTo(view.layer);
     // 화살표 방향: 메르카토르 투영은 각도를 지키므로 확대 0에서 잰 각도를 그대로 쓴다.
     const pa = view.map.project(a, 0);
     const pb = view.map.project(b, 0);

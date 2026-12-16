@@ -292,6 +292,9 @@ test('지도: 그날 단계 점과 내 위치, 점을 누르면 상세와 길찾
   assert.equal(await page.locator('[data-test=map] path.leaflet-interactive').count(), 2);
   // 이동 순서 선: 1→2·3, 2·3→5 두 줄과 화살표 둘. 지금 단계(3)까지 지나온 1→2 선은 흐리게 (2026-12-14)
   assert.equal(await page.locator('[data-test=map] path.route-line').count(), 2);
+  // 선은 진한 보라, 아래에 흰 테두리 선 (2026-12-16)
+  assert.deepEqual(await page.locator('[data-test=map] path.route-line').evaluateAll((es) => es.map((e) => e.getAttribute('stroke'))), ['#6a1fb0', '#6a1fb0']);
+  assert.equal(await page.locator('[data-test=map] path.route-casing').count(), 2);
   assert.equal(await page.locator('[data-test=map] .route-arrow').count(), 2);
   assert.deepEqual(await page.locator('[data-test=map] path.route-line').evaluateAll((es) => es.map((e) => e.getAttribute('stroke-opacity'))), ['0.35', '0.95']);
   assert.equal(await page.locator('[data-test=map] .route-arrow.passed').count(), 1);
