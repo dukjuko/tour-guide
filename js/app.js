@@ -118,6 +118,9 @@ const actions = {
     if (date) localStorage.setItem(PAUSE_KEY, date);
     else localStorage.removeItem(PAUSE_KEY);
     render();
+    // 다시 시작하면 위치 판정이 다시 필요하다. 멈춘 날에는 앱을 열 때 위치를 받지 않으므로 여기서 한 번 받는다
+    // (3분 안에 받은 위치가 있으면 그대로 쓴다). 2026-12-16 브라우저 시험 G3에서 찾음.
+    if (!date) requestLocation();
   },
   walk: walkActions(() => {
     const trip = state.saved?.trip;
