@@ -1,7 +1,7 @@
 // 시각 계산과 점검 모드 계산 시험
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { localParts, zonedEpoch, daysBetween } from '../js/progress.js';
+import { localParts, zonedEpoch, daysBetween, formatMinutes } from '../js/progress.js';
 import { nowMs, setClock, fastForward, simulatedLocation } from '../js/inspect.js';
 import { distanceMeters } from '../js/geo.js';
 import { readFileSync } from 'node:fs';
@@ -86,7 +86,7 @@ test('"지도에서 보기" 맞출 점: 고른 단계와 앞·뒤 단계에 딱 
 
 // 걷기 여행 계산 (2026-12-16, js/walk.js·walk-track.js). 가짜 트랙: 북쪽으로 곧게 10km.
 import { parseGpx, thinPoints, makeTrack, projectOnTrack, pointAt, sunTimes } from '../js/walk-track.js';
-import { placeFix, actualSpeed, walkInfo, walkedBetween, matchGpxName, trackFitsDay } from '../js/walk.js';
+import { placeFix, actualSpeed, walkInfo, walkedBetween, matchGpxName, trackFitsDay, stepPositions, stepAtTrack } from '../js/walk.js';
 
 const M_PER_DEG = (6371000 * Math.PI) / 180;
 const line = Array.from({ length: 101 }, (_, i) => [35 + (i * 100) / M_PER_DEG, 139]);
@@ -154,4 +154,39 @@ test('걷기: 도착 한계 판정과 해 지는 시각', () => {
   // 해 지는 시각: 도쿄 근처(35°N 139°E) 1월 1일 일몰은 16시 30분대
   const sunset = localParts(sunTimes('2030-01-01', 35, 139).sunset, tz).time;
   assert.ok(sunset >= '16:30' && sunset < '16:45', sunset);
+});
+
+// 위치로 지금 단계 고르기 (docs/plan.md "걷기 여행 모드", 2026-12-16 정합성 검토에서 시험이 없어 더함)
+test('걷기: 트랙 위 위치로 지금 단계를 고르고, 시각이 트랙 끝 단계를 지나면 시각을 따른다', () => {
+  const step = (id, extra) => ({ id, title: id, stayRange: null, arrivalRadius: null, judgeCoord: null, walk: null, ...extra });
+  const steps = [
+    step('1-1'), // 버스 (트랙 위 위치 없음)
+    step('1-2', { judgeCoord: pointAt(track, 2000), arrivalRadius: 100 }),
+    step('1-3', { walk: { trackKm: 6 } }), // 트랙 거리 키
+    step('1-4', { judgeCoord: { lat: 36, lng: 140 }, arrivalRadius: 50 }), // 트랙에서 300m보다 멂
+    step('1-5', { judgeCoord: pointAt(track, 9000), stayRange: 200, arrivalRadius: 50 }),
+    step('1-6'), // 복귀 버스
+  ];
+  const day = { steps };
+  const pos = stepPositions(day, track);
+  assert.deepEqual([...pos.keys()], ['1-2', '1-3', '1-5']);
+  assert.ok(Math.abs(pos.get('1-2') - 2000) < 1 && pos.get('1-3') === 6000 && Math.abs(pos.get('1-5') - 9000) < 1);
+  const pick = (at, timeCurrent = null) => stepAtTrack(day, pos, at, timeCurrent)?.id ?? null;
+  assert.equal(pick(500), '1-2'); // 첫 도착 지점 전: 그 단계로 가는 중
+  assert.equal(pick(2050), '1-2'); // 도착 지점에서 판정 범위(100m) 안이면 머문다
+  assert.equal(pick(2150), '1-3'); // 지나면 다음 단계
+  assert.equal(pick(8850), '1-5'); // 체류 범위 200m 안
+  assert.equal(pick(9500), '1-5'); // 마지막 단계를 지나도 마지막 단계
+  assert.equal(pick(5000, steps[0]), '1-3'); // 시각은 버스지만 위치로 고른다
+  assert.equal(pick(9500, steps[5]), null); // 시각이 복귀 버스(트랙 위 마지막 단계보다 뒤)면 시각을 따른다
+  assert.equal(stepAtTrack({ steps: [step('2-1')] }, new Map(), 100, null), null); // 트랙 위 단계가 없으면 시각
+});
+
+test('남은 시간 글: 시간·분, 음수는 절댓값 (2026-12-16 정합성 검토)', () => {
+  assert.equal(formatMinutes(375), '6시간 15분');
+  assert.equal(formatMinutes(50), '50분');
+  assert.equal(formatMinutes(120), '2시간');
+  assert.equal(formatMinutes(0), '0분');
+  assert.equal(formatMinutes(-65), '1시간 5분');
+  assert.equal(formatMinutes(44.6), '45분');
 });

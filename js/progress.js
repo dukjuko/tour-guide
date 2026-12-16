@@ -176,10 +176,12 @@ export function timeInfo(trip, pos, local, pausedDate = null) {
   return out;
 }
 
-// "6시간 15분", "50분", "2시간"
+// "6시간 15분", "50분", "2시간". 길이만 글로 바꾼다: 음수는 절댓값으로 적고 "지남" 같은 말은 부르는 쪽이 붙인다
+// (2026-12-16 정합성 검토: 음수를 넣으면 "-1시간 -5분"이 되었다. 지금 부르는 곳은 모두 0보다 큰 값만 넘긴다).
 export function formatMinutes(minutes) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
+  const total = Math.abs(Math.round(minutes));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
   if (!h) return `${m}분`;
   return m ? `${h}시간 ${m}분` : `${h}시간`;
 }
