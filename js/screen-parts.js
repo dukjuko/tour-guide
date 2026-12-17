@@ -49,7 +49,7 @@ export const streetViewUrl = (c) => `https://www.google.com/maps/@?api=1&map_act
 
 export function updateBanner(ctx) {
   if (!ctx.updateReady) return null;
-  return el('button', { type: 'button', class: 'update-banner', 'data-test': 'update', onclick: ctx.actions.applyUpdate }, '새 버전이 있어요 · 눌러서 적용');
+  return el('button', { type: 'button', class: 'update-banner', 'data-test': 'update', onclick: ctx.actions.applyUpdate }, '앱 업데이트가 있어요 · 눌러서 적용');
 }
 
 export function inspectBanner(ctx) {

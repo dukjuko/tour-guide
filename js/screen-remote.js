@@ -27,7 +27,7 @@ export function remoteBanner(ctx) {
   const f = ctx.remote.remote.follow;
   const label = busy ? '드라이브에서 받는 중…'
     : n.why === 'gpx' ? 'GPX가 바뀌었어요 · 눌러서 받기'
-      : `새 판이 있어요 (${n.trip.file.edition}판) · 눌러서 바꾸기`;
+      : `새 일정 버전이 있어요 (버전 ${n.trip.file.edition}) · 눌러서 바꾸기`;
   return el('button', { type: 'button', class: 'update-banner remote-banner', 'data-test': 'remote-update', disabled: busy,
     title: f ? `지금 ${f.name}` : null,
     onclick: () => ctx.actions.remote.pick(n.trip.id, { fromBanner: true }) }, label);
@@ -55,7 +55,7 @@ function tripRow(ctx, t, shared) {
   return el('li', { class: current ? 'remote-trip current' : 'remote-trip', 'data-test': 'remote-trip' },
     el('div', {},
       el('div', { class: 'remote-trip-name' }, shared ? `${t.folder} · ${t.title}` : t.folder),
-      el('div', { class: 'muted small' }, `${t.file.edition}판 · ${when(t.file.updated)} 고침${t.gpx.length ? ` · GPX ${t.gpx.length}개` : ''}`)),
+      el('div', { class: 'muted small' }, `버전 ${t.file.edition} · ${when(t.file.updated)} 고침${t.gpx.length ? ` · GPX ${t.gpx.length}개` : ''}`)),
     button);
 }
 
@@ -95,7 +95,7 @@ export function remoteSection(ctx) {
   if (!r.link) {
     return el('section', { class: 'card', 'data-test': 'remote' },
       el('h2', {}, '드라이브에서 받기'),
-      el('p', { class: 'muted' }, '이미 연결된 폰에 뜬 연결 QR을 한 번 찍으면, 드라이브의 진행용 파일을 골라 받고 새 판이 나오면 맨 위에 알려 줘요.'),
+      el('p', { class: 'muted' }, '이미 연결된 폰에 뜬 연결 QR을 한 번 찍으면, 드라이브의 진행용 파일을 골라 받고 새 일정 버전이 나오면 맨 위에 알려 줘요.'),
       msg, connectForm(ctx));
   }
   const remote = r.remote;
@@ -104,13 +104,13 @@ export function remoteSection(ctx) {
   return el('section', { class: 'card', 'data-test': 'remote' },
     el('h2', {}, '드라이브에서 받기'),
     remote.error && !r.ui.message ? el('p', { class: 'warn' }, (ERROR_LINE[remote.error] ?? ERROR_LINE.server) + (remote.errorMessage ? ` (${remote.errorMessage})` : '')) : null,
-    remote.lost ? el('p', { class: 'warn', 'data-test': 'remote-lost-line' }, `따라가던 진행용 파일(${remote.lost.name})이 드라이브 목록에서 빠져 새 판을 알려 줄 수 없어요. 파일 이름이 "진행용-이름-N판.md" 규칙에 맞는지 보고, 아래 목록에서 다시 골라 주세요.`) : null,
+    remote.lost ? el('p', { class: 'warn', 'data-test': 'remote-lost-line' }, `따라가던 진행용 파일(${remote.lost.name})이 드라이브 목록에서 빠져 새 일정 버전을 알려 줄 수 없어요. 파일 이름이 "진행용-이름-N판.md" 규칙에 맞는지 보고, 아래 목록에서 다시 골라 주세요.`) : null,
     trips === null ? el('p', { class: 'muted' }, busy ? '여행 목록을 받는 중…' : '아직 여행 목록을 받지 못했어요.')
       : trips.length ? el('ul', { class: 'remote-trips' }, trips.map((t) => tripRow(ctx, t, trips.filter((x) => x.folder === t.folder).length > 1)))
         : el('p', { class: 'muted' }, '드라이브에 받을 수 있는 진행용 파일이 없어요.'),
     msg, // 누른 버튼(여행 목록, 지금 확인) 가까이에 둔다
-    remote.follow ? el('p', { class: 'muted small', 'data-test': 'remote-follow' }, `지금 따라가는 여행: ${remote.follow.name}. 새 판이 나오면 맨 위에 알려 줘요.`)
-      : trips?.length ? el('p', { class: 'muted small' }, '받을 여행을 고르세요. 직접 고른 파일을 쓰는 동안에는 새 판을 알려 주지 않아요.') : null,
+    remote.follow ? el('p', { class: 'muted small', 'data-test': 'remote-follow' }, `지금 따라가는 여행: ${remote.follow.name}. 새 일정 버전이 나오면 맨 위에 알려 줘요.`)
+      : trips?.length ? el('p', { class: 'muted small' }, '받을 여행을 고르세요. 직접 고른 파일을 쓰는 동안에는 새 일정 버전을 알려 주지 않아요.') : null,
     el('p', { class: 'muted small' }, remote.checkedAt ? `마지막 확인 ${when(remote.checkedAt)} (앱을 열어 둔 동안 30분마다)` : ''),
     el('div', { class: 'inline' },
       el('button', { type: 'button', class: 'small', disabled: Boolean(r.ui.busy), 'data-test': 'remote-check', onclick: () => ctx.actions.remote.check() }, busy ? '확인 중…' : '지금 확인'),

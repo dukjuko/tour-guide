@@ -21,7 +21,7 @@ function fileSection(ctx) {
     rejected ? el('section', { class: 'card', 'data-test': 'errors' },
       el('h2', { class: 'error' }, `형식 오류 ${rejected.trip.errors.length}개`),
       el('p', { class: 'muted' }, rejected.stored
-        ? `폰에 저장된 "${rejected.name}"을 이 앱 버전에서 읽을 수 없어요. 진행용 파일 새 판을 불러오세요.`
+        ? `폰에 저장된 "${rejected.name}"을 이 앱 버전에서 읽을 수 없어요. 진행용 파일의 새 일정 버전을 불러오세요.`
         : `"${rejected.name}"을 불러오지 않았어요. ${saved ? '앞서 불러온 파일을 그대로 써요.' : ''}`),
       el('ol', { class: 'errors' }, rejected.trip.errors.map((e) => el('li', {}, el('span', { class: 'line' }, `${e.line}번째 줄`), e.message)))) : null,
     // 불러온 파일에서 건너뛴 줄 (모르는 키, 2026-12-16). 다시 열어도 보이도록 저장된 파일의 해석 결과로 그린다.
@@ -107,7 +107,7 @@ function aboutSection(ctx) {
 function shortProcessed(text) {
   const full = String(text ?? '');
   const m = full.match(/^([^(]*?)\s*\(([^,:()]+),\s*(\d+)판\s*:/);
-  if (m) return `${m[1]} (${m[2].trim()}, ${m[3]}판)`;
+  if (m) return `${m[1]} (${m[2].trim()}, 버전 ${m[3]})`;
   return full.length > 40 ? `${full.slice(0, 40)}…` : full;
 }
 
@@ -115,7 +115,7 @@ function processedLine(text) {
   const short = shortProcessed(text);
   if (short === String(text ?? '')) return el('dd', { 'data-test': 'processed' }, short);
   return el('dd', { 'data-test': 'processed' }, short,
-    el('details', { class: 'processed-history' }, el('summary', { class: 'muted small' }, '판마다 바뀐 내용'), el('p', { class: 'muted small' }, text)));
+    el('details', { class: 'processed-history' }, el('summary', { class: 'muted small' }, '버전마다 바뀐 내용'), el('p', { class: 'muted small' }, text)));
 }
 
 export function settingsScreen(ctx) {

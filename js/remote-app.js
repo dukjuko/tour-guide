@@ -25,11 +25,11 @@ export function takeLinkFromHash() {
 /** "지금 확인" 결과 한 줄. 따라가는 여행이 있으면 새 판이 있는지, 없으면 받은 여행 수. */
 function checkResult(remote) {
   const n = newerTrip(remote);
-  if (n?.why === 'file') return `새 판이 있어요 (${n.trip.title} ${n.trip.file.edition}판). 맨 위 띠나 "새로 받기"를 누르세요.`;
+  if (n?.why === 'file') return `새 일정 버전이 있어요 (${n.trip.title} 버전 ${n.trip.file.edition}). 맨 위 띠나 "새로 받기"를 누르세요.`;
   if (n?.why === 'gpx') return 'GPX가 바뀌었어요. 맨 위 띠나 "새로 받기"를 누르세요.';
   if (remote.follow) {
     const t = remote.trips.find((x) => x.id === remote.follow.tripId);
-    return `새 판 없음 (지금 ${t ? `${t.title} ${t.file.edition}판` : remote.follow.name}).`;
+    return `새 일정 버전 없음 (지금 ${t ? `${t.title} 버전 ${t.file.edition}` : remote.follow.name}).`;
   }
   if (remote.lost) return null; // 아래 "목록에서 빠졌어요" 줄이 알린다
   return `여행 목록을 받았어요 (${remote.trips.length}개). 받을 여행을 고르세요.`;
@@ -55,7 +55,7 @@ export function remoteController(deps) {
     if (!link || ui.busy) return;
     ui.busy = 'check';
     if (!background) {
-      setMessage('드라이브에서 새 판을 확인하는 중…'); // 누른 뒤 바로 보이게 (2026-12-16 덕주 요청: 받는 3초 동안 화면에 변화가 없었다)
+      setMessage('드라이브에서 새 일정 버전을 확인하는 중…'); // 누른 뒤 바로 보이게 (2026-12-16 덕주 요청: 받는 3초 동안 화면에 변화가 없었다)
       deps.render();
     }
     const r = await fetchTrips(link);
@@ -95,7 +95,7 @@ export function remoteController(deps) {
     ui.busy = 'pick';
     ui.pickId = t.id;
     ui.bannerNote = null;
-    setMessage(`${t.title} ${t.file.edition}판 받는 중…`);
+    setMessage(`${t.title} 버전 ${t.file.edition} 받는 중…`);
     deps.render();
     const done = (text, tone) => {
       idle();
@@ -150,7 +150,7 @@ export function remoteController(deps) {
     saveRemote(latest);
     // 결과 한 줄: 무엇을 받았는지 (몇 판, GPX 몇 개), 폰에 있던 것을 그대로 썼으면 그것도
     const total = saved + kept.length;
-    const what = total ? `${t.title} ${t.file.edition}판과 GPX ${total}개를` : `${t.title} ${t.file.edition}판을`;
+    const what = total ? `${t.title} 버전 ${t.file.edition}과 GPX ${total}개를` : `${t.title} 버전 ${t.file.edition}을`;
     const fetched = !copy || need.length > 0;
     const reused = [copy ? '진행용 파일' : null, kept.length ? `GPX ${kept.length}개` : null].filter(Boolean);
     let head = `${what} 받았어요.`;
