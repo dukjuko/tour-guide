@@ -111,7 +111,7 @@ export function remoteSection(ctx) {
     msg, // 누른 버튼(여행 목록, 지금 확인) 가까이에 둔다
     remote.follow ? el('p', { class: 'muted small', 'data-test': 'remote-follow' }, `지금 따라가는 여행: ${remote.follow.name}. 새 일정 버전이 나오면 맨 위에 알려 줘요.`)
       : trips?.length ? el('p', { class: 'muted small' }, '받을 여행을 고르세요. 직접 고른 파일을 쓰는 동안에는 새 일정 버전을 알려 주지 않아요.') : null,
-    el('p', { class: 'muted small' }, remote.checkedAt ? `마지막 확인 ${when(remote.checkedAt)} (앱을 열어 둔 동안 30분마다)` : ''),
+    el('p', { class: 'muted small' }, remote.checkedAt ? `마지막 확인 ${when(remote.checkedAt)} (앱을 열 때 5분 지났으면, 열어 둔 동안 30분마다)` : ''),
     el('div', { class: 'inline' },
       el('button', { type: 'button', class: 'small', disabled: Boolean(r.ui.busy), 'data-test': 'remote-check', onclick: () => ctx.actions.remote.check() }, busy ? '확인 중…' : '지금 확인'),
       el('button', { type: 'button', class: 'small', 'data-test': 'remote-qr-toggle', onclick: () => ctx.actions.remote.toggleQr() }, r.ui.showQr ? 'QR 닫기' : '다른 폰 연결 QR 보이기')),

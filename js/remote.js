@@ -9,7 +9,8 @@ const REMOTE_KEY = 'tour-guide.remote'; // {trips, checkedAt, error, errorMessag
 // 드라이브에서 받은 진행용 파일 글. 같은 파일(같은 드라이브 번호·같은 고친 시각)을 다시 고르면 받지 않고 이것을 쓴다 (2026-12-16 덕주 결정).
 // 지금 여행 목록에 있는 파일만 남긴다. GPX는 걷기 칸 저장(tour-guide.gpx)에 받은 곳을 함께 적는다 (js/walk-store.js).
 const COPIES_KEY = 'tour-guide.remote-files'; // {[드라이브 파일 번호]: {updated, name, text}}
-export const CHECK_EVERY_MS = 30 * 60 * 1000; // 여행 목록을 다시 확인하는 간격 (앱을 열어 둔 동안, 화면이 다시 보일 때)
+export const CHECK_EVERY_MS = 30 * 60 * 1000; // 앱을 열어 둔 동안 여행 목록을 다시 확인하는 간격
+export const OPEN_CHECK_MS = 5 * 60 * 1000; // 앱을 열거나 화면이 다시 보일 때는 마지막 확인에서 5분이 지났으면 확인한다 (2026-12-17 덕주 요청: 새 일정 버전을 30분 기다려야 했다)
 const TIMEOUT_MS = 30000;
 const EXEC_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 const KEY_RE = /^[A-Za-z0-9_-]{32,128}$/;
@@ -155,9 +156,9 @@ export function newerTrip(remote) {
   return null;
 }
 
-/** 다시 확인할 때가 되었는지 (연결이 있고, 마지막 확인에서 30분이 지났거나 확인한 적이 없음). */
-export function checkDue(link, remote, now) {
+/** 다시 확인할 때가 되었는지 (연결이 있고, 마지막 확인에서 everyMs(기본 30분)가 지났거나 확인한 적이 없음). */
+export function checkDue(link, remote, now, everyMs = CHECK_EVERY_MS) {
   if (!link) return false;
   const at = Date.parse(remote?.checkedAt ?? '');
-  return !Number.isFinite(at) || now - at >= CHECK_EVERY_MS || now < at;
+  return !Number.isFinite(at) || now - at >= everyMs || now < at;
 }

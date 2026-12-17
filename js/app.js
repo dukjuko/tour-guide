@@ -14,6 +14,7 @@ import { infoScreen } from './screen-info.js';
 import { forgetFit } from './map.js';
 import { walkContext, walkTrackLocation, recordRealLocation, afterTripLoaded, walkActions, walkPosition } from './walk-app.js';
 import { remoteController, takeLinkFromHash } from './remote-app.js';
+import { OPEN_CHECK_MS } from './remote.js';
 import { remoteBanner, remoteBannerNote, scannerNode, closeScanner } from './screen-remote.js';
 
 const STORAGE_KEY = 'tour-guide.trip';
@@ -218,6 +219,7 @@ window.addEventListener('hashchange', () => {
 
 // 화면이 보일 때만 주기적으로 다시 그린다. 설정 화면은 입력 중인 값이 지워지지 않게 다시 그리지 않는다.
 // 드라이브에 연결한 폰은 같은 때에 여행 목록도 확인한다 (30분이 지났을 때만, 연결이 없으면 하지 않음).
+// 앱을 열거나 화면이 다시 보일 때는 5분이 지났으면 확인한다 (OPEN_CHECK_MS).
 setInterval(() => {
   if (document.visibilityState === 'visible' && parseRoute().name !== 'settings') render();
   if (document.visibilityState === 'visible' && remote.due(Date.now())) remote.check({ background: true });
@@ -226,7 +228,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     render();
     requestLocation();
-    if (remote.due(Date.now())) remote.check({ background: true });
+    if (remote.due(Date.now(), OPEN_CHECK_MS)) remote.check({ background: true });
   } else {
     closeScanner(); // 다른 앱으로 가면 카메라를 끈다
   }
@@ -271,4 +273,4 @@ else if (incoming?.invalid) remote.notify('연결 주소가 맞지 않아요. �
 
 render();
 requestLocation();
-if (!incoming && remote.due(Date.now())) remote.check({ background: true });
+if (!incoming && remote.due(Date.now(), OPEN_CHECK_MS)) remote.check({ background: true });

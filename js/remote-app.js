@@ -193,7 +193,7 @@ export function remoteController(deps) {
       remote.lost = null;
       saveRemote(remote);
     },
-    due: (now) => checkDue(loadLink(), loadRemote(), now),
+    due: (now, everyMs) => checkDue(loadLink(), loadRemote(), now, everyMs),
     /** 띠 자리의 받기 결과를 닫는다 */
     closeBannerNote() {
       ui.bannerNote = null;
