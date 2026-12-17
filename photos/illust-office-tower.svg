@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="사무실 건물에 도착하는 그림">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe8ff"/><stop offset="1" stop-color="#f7fbff"/></linearGradient></defs>
+<rect width="800" height="500" fill="url(#bg)"/>
+
+<rect x="290" y="40" width="220" height="440" fill="#3d5a80"/><rect x="300" y="50" width="200" height="420" fill="#98c1d9"/>
+<g stroke="#3d5a80" stroke-width="4"><path d="M300 80H500"/><path d="M300 110H500"/><path d="M300 140H500"/><path d="M300 170H500"/><path d="M300 200H500"/><path d="M300 230H500"/><path d="M300 260H500"/><path d="M300 290H500"/><path d="M300 320H500"/><path d="M300 350H500"/><path d="M300 380H500"/><path d="M300 410H500"/><path d="M300 440H500"/><path d="M350 50V470"/><path d="M400 50V470"/><path d="M450 50V470"/></g>
+<rect x="120" y="260" width="140" height="220" fill="#5c7ea3"/><rect x="540" y="200" width="150" height="280" fill="#5c7ea3"/>
+<rect x="370" y="420" width="60" height="60" fill="#293241"/><rect y="478" width="800" height="22" fill="#6c757d"/>
+<g fill="#2d6a4f"><circle cx="80" cy="450" r="30"/><circle cx="730" cy="450" r="30"/></g>
+</svg>

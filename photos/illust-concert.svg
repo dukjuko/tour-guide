@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="공연하는 그림">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#240046"/><stop offset="1" stop-color="#10002b"/></linearGradient></defs>
+<rect width="800" height="500" fill="url(#bg)"/>
+
+<g opacity=".35"><path d="M150 0L60 330h180z" fill="#f72585"/><path d="M400 0L300 330h200z" fill="#4cc9f0"/><path d="M650 0L560 330h180z" fill="#ffd60a"/></g>
+<rect x="60" y="300" width="680" height="40" fill="#3c096c"/>
+<g fill="#e0aaff"><circle cx="250" cy="230" r="18"/><rect x="236" y="248" width="28" height="52" rx="8"/><circle cx="400" cy="220" r="18"/><rect x="386" y="238" width="28" height="62" rx="8"/><circle cx="550" cy="230" r="18"/><rect x="536" y="248" width="28" height="52" rx="8"/></g>
+<g fill="#000"><circle cx="40" cy="438" r="30"/><rect x="6" y="458" width="68" height="60" rx="20"/><circle cx="115" cy="438" r="30"/><rect x="81" y="458" width="68" height="60" rx="20"/><circle cx="190" cy="438" r="30"/><rect x="156" y="458" width="68" height="60" rx="20"/><circle cx="265" cy="438" r="30"/><rect x="231" y="458" width="68" height="60" rx="20"/><circle cx="340" cy="438" r="30"/><rect x="306" y="458" width="68" height="60" rx="20"/><circle cx="415" cy="438" r="30"/><rect x="381" y="458" width="68" height="60" rx="20"/><circle cx="490" cy="438" r="30"/><rect x="456" y="458" width="68" height="60" rx="20"/><circle cx="565" cy="438" r="30"/><rect x="531" y="458" width="68" height="60" rx="20"/><circle cx="640" cy="438" r="30"/><rect x="606" y="458" width="68" height="60" rx="20"/><circle cx="715" cy="438" r="30"/><rect x="681" y="458" width="68" height="60" rx="20"/><circle cx="790" cy="438" r="30"/><rect x="756" y="458" width="68" height="60" rx="20"/></g>
+<g fill="#ffd60a"><path d="M120 380l8 22h22l-18 14 7 22-19-13-19 13 7-22-18-14h22z"/><path d="M690 370l8 22h22l-18 14 7 22-19-13-19 13 7-22-18-14h22z"/></g>
+</svg>

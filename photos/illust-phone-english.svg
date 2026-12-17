@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="전화 영어 그림">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ede7f6"/><stop offset="1" stop-color="#d1c4e9"/></linearGradient></defs>
+<rect width="800" height="500" fill="url(#bg)"/>
+
+<rect x="300" y="70" width="200" height="380" rx="30" fill="#212529"/><rect x="315" y="105" width="170" height="300" rx="8" fill="#e3f2fd"/><circle cx="400" cy="425" r="12" fill="#495057"/>
+<rect x="335" y="140" width="110" height="40" rx="14" fill="#7e57c2"/><rect x="355" y="200" width="110" height="40" rx="14" fill="#90a4ae"/><rect x="335" y="260" width="110" height="40" rx="14" fill="#7e57c2"/>
+<path d="M560 150q60 0 60 50t-60 50h-20l-30 30v-30q-50-5-50-50t60-50z" fill="#fff" stroke="#5e35b1" stroke-width="6"/>
+<text x="572" y="214" font-family="Arial, sans-serif" font-size="40" font-weight="700" fill="#5e35b1" text-anchor="middle">Hi!</text>
+<path d="M200 240q-60 0-60 45t60 45h20l25 25v-25q45-5 45-45t-60-45z" fill="#fff" stroke="#5e35b1" stroke-width="6"/>
+<text x="207" y="297" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#5e35b1" text-anchor="middle">ABC</text>
+</svg>

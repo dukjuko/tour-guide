@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="뒤풀이로 껍데기를 굽는 그림">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d2b1f"/><stop offset="1" stop-color="#1b1b1b"/></linearGradient></defs>
+<rect width="800" height="500" fill="url(#bg)"/>
+
+<ellipse cx="400" cy="330" rx="260" ry="110" fill="#495057"/><ellipse cx="400" cy="315" rx="230" ry="90" fill="#212529"/>
+<g stroke="#6c757d" stroke-width="5"><path d="M200 235V395"/><path d="M230 235V395"/><path d="M260 235V395"/><path d="M290 235V395"/><path d="M320 235V395"/><path d="M350 235V395"/><path d="M380 235V395"/><path d="M410 235V395"/><path d="M440 235V395"/><path d="M470 235V395"/><path d="M500 235V395"/><path d="M530 235V395"/><path d="M560 235V395"/><path d="M590 235V395"/></g>
+<g fill="#d4a373" stroke="#7f5539" stroke-width="5">
+<path d="M250 290q40-25 90 0t-10 40q-50 15-80-40z"/><path d="M390 270q50-20 90 10t-20 45q-55 10-70-55z"/><path d="M470 330q45-20 85 5t-25 40q-45 5-60-45z"/><path d="M300 345q40-15 80 5t-20 35q-45 5-60-40z"/></g>
+<g fill="#ff6d00" opacity=".6"><path d="M330 420q10-30 25 0 10-20 20 0z"/><path d="M450 425q10-30 25 0 10-20 20 0z"/></g>
+<g><rect x="80" y="120" width="60" height="90" rx="6" fill="#bde0fe" opacity=".85"/><rect x="660" y="120" width="60" height="90" rx="6" fill="#bde0fe" opacity=".85"/><rect x="80" y="120" width="60" height="22" fill="#fff"/><rect x="660" y="120" width="60" height="22" fill="#fff"/></g>
+</svg>

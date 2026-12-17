@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="셔틀버스 그림">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ec5ff"/><stop offset="1" stop-color="#e6f2ff"/></linearGradient></defs>
+<rect width="800" height="500" fill="url(#bg)"/>
+
+<rect y="400" width="800" height="100" fill="#555b6e"/><g stroke="#fff" stroke-width="8" stroke-dasharray="50 40"><path d="M0 450H800"/></g>
+<rect x="150" y="210" width="480" height="190" rx="30" fill="#2a9d8f"/>
+<rect x="150" y="300" width="480" height="18" fill="#f1faee"/>
+<g fill="#cdeffd" stroke="#1d3557" stroke-width="4"><rect x="175" y="235" width="80" height="55" rx="8"/><rect x="270" y="235" width="80" height="55" rx="8"/><rect x="365" y="235" width="80" height="55" rx="8"/><rect x="460" y="235" width="80" height="55" rx="8"/><rect x="555" y="235" width="55" height="125" rx="8"/></g>
+<g fill="#1d3557"><circle cx="250" cy="400" r="38"/><circle cx="540" cy="400" r="38"/></g><g fill="#adb5bd"><circle cx="250" cy="400" r="15"/><circle cx="540" cy="400" r="15"/></g>
+<rect x="620" y="340" width="16" height="22" rx="3" fill="#ffd166"/>
+</svg>

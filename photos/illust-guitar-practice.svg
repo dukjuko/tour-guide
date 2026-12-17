@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="기타로 합주를 연습하는 그림">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2d42"/><stop offset="1" stop-color="#5a189a"/></linearGradient></defs>
+<rect width="800" height="500" fill="url(#bg)"/>
+
+<g transform="rotate(-30 400 260)">
+<rect x="395" y="40" width="26" height="230" fill="#6f4518"/><rect x="388" y="20" width="40" height="40" rx="6" fill="#3e2723"/>
+<path d="M408 250c-90 0-110 70-80 110 20 30-20 50 0 90 30 50 130 50 160 0 20-40-20-60 0-90 30-40 10-110-80-110z" fill="#e85d04"/>
+<circle cx="408" cy="350" r="26" fill="#2b2d42"/><rect x="380" y="410" width="56" height="12" fill="#3e2723"/>
+<g stroke="#e9ecef" stroke-width="2"><path d="M400 40V420"/><path d="M405 40V420"/><path d="M410 40V420"/><path d="M415 40V420"/></g></g>
+<rect x="580" y="270" width="160" height="200" rx="12" fill="#212529"/><circle cx="660" cy="370" r="60" fill="#495057"/><circle cx="660" cy="370" r="22" fill="#343a40"/>
+<g fill="#ffd166"><path d="M120 120l10 30h30l-25 18 10 30-25-18-25 18 10-30-25-18h30z"/><circle cx="200" cy="80" r="6"/><circle cx="700" cy="90" r="6"/></g>
+</svg>

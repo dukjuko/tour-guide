@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="스트레칭하는 그림">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9f5db"/><stop offset="1" stop-color="#cfe1b9"/></linearGradient></defs>
+<rect width="800" height="500" fill="url(#bg)"/>
+
+<rect x="140" y="400" width="520" height="30" rx="10" fill="#52b788"/>
+<circle cx="300" cy="230" r="30" fill="#f4a261"/>
+<g stroke="#264653" stroke-width="26" stroke-linecap="round" fill="none">
+<path d="M330 260l120 70"/><path d="M450 330l130 70"/><path d="M450 330l40 70"/><path d="M340 270l-30 100"/></g>
+<path d="M330 260l140 -60" stroke="#f4a261" stroke-width="16" stroke-linecap="round"/>
+<g fill="#40916c"><circle cx="680" cy="120" r="40"/><rect x="672" y="150" width="16" height="70"/></g>
+</svg>

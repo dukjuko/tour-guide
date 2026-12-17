@@ -274,7 +274,8 @@ test('탈것: 타는 순서대로 읽고, 모르는 값과 이동이 아닌 단�
   assert.deepEqual(step('1-6').modes, ['전철']);
   assert.deepEqual(step('2-1').modes, []); // 없으면 빈 목록 (이동 단계는 전철 아이콘 그대로)
   const line = '- 탈것: 걷기, 전철';
-  assert.match(broken(line, '- 탈것: 걷기, 지하철').errors[0].message, /탈것은 걷기, 전철, 버스, 배, 로프웨이, 케이블카, 비행기/);
+  assert.match(broken(line, '- 탈것: 걷기, 지하철').errors[0].message, /탈것은 걷기, 전철, 버스, 배, 로프웨이, 케이블카, 비행기, 자동차, 택시/);
+  assert.deepEqual(parseTrip(SAMPLE.replace(line, '- 탈것: 자동차, 걷기, 택시')).days[0].steps[1].modes, ['자동차', '걷기', '택시']);
   assert.match(broken(line, '- 탈것:').errors[0].message, /탈것은/);
   assert.equal(broken(line, '- 탈것: 걷기, 전철').errors.length, 0);
   const stay = broken('- 종류: 체류\n- 시각: 정확 (입장', '- 종류: 체류\n- 탈것: 걷기\n- 시각: 정확 (입장');

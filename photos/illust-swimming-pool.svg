@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="수영장에서 수영하는 그림">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#48cae4"/><stop offset="1" stop-color="#0077b6"/></linearGradient></defs>
+<rect width="800" height="500" fill="url(#bg)"/>
+
+<g stroke="#ffffff" stroke-width="10" stroke-dasharray="30 22"><path d="M0 130H800"/><path d="M0 250H800"/><path d="M0 370H800"/></g>
+<g stroke="#d00000" stroke-width="10" stroke-dasharray="30 22" stroke-dashoffset="26"><path d="M0 130H800"/><path d="M0 250H800"/><path d="M0 370H800"/></g>
+<g fill="#90e0ef" opacity=".7"><path d="M0 200q50-20 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0v20H0z"/><path d="M0 320q50-20 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0v20H0z"/></g>
+<circle cx="430" cy="300" r="22" fill="#ffb4a2"/><rect x="408" y="282" width="44" height="14" rx="7" fill="#ffd60a"/>
+<path d="M455 305l130 0" stroke="#ffb4a2" stroke-width="22" stroke-linecap="round"/><path d="M400 290q-40-60-90-30" stroke="#ffb4a2" stroke-width="16" fill="none" stroke-linecap="round"/>
+</svg>
