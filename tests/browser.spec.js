@@ -92,8 +92,9 @@ test('여행 전과 여행 끝', async () => {
   const items = await page.locator('[data-test=booking]').allInnerTexts();
   assert.equal(items.length, 3);
   assert.match(items[0], /오늘[\s\S]*12\/30 \(일\) 20:00[\s\S]*전망대 예매/);
-  assert.match(items[1], /내일[\s\S]*12\/31 \(월\)[\s\S]*열차 지정석/);
-  assert.match(items[2], /내일[\s\S]*18:00[\s\S]*숙소 무료 취소/);
+  // 같은 날이면 시각이 있는 것 먼저 (2026-12-19)
+  assert.match(items[1], /내일[\s\S]*12\/31 \(월\) 18:00[\s\S]*숙소 무료 취소/);
+  assert.match(items[2], /내일[\s\S]*12\/31 \(월\)[\s\S]*열차 지정석/);
   assert.match(await text(page, '[data-test=bookings]'), /날짜 미정 1개는 정보 탭/);
   // 예약 주소는 사이트 이름만 보이는 링크로 (2026-12-15)
   const link = page.locator('[data-test=booking] [data-test=url]').first();

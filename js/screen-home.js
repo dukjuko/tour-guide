@@ -93,7 +93,8 @@ const BOOKING_LIMIT = 3;
 export function upcomingBookings(bookings, local) {
   return bookings
     .filter((b) => b.date && (b.date > local.date || (b.date === local.date && (!b.time || b.time >= local.time))))
-    .sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')));
+    // 같은 날이면 시각이 있는 예약을 먼저 (2026-12-19 덕주 결정: 열리자마자 사야 하는 예매가 시각 없는 예약에 밀려 정보 탭으로 숨었다)
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time ?? '').localeCompare(b.time ?? ''));
 }
 
 function bookingsCard(trip, local) {

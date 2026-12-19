@@ -45,10 +45,13 @@ test('형식 오류: 알 수 없는 시간대', () => {
   assert.ok(t.errors.some((e) => e.message.includes('시간대')));
 });
 
-test('다가오는 예약: 지난 것은 빼고 날짜·시각 순서', async () => {
+test('다가오는 예약: 지난 것은 빼고 날짜 순서, 같은 날이면 시각 있는 것 먼저', async () => {
   const { upcomingBookings } = await import('../js/screen-home.js');
   const list = upcomingBookings(trip.bookings, { date: '2029-12-30', time: '21:00' });
-  assert.deepEqual(list.map((b) => `${b.date} ${b.time}`), ['2029-12-31 null', '2029-12-31 18:00']);
+  assert.deepEqual(list.map((b) => `${b.date} ${b.time}`), ['2029-12-31 18:00', '2029-12-31 null']);
+  const mixed = [{ date: '2030-01-02', time: null }, { date: '2030-01-01', time: null }, { date: '2030-01-02', time: '10:00' }, { date: '2030-01-02', time: '09:00' }];
+  assert.deepEqual(upcomingBookings(mixed, { date: '2029-12-30', time: '09:00' }).map((b) => `${b.date} ${b.time}`),
+    ['2030-01-01 null', '2030-01-02 09:00', '2030-01-02 10:00', '2030-01-02 null']);
 });
 
 test('지도 이동 순서 선: "지도에서 보기"로 고른 단계로 들어오는 선 하나만 강조 (2026-12-16)', async () => {
