@@ -101,7 +101,7 @@ export const todoBox = (todo) => (todo ? el('div', { class: 'todo', 'data-test':
 
 // 역 번호 표시 (2026-12-15 덕주 요청): 역 안내판처럼 노선 색 테두리 안에 노선 기호와 번호.
 // 일본어를 못 읽어도 안내판의 번호와 색으로 찾을 수 있게. 색은 해석할 때 #6자리만 받았다.
-function stationBadge(stop) {
+export function stationBadge(stop) {
   return el('span', { class: 'station-badge', style: `--line-color: ${stop.color}`, title: `${stop.line}${stop.number} ${stop.name}` },
     el('span', { class: 'station-line' }, stop.line), el('span', { class: 'station-number' }, stop.number));
 }

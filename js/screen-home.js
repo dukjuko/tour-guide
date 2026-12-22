@@ -5,6 +5,8 @@ import { daysBetween, judgeRange, formatMinutes, localParts } from './progress.j
 import { distanceMeters } from './geo.js';
 import { dayLabel, stepTime, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem } from './screen-parts.js';
 import { walkCard } from './screen-walk.js';
+import { tripCard, dayProgress } from './screen-trip-card.js';
+import { isWalkTrip } from './walk.js';
 
 const JUDGEMENT_TEXT = {
   arrived: '도착함', notYet: '아직', lowAccuracy: '위치 정확도 낮음', noCompare: '위치 비교 안 함',
@@ -38,8 +40,8 @@ function deadlineLines(deadlines) {
     el('div', { class: 'deadline-label' }, d.label)));
 }
 
-function stepCard(step, label, { current = false, judgement = null, location = null, deadlines = [] } = {}) {
-  return el('a', { class: `card step-card${current ? ' current' : ''}`, 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step), href: `#step/${step.id}`, 'data-test': label === '지금' ? 'current' : 'next' },
+function cardBody(step, label, { judgement, location, deadlines }) {
+  return [
     judgementBadge(judgement, location, step),
     el('div', { class: 'card-label' }, label),
     el('div', { class: 'step-time' }, step.time ?? `시각 미정 · ${step.timing?.text ?? ''}`),
@@ -52,7 +54,25 @@ function stepCard(step, label, { current = false, judgement = null, location = n
     todoBox(step.todo),
     deadlineLines(deadlines),
     judgement === 'arrived' ? arrivalDetails(step) : null,
-  );
+  ];
+}
+
+function stepCard(step, label, { current = false, judgement = null, location = null, deadlines = [] } = {}) {
+  return el('a', { class: `card step-card${current ? ' current' : ''}`, 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step), href: `#step/${step.id}`, 'data-test': label === '지금' ? 'current' : 'next' },
+    cardBody(step, label, { judgement, location, deadlines }));
+}
+
+// 일반 여행의 지금·다음 카드 (js/screen-trip-card.js). 도착했으면 길찾기를 보이지 않는다.
+// 채운 버튼은 화면에 하나만: 이동 중이면 지금 카드, 아니면 다음 카드.
+function tripCards(ctx, current, next, judgement) {
+  const moving = Boolean(current?.kind?.includes('이동')) && judgement !== 'arrived';
+  const { location } = ctx;
+  const { deadlines } = ctx.time;
+  return {
+    now: current ? tripCard(current, '지금', cardBody(current, '지금', { judgement, location, deadlines }),
+      { current: true, badge: judgementBadge(judgement, location, current), deadlines: deadlineLines(deadlines), go: judgement !== 'arrived', primary: moving }) : null,
+    next: next ? tripCard(next, '다음', cardBody(next, '다음', { judgement: null, location, deadlines: [] }), { primary: !moving }) : null,
+  };
 }
 
 function nextArrivedCard(step) {
@@ -169,21 +189,30 @@ export function homeScreen(ctx) {
   }
   const { day, current, next } = pos;
   const { judgement, nextArrived } = ctx.judged;
-  const head = el('section', { class: 'day-head' },
+  const notes = day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null;
+  // 일반 여행: 날짜 메모는 첫 단계까지만 맨 위에 둔다. 그 뒤에는 긴 메모가 지금 할 일을 화면 밖으로 밀지 않게 카드 아래로 (2026-12-22)
+  const notesBelow = Boolean(notes) && !isWalkTrip(trip) && !ctx.time.paused && Boolean(current) && current !== day.steps[0];
+  const head = el('section', { class: `day-head${isWalkTrip(trip) ? '' : ' slim'}` },
     el('div', { class: 'muted' }, dayLabel(day)),
     el('h2', {}, day.title),
-    day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null);
+    notesBelow ? null : notes);
   if (ctx.time.paused) return [head, pausedCard(ctx), tomorrowCard(ctx.time.tomorrow)];
+  const cards = isWalkTrip(trip) ? {
+    now: current && stepCard(current, '지금', { current: true, judgement, location: ctx.location, deadlines: ctx.time.deadlines }),
+    next: next && stepCard(next, '다음'),
+  } : tripCards(ctx, current, next, judgement);
   return [
     head,
+    isWalkTrip(trip) ? null : dayProgress(day, current),
     walkCard(ctx), // 걷기 여행 파일에서만 (일반 여행이면 null)
     slackCard(ctx.time.slack),
     current
-      ? stepCard(current, '지금', { current: true, judgement, location: ctx.location, deadlines: ctx.time.deadlines })
+      ? cards.now
       : el('section', { class: 'card', 'data-test': 'current' }, el('div', { class: 'card-label' }, '지금'), el('p', {}, '오늘 첫 단계 전이에요.')),
     nextArrived ? nextArrivedCard(nextArrived) : null,
-    next && next !== nextArrived ? stepCard(next, '다음') : null,
+    next && next !== nextArrived ? cards.next : null,
     !next ? el('section', { class: 'card muted', 'data-test': 'next' }, '오늘 남은 단계가 없어요.') : null,
+    notesBelow ? el('section', { class: 'card', 'data-test': 'day-notes' }, el('div', { class: 'card-label' }, '오늘 메모'), notes) : null,
     tomorrowCard(ctx.time.tomorrow),
     locationBar(ctx),
   ];

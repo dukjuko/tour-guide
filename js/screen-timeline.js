@@ -3,6 +3,7 @@
 import { el } from './dom.js';
 import { dayLabel, kindKey, modeKey, kindText, stationRow } from './screen-parts.js';
 import { homeScreen } from './screen-home.js';
+import { isWalkTrip } from './walk.js';
 
 export function timelineScreen(ctx, dayNumber) {
   if (!ctx.trip) return homeScreen(ctx);
@@ -12,7 +13,7 @@ export function timelineScreen(ctx, dayNumber) {
   const currentIndex = pos.day === day && pos.current && !ctx.time.paused ? day.steps.indexOf(pos.current) : -1;
   const isPast = (i) => day.date < local.date || (day.date === local.date && i < currentIndex);
   return [
-    el('nav', { class: 'day-tabs' }, trip.days.map((d) =>
+    el('nav', { class: `day-tabs${isWalkTrip(trip) ? '' : ' sticky'}` }, trip.days.map((d) =>
       el('a', { href: `#timeline/${d.number}`, class: d === day ? 'active' : null }, `${d.number}일차`))),
     el('section', { class: 'day-head' },
       el('div', { class: 'muted' }, dayLabel(day)),
@@ -22,7 +23,7 @@ export function timelineScreen(ctx, dayNumber) {
       day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null),
     day.date === local.date ? pauseButton(ctx) : null,
     el('ol', { class: 'timeline', 'data-test': 'timeline' }, day.steps.map((s, i) =>
-      el('li', { 'data-kind': kindKey(s.kind), 'data-mode': modeKey(s), class: [isPast(i) ? 'past' : '', i === currentIndex ? 'current' : ''].join(' ').trim() || null },
+      el('li', { 'data-step': s.id, 'data-kind': kindKey(s.kind), 'data-mode': modeKey(s), class: [isPast(i) ? 'past' : '', i === currentIndex ? 'current' : ''].join(' ').trim() || null },
         el('a', { href: `#step/${s.id}` },
           s.time ? el('span', { class: 'step-time' }, s.time) : el('span', { class: 'step-time none' }, '미정'),
           el('span', { class: 'step-title' }, s.title),

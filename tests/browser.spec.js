@@ -72,7 +72,7 @@ test('홈: 지금 단계와 다음 단계, 시간이 지나면 바뀐다', async
   assert.match(await text(page, '[data-test=current] [data-test=todo]'), /^할 일\s*산책$/); // 할 일은 이름표가 붙은 상자로
   assert.match(await text(page, '[data-test=next]'), /우에노 → 아사쿠사/);
   // 역 번호: 다음 단계 카드에 탐·내림을 한 줄씩, 노선 색 테두리 (2026-12-15)
-  assert.match(await text(page, '[data-test=next] [data-test=stations]'), /탐\s*G\s*16\s*우에노 \(上野\)\s*내림\s*G\s*19\s*아사쿠사 \(浅草\)/);
+  assert.match(await text(page, '[data-test=next] [data-test=stations]'), /탐\s*G\s*16\s*우에노\s*\(上野\)\s*내림\s*G\s*19\s*아사쿠사\s*\(浅草\)/);
   assert.equal(await page.locator('[data-test=next] .station-badge').first().evaluate((e) => getComputedStyle(e).borderTopColor), 'rgb(255, 149, 0)');
   // 개찰구·출구 안내판: 안내판 글자 그대로, 출구는 노란 바탕 (2026-12-16)
   assert.match(await text(page, '[data-test=next] [data-test=signs]'), /나감\s*雷門方面改札\s*가미나리몬 쪽 개찰구 \(예시\)\s*출구\s*1番出口\s*1번 출구 \(예시\)/);
@@ -708,5 +708,81 @@ test('폭 360px 화면에서 긴 일본어 이름·주소가 옆으로 넘치지
     await page.locator(sel).first().waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 360, `${hash} 가로 넘침`);
   }
+  await page.context().close();
+});
+
+// 일반 여행 홈의 승차권 카드 (2026-12-22 덕주가 시안 C를 고름)
+test('전철 이동은 승차권으로 보이고, 길찾기는 카드에서 바로 연다', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await loadSample(page);
+  await page.evaluate(() => { location.hash = '#home'; });
+  const next = page.locator('[data-test=next]');
+  assert.equal(await next.evaluate((e) => e.classList.contains('ticket')), true);
+  assert.equal(await page.locator('[data-test=current]').evaluate((e) => e.classList.contains('ticket')), false); // 전철이 아닌 단계는 보통 카드
+  assert.match(await text(page, '[data-test=progress]'), /오늘 1 \/ \d+/);
+  assert.equal(await page.locator('a a').count(), 0); // 링크 안에 링크가 없다
+  // 버튼이 카드 밖으로 나가지 않고, 홈의 길찾기는 단계 상세의 길찾기와 같은 주소다
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('.trip-card')].every((c) => [...c.querySelectorAll('.button')].every((b) => b.getBoundingClientRect().right <= c.getBoundingClientRect().right && b.getBoundingClientRect().left >= c.getBoundingClientRect().left))), true);
+  const go = await next.locator('[data-test=go]').evaluateAll((l) => l.map((a) => a.href));
+  assert.ok(go.length > 0);
+  await next.locator('.step-title').click();
+  await page.locator('[data-test=step]').waitFor();
+  assert.deepEqual(await page.locator('main a.button').filter({ hasText: '길찾기' }).evaluateAll((l) => l.map((a) => a.href)), go);
+  await page.context().close();
+});
+
+test('도착한 단계에는 길찾기를 보이지 않는다', async () => {
+  const page = await openAt('2030-01-01T10:35', { point: 'K0', accuracy: 10 });
+  await loadSample(page);
+  await page.evaluate(() => { location.hash = '#home'; });
+  await page.locator('[data-judgement=arrived]').waitFor();
+  assert.equal(await page.locator('[data-test=current] [data-test=go]').count(), 0);
+  await page.context().close();
+});
+
+test('날짜 메모는 첫 단계까지 맨 위에, 그 뒤에는 카드 아래에 있다', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await loadSample(page);
+  const place = async () => page.evaluate(() => { const n = document.querySelector('.notes'); return n && Boolean(n.compareDocumentPosition(document.querySelector('[data-test=current]')) & Node.DOCUMENT_POSITION_FOLLOWING); });
+  await page.evaluate(() => { location.hash = '#home'; });
+  await page.locator('[data-test=current]').waitFor();
+  assert.equal(await place(), true);
+  await page.clock.setFixedTime(new Date('2030-01-01T10:05+09:00'));
+  await page.goto(`${base}?later#home`);
+  assert.equal(await place(), false);
+  await page.context().close();
+});
+
+test('일정 탭은 지금 단계부터 열리고, 상세에서 돌아오면 보던 단계로 간다', async () => {
+  const page = await openAt('2030-01-01T13:40');
+  await page.setViewportSize({ width: 412, height: 480 });
+  await loadSample(page);
+  const inView = (sel) => page.locator(sel).evaluate((e) => { const r = e.getBoundingClientRect(); const tabs = document.querySelector('.day-tabs').getBoundingClientRect(); return tabs.top >= 0 && r.top >= tabs.bottom && r.top < innerHeight - 100; });
+  await page.evaluate(() => { location.hash = '#timeline'; });
+  await page.locator('[data-test=timeline]').waitFor();
+  const y = await page.evaluate(() => scrollY);
+  assert.ok(y > 0);
+  assert.equal(await inView('[data-test=timeline] li.current'), true);
+  await page.clock.runFor(120_000); // 주기적으로 다시 그려도 보던 자리를 지킨다
+  assert.equal(await page.evaluate(() => scrollY), y);
+  await page.evaluate(() => { location.hash = '#timeline/2'; });
+  assert.equal(await page.evaluate(() => scrollY), 0); // 지금 단계가 없는 날은 맨 위부터
+  await page.evaluate(() => { location.hash = '#step/1-3'; });
+  await page.locator('a.back').click();
+  await page.locator('[data-test=timeline]').waitFor();
+  assert.equal(await inView('[data-test=timeline] li[data-step="1-3"]'), true);
+  await page.context().close();
+});
+
+test('걷기 여행의 홈과 일정은 승차권 디자인으로 바뀌지 않는다', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await page.goto(`${base}#settings`);
+  await page.setInputFiles('input[type=file]:not([data-test])', { name: 'w.md', mimeType: 'text/markdown', buffer: Buffer.from(STUB_TRIP) });
+  await page.locator('[data-test=saved]').waitFor();
+  await page.evaluate(() => { location.hash = '#home'; });
+  await page.locator('[data-test=current]').waitFor();
+  assert.equal(await page.locator('.trip-card, .day-progress, .day-head.slim, [data-test=day-notes]').count(), 0);
+  await page.evaluate(() => { location.hash = '#timeline'; });
+  assert.equal(await page.locator('.day-tabs.sticky').count(), 0);
   await page.context().close();
 });
