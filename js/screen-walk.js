@@ -7,7 +7,7 @@ import { MAX_ACCURACY_M, MIN_SPEED_BASIS, ARRIVED_M } from './walk.js';
 const km = (m) => `${(m / 1000).toFixed(1)}km`;
 const kmh = (v) => `${v.toFixed(1)}km/h`;
 // 표시 시각은 분 단위로 반올림한다 (localParts는 초를 버린다)
-const hm = (epoch, tz) => localParts(epoch + 30000, tz).time;
+export const hm = (epoch, tz) => localParts(epoch + 30000, tz).time;
 
 // 오늘 실제 속도가 아직 없으면 계획 속도로 계산한 것이라 "지금 속도"라고 하지 않는다 (2026-12-16 다듬기 점검)
 const STATUS = {
@@ -19,11 +19,17 @@ const STATUS = {
 
 // 걸은 거리와 남은 거리를 따로 0.1km로 반올림하면 더한 값이 전체와 어긋난다 (7.8 + 0.1 / 7.8).
 // 전체와 걸은 거리를 반올림하고, 남은 거리는 그 둘의 차로 적는다.
-function distanceLine(info) {
+export function distanceLine(info) {
   const total = Math.round(info.total / 100);
   const walked = Math.min(total, Math.round(info.walked / 100));
   const k = (n) => `${(n / 10).toFixed(1)}km`;
   return `걸은 거리 ${k(walked)} · 남은 ${k(total - walked)} / 전체 ${k(total)}`;
+}
+
+/** 끝 지점까지 남은 거리. 위 줄과 같은 반올림이라 한 화면에서 0.1km 다르게 보이지 않는다 (2026-12-22). */
+export function leftText(info) {
+  const total = Math.round(info.total / 100);
+  return `${((total - Math.min(total, Math.round(info.walked / 100))) / 10).toFixed(1)}km`;
 }
 
 function speedLine(info) {
@@ -33,7 +39,7 @@ function speedLine(info) {
 }
 
 // 빠른·느린 속도의 도착 예상이 같은 분이면 하나만 적는다 (실제 속도가 계획보다 느리면 둘이 같다)
-function etaRange(fast, slow, tz) {
+export function etaRange(fast, slow, tz) {
   const a = hm(fast, tz);
   const b = hm(slow, tz);
   return a === b ? a : `${a}~${b}`;
@@ -49,7 +55,7 @@ function limitBlock(info, tz) {
     el('div', { class: 'walk-status' }, st.text(l, info)),
     // 위치 기록이 없으면 출발점에서 계산한 값이라는 것을 결과 바로 아래에 적는다 (자세히를 펼치지 않아도 보이게)
     !info.pos && l.status !== 'passed' ? noFixLine() : null,
-    l.status !== 'passed' ? el('div', {}, `남은 ${km(l.remaining)} · 도착 예상 ${etaRange(l.etaFast, l.etaSlow, tz)}`) : null,
+    l.status !== 'passed' ? el('div', {}, `남은 ${Math.abs(l.remaining - info.toEnd) < 50 ? leftText(info) : km(l.remaining)} · 도착 예상 ${etaRange(l.etaFast, l.etaSlow, tz)}`) : null,
     l.fallback && l.status !== 'ok' ? el('div', { class: 'walk-fallback' }, `못 맞추면: ${l.fallback}`) : null);
 }
 
@@ -62,7 +68,7 @@ function sunBlock(info, tz) {
 }
 
 // 어두워진 뒤 도착하게 되면 접지 않고 카드에 바로 보인다
-function darkWarning(info, tz) {
+export function darkWarning(info, tz) {
   const s = info.sun;
   if (s.sunset === null || !s.darkAtEnd) return null;
   return el('div', { class: 'warn walk-sun', 'data-test': 'walk-dark' }, `느린 속도면 어두워진 뒤(${hm(s.endSlow, tz)}) 끝 지점에 닿아요`);
@@ -72,7 +78,7 @@ function darkWarning(info, tz) {
 // 다시 그려도 펼친 상태가 유지되게 앱을 연 동안 기억한다. 앱을 다시 열면 접힌 채로 시작한다.
 let detailsOpen = false;
 
-function detailsBlock(ctx, info, tz) {
+export function detailsBlock(ctx, info, tz) {
   const l = info.limit;
   return el('details', { class: 'walk-details', 'data-test': 'walk-details', open: detailsOpen, ontoggle: (ev) => { detailsOpen = ev.target.open; } },
     el('summary', { class: 'muted small' }, '자세히 (속도, 해 지는 시각, 위치 기록)'),
@@ -82,13 +88,19 @@ function detailsBlock(ctx, info, tz) {
     positionLine(ctx, info, tz));
 }
 
+/** 방금 받은 위치를 거리 계산에 쓰지 않은 까닭. 썼으면 null. */
+export function rejectedText(last) {
+  if (!last || last.ok) return null;
+  if (last.reason === 'accuracy') return `지금 위치는 오차가 커서 쓰지 않았어요 (${MAX_ACCURACY_M}m 이하만 써요).`;
+  return `지금 위치가 트랙에서 ${last.off === null ? '멀리' : `${Math.round(last.off)}m`} 떨어져 있어 쓰지 않았어요.`;
+}
+
 function positionLine(ctx, info, tz) {
-  const last = info.last;
   const lines = [];
   // 위치 기록이 없다는 말은 카드에 바로 보이는 noFixLine이 한다
   if (info.pos) lines.push(`트랙 위 위치 ${hm(info.pos.t, tz)}에 기록 (오늘 ${ctx.walk.fixCount}번)`);
-  if (last && !last.ok && last.reason === 'accuracy') lines.push(`지금 위치는 오차가 커서 쓰지 않았어요 (${MAX_ACCURACY_M}m 이하만 써요).`);
-  if (last && !last.ok && last.reason === 'offTrack') lines.push(`지금 위치가 트랙에서 ${last.off === null ? '멀리' : `${Math.round(last.off)}m`} 떨어져 있어 쓰지 않았어요.`);
+  const rejected = rejectedText(info.last);
+  if (rejected) lines.push(rejected);
   if (!lines.length) return null;
   return el('div', { class: 'muted small', 'data-test': 'walk-position' }, lines.join(' '));
 }
@@ -156,7 +168,7 @@ export function walkSettings(ctx) {
         w.enabled ? '일반 화면으로 보기' : '걷기 화면으로 보기'),
       el('h3', {}, '날짜별 GPX'),
       el('ul', { 'data-test': 'gpx-list' }, w.days.map((d) => el('li', { class: d.length === null ? 'warn' : '' },
-        `${d.number}일차 ${d.gpx}: ${d.length === null ? '아직 안 불러옴' : `불러옴 (${km(d.length)})`}`))),
+        `${d.number}일차 ${d.gpx}: ${d.length === null ? '아직 안 불러옴' : `불러옴 (${km(d.length)}${d.ele ? ', 고도 있음' : ', 고도 없음'})`}`))),
       el('label', { class: 'button' }, 'GPX 불러오기 (여러 개 가능)', input),
       el('p', { class: 'muted small' }, '설정의 "드라이브에서 받기"로 이 여행을 받으면 이름이 맞는 GPX도 함께 받아요. 직접 고를 때는 구글 드라이브의 GPX를 폰에 내려받은 뒤 고르세요. 파일 이름이 진행용 파일의 "GPX"와 조금 달라도(기호, 띄어쓰기, 끝에 붙은 (1), 덧붙인 글자) 맞춰 써요. "기본"과 "선택"처럼 글자가 바뀐 이름은 쓰지 않아요.'),
       el('h3', {}, '오늘 위치 기록'),

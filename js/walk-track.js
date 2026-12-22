@@ -17,45 +17,59 @@ function decodeXml(s) {
 
 /**
  * GPX 글을 읽는다. 트랙 점(trkpt)이 있으면 트랙을, 없으면 경로 점(rtept)을 쓴다. 여러 구간은 순서대로 잇는다.
- * @returns {{points: [number, number][], waypoints: {name: string, lat: number, lng: number}[], error: string|null}}
+ * ele: 점마다 고도(m). 고도가 없는 점이 하나라도 있으면 null (고도 그림을 그리지 않는다).
+ * @returns {{points: [number, number][], ele: number[]|null, waypoints: {name: string, lat: number, lng: number}[], error: string|null}}
  */
 export function parseGpx(text) {
   const src = String(text);
-  if (!/<gpx\b/.test(src)) return { points: [], waypoints: [], error: 'GPX 파일이 아닙니다 (<gpx> 없음).' };
+  if (!/<gpx\b/.test(src)) return { points: [], ele: null, waypoints: [], error: 'GPX 파일이 아닙니다 (<gpx> 없음).' };
   const pick = (tag) => [...src.matchAll(new RegExp(`<${tag}\\b([^>]*?)\\/?>`, 'g'))]
-    .map((m) => [readAttr(m[1], 'lat'), readAttr(m[1], 'lon')])
+    .map((m) => {
+      const body = m[0].endsWith('/>') ? '' : src.slice(m.index + m[0].length, src.indexOf(`</${tag}>`, m.index));
+      const e = body.match(/<ele>\s*([-+.\deE]+)\s*<\/ele>/);
+      return [readAttr(m[1], 'lat'), readAttr(m[1], 'lon'), e ? Number(e[1]) : NaN];
+    })
     .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180);
-  let points = pick('trkpt');
-  if (!points.length) points = pick('rtept');
+  let found = pick('trkpt');
+  if (!found.length) found = pick('rtept');
+  const points = found.map(([a, b]) => [a, b]);
+  const ele = found.length && found.every((p) => Number.isFinite(p[2])) ? found.map((p) => p[2]) : null;
   const waypoints = [...src.matchAll(/<wpt\b([^>]*)>([\s\S]*?)<\/wpt>/g)].map((m) => {
     const name = m[2].match(/<name>([\s\S]*?)<\/name>/);
     return { name: name ? decodeXml(name[1]) : '', lat: readAttr(m[1], 'lat'), lng: readAttr(m[1], 'lon') };
   }).filter((w) => Number.isFinite(w.lat) && Number.isFinite(w.lng));
-  if (points.length < 2) return { points: [], waypoints, error: '트랙 점이 2개보다 적습니다.' };
-  return { points, waypoints, error: null };
+  if (points.length < 2) return { points: [], ele: null, waypoints, error: '트랙 점이 2개보다 적습니다.' };
+  return { points, ele, waypoints, error: null };
 }
 
 // 점 간격을 MIN_SPACING_M 이상으로 줄이고 좌표를 소수 6자리(약 0.1m)로 자른다. 마지막 점은 늘 남긴다.
 export function thinPoints(points, spacing = MIN_SPACING_M) {
+  return thinTrack(points, null, spacing).points;
+}
+
+// 점과 고도를 함께 줄인다. 고도는 1m 단위로 저장한다 (없으면 null).
+export function thinTrack(points, ele = null, spacing = MIN_SPACING_M) {
   const round = (v) => Math.round(v * 1e6) / 1e6;
   const out = [[round(points[0][0]), round(points[0][1])]];
+  const kept = [0];
   for (let i = 1; i < points.length; i++) {
     const last = out[out.length - 1];
     const p = points[i];
     if (i === points.length - 1 || distanceMeters({ lat: last[0], lng: last[1] }, { lat: p[0], lng: p[1] }) >= spacing) {
       out.push([round(p[0]), round(p[1])]);
+      kept.push(i);
     }
   }
-  return out;
+  return { points: out, ele: ele ? kept.map((i) => Math.round(ele[i])) : null };
 }
 
-/** 저장된 점 목록으로 계산용 트랙을 만든다: 점마다 출발점부터의 누적 거리(m). */
-export function makeTrack(points) {
+/** 저장된 점 목록으로 계산용 트랙을 만든다: 점마다 출발점부터의 누적 거리(m). ele: 점마다 고도(m) 또는 null. */
+export function makeTrack(points, ele = null) {
   const cum = [0];
   for (let i = 1; i < points.length; i++) {
     cum.push(cum[i - 1] + distanceMeters({ lat: points[i - 1][0], lng: points[i - 1][1] }, { lat: points[i][0], lng: points[i][1] }));
   }
-  return { points, cum, length: cum[cum.length - 1] };
+  return { points, cum, length: cum[cum.length - 1], ele: ele?.length === points.length ? ele : null };
 }
 
 /**
@@ -85,6 +99,56 @@ export function projectOnTrack(track, loc, range = null) {
     if (!best || off < best.off) best = { d, off };
   }
   return best;
+}
+
+// 누적 거리 d가 들어 있는 선분의 뒤쪽 점 번호 (1 이상)
+function segmentAt(track, d) {
+  let lo = 1;
+  let hi = track.cum.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (track.cum[mid] < d) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** 트랙 위 누적 거리 d(m)의 고도(m). 고도가 없는 GPX면 null. */
+export function eleAt(track, d) {
+  if (!track.ele) return null;
+  const x = Math.max(0, Math.min(track.length, d));
+  const i = segmentAt(track, x);
+  const seg = track.cum[i] - track.cum[i - 1];
+  return track.ele[i - 1] + (track.ele[i] - track.ele[i - 1]) * (seg ? (x - track.cum[i - 1]) / seg : 0);
+}
+
+export const CLIMB_STEP_M = 5; // 이보다 작은 오르내림은 고도 자료의 잔떨림으로 보고 더하지 않는다
+
+/** a~b(m) 사이에 오르고 내리는 높이의 합 {up, down} (m). 걷지 않는 구간(gaps)은 뺀다. 고도가 없으면 null. */
+export function climbBetween(track, a, b, gaps = []) {
+  if (!track.ele) return null;
+  let up = 0;
+  let down = 0;
+  let from = a;
+  const parts = [];
+  for (const g of [...gaps].sort((x, y) => x.from - y.from)) {
+    if (g.to <= from || g.from >= b) continue;
+    if (g.from > from) parts.push([from, g.from]);
+    from = g.to;
+  }
+  if (from < b) parts.push([from, b]);
+  for (const [s, e] of parts) {
+    let last = eleAt(track, s);
+    const visit = (h) => {
+      if (Math.abs(h - last) < CLIMB_STEP_M) return;
+      if (h > last) up += h - last;
+      else down += last - h;
+      last = h;
+    };
+    for (let i = segmentAt(track, s); i < track.cum.length && track.cum[i] < e; i++) if (track.cum[i] > s) visit(track.ele[i]);
+    visit(eleAt(track, e));
+  }
+  return { up, down };
 }
 
 /** 트랙 위 누적 거리 d(m)의 좌표. 점검 모드의 "트랙 위 지점 흉내"가 쓴다. */

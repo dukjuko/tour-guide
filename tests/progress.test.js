@@ -88,7 +88,7 @@ test('"지도에서 보기" 맞출 점: 고른 단계와 앞·뒤 단계에 딱 
 });
 
 // 걷기 여행 계산 (2026-12-16, js/walk.js·walk-track.js). 가짜 트랙: 북쪽으로 곧게 10km.
-import { parseGpx, thinPoints, makeTrack, projectOnTrack, pointAt, sunTimes } from '../js/walk-track.js';
+import { parseGpx, thinPoints, thinTrack, makeTrack, projectOnTrack, pointAt, sunTimes, eleAt, climbBetween } from '../js/walk-track.js';
 import { placeFix, actualSpeed, walkInfo, walkedBetween, matchGpxName, trackFitsDay, stepPositions, stepAtTrack } from '../js/walk.js';
 
 const M_PER_DEG = (6371000 * Math.PI) / 180;
@@ -192,4 +192,30 @@ test('남은 시간 글: 시간·분, 음수는 절댓값 (2026-12-16 정합성 
   assert.equal(formatMinutes(0), '0분');
   assert.equal(formatMinutes(-65), '1시간 5분');
   assert.equal(formatMinutes(44.6), '45분');
+});
+
+test('걷기: GPX 고도를 점과 함께 읽고 줄이며, 하나라도 없으면 쓰지 않음 (2026-12-22)', () => {
+  const gpx = (ele) => `<gpx><wpt lat="35" lon="139"><ele>999</ele></wpt><trk><trkseg>${line.map(([a, b], i) => `<trkpt lat="${a}" lon="${b}">${ele(i)}</trkpt>`).join('')}</trkseg></trk></gpx>`;
+  const g = parseGpx(gpx((i) => `<ele>${i * 2}.4</ele><time>x</time>`));
+  assert.equal(g.ele.length, g.points.length);
+  assert.equal(g.ele[100], 200.4);
+  const thin = thinTrack(g.points, g.ele, 250);
+  assert.equal(thin.ele.length, thin.points.length);
+  assert.deepEqual([thin.ele[1], thin.ele.at(-1)], [6, 200]); // 300m 지점과 마지막 점
+  assert.equal(parseGpx(gpx((i) => (i === 50 ? '' : '<ele>1</ele>'))).ele, null);
+  assert.equal(parseGpx('<gpx><trk><trkseg><trkpt lat="35" lon="139"/><trkpt lat="35.1" lon="139"/></trkseg></trk></gpx>').ele, null);
+  assert.equal(makeTrack(line).ele, null);
+  assert.equal(climbBetween(makeTrack(line), 0, 100), null);
+});
+
+test('걷기: 남은 오르막·내리막은 5m보다 작은 떨림과 걷지 않는 구간을 빼고 더함 (2026-12-22)', () => {
+  // 0~5km 0→500m 오르고, 5~10km 500→0m 내려간다. 점마다 2m씩 떨린다
+  const ele = line.map((_, i) => (i <= 50 ? i * 10 : (100 - i) * 10) + (i % 2 ? 2 : 0));
+  const hill = makeTrack(line, ele);
+  assert.ok(Math.abs(eleAt(hill, 2000) - 200) < 1);
+  const all = climbBetween(hill, 0, hill.length);
+  assert.ok(Math.abs(all.up - 500) <= 5 && Math.abs(all.down - 500) <= 5);
+  const part = climbBetween(hill, 3000, hill.length, [{ from: 4000, to: 6000 }]);
+  assert.ok(Math.abs(part.up - 100) <= 5 && Math.abs(part.down - 400) <= 5);
+  assert.deepEqual(climbBetween(makeTrack(line, line.map((_, i) => (i % 2 ? 3 : 0))), 0, 10000), { up: 0, down: 0 });
 });

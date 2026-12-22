@@ -513,3 +513,57 @@ a[href^="tel:"] { color: #6fd3c0; font-weight: 600; }
 
 /* 일정 탭은 지금 단계부터 열리므로, 다른 날로 갈 수 있게 날짜 탭을 위에 붙여 둔다 (일반 여행) */
 .day-tabs.sticky { position: sticky; top: var(--bars-h, 0px); z-index: 1; margin: 0 -16px 12px; padding: 8px 16px; background: var(--bg); }
+
+/* 걷는 중의 홈과 구조 요청 (js/screen-walk-home.js, 2026-12-22). 배터리를 아끼려고 바탕은 검정, 채운 색과 흐림 효과는 쓰지 않는다. */
+body:has(.walk-home) { background: #000; }
+body:has(.walk-home) .tabs { background: #000; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.walk-home { color: #fff; padding: 0 2px; }
+.wh-small { font-size: 16px; color: #c3c3c3; }
+.wh-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 4px 12px; margin: 0 2px 12px; }
+.wh-dist { font-size: clamp(52px, 16vw, 66px); font-weight: 800; line-height: 1; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+.wh-dist span { font-size: 26px; margin-left: 4px; letter-spacing: 0; }
+.wh-dist { white-space: nowrap; }
+.wh-eta { text-align: right; flex: 1; min-width: 0; word-break: keep-all; }
+.wh-eta b { font-size: clamp(21px, 6.3vw, 26px); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wh-limit { display: flex; gap: 12px; align-items: center; border: 2px solid #4fce86; border-radius: 14px; padding: 9px 14px; margin-bottom: 14px; }
+.wh-limit b, .wh-mark { font-size: 24px; color: #7ee2a8; line-height: 1.3; }
+.wh-mark { font-size: 30px; font-weight: 800; width: 24px; text-align: center; flex: none; }
+.wh-limit.tight { border-color: #ffc46b; }
+.wh-limit.tight b, .tight .wh-mark { color: #ffc46b; }
+.wh-limit.miss, .wh-limit.passed { border-color: #ff8a80; }
+.wh-limit.miss b, .miss .wh-mark, .wh-limit.passed b, .passed .wh-mark { color: #ff9d94; }
+.wh-fallback { margin-top: 6px; }
+.wh-climb { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px; font-size: 20px; margin: 0 4px; }
+.wh-climb span { font-size: 19px; color: #e6e6e6; }
+.wh-graph { display: block; width: 100%; margin: 2px 0 10px; }
+.wh-graph path { fill: none; stroke-linejoin: round; }
+.wh-graph .past { stroke: #5b6b79; stroke-width: 2.5; }
+.wh-graph .ahead { stroke: #6fb7ff; stroke-width: 3; }
+.wh-graph .fill { fill: #6fb7ff; fill-opacity: 0.2; }
+.wh-graph .gap { stroke: #8a8a8a; stroke-width: 2.5; stroke-dasharray: 3 5; }
+.wh-graph .base { stroke: #3a3a3a; }
+.wh-graph .mark { stroke: #555; stroke-dasharray: 2 4; }
+.wh-graph text { font-size: 15px; font-weight: 600; fill: #d0d0d0; }
+.wh-graph .here { stroke: #ffd23f; stroke-width: 2; }
+.wh-graph .here-dot { fill: #ffd23f; stroke: #000; stroke-width: 2.5; }
+.wh-graph .here-text { font-size: 17px; font-weight: 800; fill: #ffd23f; stroke: #000; stroke-width: 5; paint-order: stroke; }
+.wh-step { display: block; border-top: 1px solid #333; padding: 11px 4px 8px; color: #fff; text-decoration: none; }
+.wh-step > b { font-size: 21px; line-height: 1.35; }
+.walk-home .todo { background: transparent; }
+.wh-fix { margin: 4px; }
+.wh-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 18px; }
+/* 안내가 길어 버튼이 화면 아래로 밀려도 구조 요청이 늘 보이게 탭 바로 위에 붙는다 */
+.walk-home:not(.rescue) .wh-buttons { position: sticky; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px)); background: #000; padding: 6px 0; margin: 4px 0 12px; z-index: 1; }
+.wh-buttons button, button.wh-rescue { flex: 1 1 130px; min-height: 54px; margin: 0; background: #000; color: #fff; border: 1.5px solid #8a8a8a; border-radius: 14px; font-size: 19px; font-weight: 700; }
+button.wh-rescue { border: 2px solid #ff8a80; color: #ffb3ac; }
+main > button.wh-rescue { display: block; width: 100%; margin-top: 14px; }
+.walk-home .card { background: #000; border: 1px solid #3a3a3a; box-shadow: none; }
+.wh-more .walk-details:first-of-type { margin-top: 6px; }
+.walk-home a.wh-call { display: block; background: #c62828; color: #fff; border-radius: 16px; font-size: 30px; font-weight: 800; text-align: center; padding: 22px 8px; text-decoration: none; }
+.wh-loc { margin: 18px 4px 14px; font-size: 18px; }
+.wh-coords { font-size: clamp(36px, 11.2vw, 46px); font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; user-select: all; }
+.wh-good { color: #7ee2a8; }
+.wh-say { border: 1.5px solid #555; border-radius: 14px; padding: 12px 14px; }
+.wh-say-row { display: flex; gap: 12px; font-size: 20px; line-height: 1.4; margin-top: 6px; }
+.wh-say-row span { flex: none; width: 76px; color: #c3c3c3; font-size: 17px; line-height: 1.65; }
+.wh-say-row b { overflow-wrap: anywhere; min-width: 0; }

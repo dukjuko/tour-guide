@@ -11,6 +11,7 @@ import { stepScreen } from './screen-step.js';
 import { settingsScreen } from './screen-settings.js';
 import { mapScreen } from './screen-map.js';
 import { infoScreen } from './screen-info.js';
+import { rescueScreen } from './screen-walk-home.js';
 import { forgetFit } from './map.js';
 import { walkContext, walkTrackLocation, recordRealLocation, afterTripLoaded, walkActions, walkPosition } from './walk-app.js';
 import { remoteController, takeLinkFromHash } from './remote-app.js';
@@ -23,9 +24,10 @@ const PAUSE_KEY = 'tour-guide.paused'; // 오늘 일정 안내를 멈춘 날짜.
 const DEFAULT_TZ = 'Asia/Tokyo';
 const REFRESH_MS = 30000;
 
+// lastLocation: 앱을 연 동안 마지막으로 받은 위치. 새로 받다가 실패해도 남는다 (구조 요청 화면에서만 씀)
 // realLocation: null(아직 안 받음) | {error: 'unavailable'|'denied'} | {lat, lng, accuracy, at}
 const stored = loadSaved();
-const state = { saved: stored.saved, rejected: stored.broken, inspect: loadInspect(), realLocation: null, locating: false, updateReady: false };
+const state = { saved: stored.saved, rejected: stored.broken, inspect: loadInspect(), realLocation: null, lastLocation: null, locating: false, updateReady: false };
 // 걷기 여행 파일에서만 쓰는 화면 상태 (js/walk-app.js): 막 불러왔다는 알림, GPX 불러오기 결과
 const walkUi = { justLoaded: false, gpxResult: null };
 
@@ -56,6 +58,7 @@ function requestLocation({ fresh = false } = {}) {
     (p) => {
       state.locating = false;
       state.realLocation = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, at: Date.now() };
+      state.lastLocation = state.realLocation;
       const trip = state.saved?.trip;
       if (trip) recordRealLocation({ trip, location: state.realLocation, inspect: state.inspect, now: state.realLocation.at, tz: trip.meta['시간대'] ?? DEFAULT_TZ });
       render();
@@ -122,6 +125,11 @@ const actions = {
     if (!simLocation(state.saved?.trip) && !state.realLocation) requestLocation();
   },
   refreshLocation: () => requestLocation({ fresh: true }),
+  // 걷기 여행의 구조 요청 화면. 누를 때 위치를 한 번 새로 받는다
+  openRescue() {
+    location.hash = '#rescue';
+    requestLocation({ fresh: true });
+  },
   // 받아 둔 새 버전을 적용한다. 서비스 워커가 바뀌면 화면을 다시 읽는다.
   applyUpdate() {
     navigator.serviceWorker?.getRegistration().then((reg) => reg?.waiting?.postMessage('apply-update'));
@@ -164,6 +172,7 @@ function parseRoute() {
   if (name === 'info') return { name };
   if (name === 'step') return { name, id: arg };
   if (name === 'settings') return { name };
+  if (name === 'rescue' && state.saved?.trip && isWalkTrip(state.saved.trip)) return { name };
   return { name: 'home' };
 }
 
@@ -184,6 +193,7 @@ function render() {
     trip, saved: state.saved, rejected: state.rejected, inspect: state.inspect,
     tz, local, pos, actions,
     location: simLocation(trip) ?? state.realLocation,
+    lastLocation: state.lastLocation,
     locating: state.locating,
     updateReady: state.updateReady,
     remote: remote.context(),
@@ -205,6 +215,7 @@ function render() {
     : route.name === 'info' ? infoScreen(ctx)
     : route.name === 'step' ? stepScreen(ctx, route.id)
       : route.name === 'settings' ? settingsScreen(ctx)
+      : route.name === 'rescue' ? rescueScreen(ctx)
         : homeScreen(ctx);
   // 위쪽 띠들은 한 묶음으로 위에 붙인다. 따로 붙이면 서로 겹쳐 하나만 보였다 (2026-12-16 다듬기).
   // 띠를 눌러 받은 결과 한 줄은 지금처럼 붙이지 않아 위로 밀려 올라간다.

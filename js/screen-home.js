@@ -5,6 +5,7 @@ import { daysBetween, judgeRange, formatMinutes, localParts } from './progress.j
 import { distanceMeters } from './geo.js';
 import { dayLabel, stepTime, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem } from './screen-parts.js';
 import { walkCard } from './screen-walk.js';
+import { onFoot, walkHome, rescueButton } from './screen-walk-home.js';
 import { tripCard, dayProgress } from './screen-trip-card.js';
 import { isWalkTrip } from './walk.js';
 
@@ -198,6 +199,16 @@ export function homeScreen(ctx) {
     el('h2', {}, day.title),
     notesBelow ? null : notes);
   if (ctx.time.paused) return [head, pausedCard(ctx), tomorrowCard(ctx.time.tomorrow)];
+  // 걷기 여행에서 트랙 위를 걷는 단계면 걷기 홈 (2026-12-22 덕주 결정). 버스·식사 단계와 출발 전, 도착 뒤는 아래 화면 그대로다
+  if (onFoot(ctx)) {
+    return walkHome(ctx, {
+      deadlines: deadlineLines(ctx.time.deadlines),
+      slack: slackCard(ctx.time.slack),
+      nextArrived: nextArrived ? nextArrivedCard(nextArrived) : null,
+      next: next && next !== nextArrived ? stepCard(next, '다음') : null,
+      tomorrow: tomorrowCard(ctx.time.tomorrow),
+    });
+  }
   const cards = isWalkTrip(trip) ? {
     now: current && stepCard(current, '지금', { current: true, judgement, location: ctx.location, deadlines: ctx.time.deadlines }),
     next: next && stepCard(next, '다음'),
@@ -216,5 +227,6 @@ export function homeScreen(ctx) {
     notesBelow ? el('section', { class: 'card', 'data-test': 'day-notes' }, el('div', { class: 'card-label' }, '오늘 메모'), notes) : null,
     tomorrowCard(ctx.time.tomorrow),
     locationBar(ctx),
+    rescueButton(ctx), // 걷기 여행에서만
   ];
 }

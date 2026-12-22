@@ -790,3 +790,143 @@ test('걷기 여행의 홈과 일정은 승차권 디자인으로 바뀌지 않�
   assert.equal(await page.locator('.day-tabs.sticky').count(), 0);
   await page.context().close();
 });
+
+// 걷는 중의 홈과 구조 요청 (2026-12-22 덕주 결정). 북쪽으로 곧은 5.4km, 가운데가 가장 높은 산
+const HILL = Array.from({ length: 50 }, (_, i) => [37 + i * 0.001, 128, 500 + (i <= 25 ? i * 20 : (50 - i) * 20)]);
+const hillGpx = (ele = true) => `<gpx><trk><trkseg>${HILL.map(([a, b, e]) => `<trkpt lat="${a}" lon="${b}">${ele ? `<ele>${e}</ele>` : ''}</trkpt>`).join('')}</trkseg></trk></gpx>`;
+const HILL_TRIP = STUB_TRIP.replace(/## 09:00 출발[\s\S]*$/, `## 08:00 산 버스 → 들머리
+
+- 종류: 이동
+- 시각: 정확
+- 탈것: 버스
+- 도착 장소: 들머리
+- 도착 좌표: 37.0, 128.0 (OpenStreetMap)
+- 도착 반경: 80m
+
+## 09:00 들머리 → 시험봉
+
+- 종류: 이동
+- 시각: 대략
+- 탈것: 걷기
+- 도착 장소: 시험봉 (가장 높은 곳)
+- 도착 좌표: 37.025, 128.0 (OpenStreetMap)
+- 도착 반경: 80m
+
+## 10:00 시험봉 → 날머리
+
+- 종류: 이동
+- 시각: 대략
+- 할 일: 아이젠 차기
+- 탈것: 걷기
+- 도착 장소: 날머리 (끝)
+- 도착 좌표: 37.049, 128.0 (OpenStreetMap)
+- 도착 반경: 80m
+- 도착 한계: 12:00 (버스 시각)
+
+## 11:00 점심: 시험 식당
+
+- 종류: 식사
+- 시각: 대략
+- 장소: 시험 식당
+`);
+
+async function openWalk(time, lat, { ele = true, accuracy = 10, offset = 0 } = {}) {
+  const context = await browser.newContext({ timezoneId: 'Asia/Tokyo', locale: 'ko-KR', viewport: { width: 360, height: 780 },
+    ...(lat ? { geolocation: { latitude: lat, longitude: 128 + offset, accuracy }, permissions: ['geolocation'] } : {}) });
+  const page = await context.newPage();
+  await page.route(/^https:\/\//, (r) => r.abort());
+  await page.clock.install({ time: new Date(`2030-01-01T${time}+09:00`) });
+  await page.goto(`${base}#settings`);
+  await page.setInputFiles('input[type=file]:not([data-test])', { name: 'w.md', mimeType: 'text/markdown', buffer: Buffer.from(HILL_TRIP) });
+  await page.locator('[data-test=saved]').waitFor();
+  await page.setInputFiles('[data-test=gpx-input]', { name: 'day-one.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(hillGpx(ele)) });
+  await page.locator('[data-test=gpx-result]').waitFor();
+  await page.goto(`${base}?r#home`);
+  return page;
+}
+
+test('걷는 중의 홈: 남은 거리, 여유, 고도 그림이 보이고 구조 요청이 화면 안에 있다 (2026-12-22)', async () => {
+  const page = await openWalk('09:20', 37.01);
+  await page.locator('[data-test=location-status]', { hasText: '09:20에 받음 · 오차 10m' }).waitFor();
+  assert.match(await text(page, '[data-test=walk-distance]'), /^4\.3\s*km$/); // 전체 5.4km - 걸은 1.1km
+  assert.match(await text(page, '[data-test=walk-eta]'), /날머리 도착 예상/);
+  assert.equal(await page.locator('[data-test=walk-limit]').getAttribute('data-status'), 'ok');
+  assert.match(await text(page, '[data-test=walk-climb]'), /시험봉까지 1\.7km\s*오르막 약 300m/);
+  assert.match((await page.locator('[data-test=walk-graph] text').allTextContents()).join(' '), /날머리.*시험봉.*지금/);
+  assert.match(await text(page, '[data-test=current]'), /들머리 → 시험봉/);
+  const box = await page.locator('[data-test=rescue-open]').boundingBox();
+  const tabs = await page.locator('.tabs').boundingBox();
+  assert.ok(box.y + box.height <= tabs.y);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(0, 0, 0)');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.context().close();
+});
+
+test('걷는 중의 홈: 늦어서 다음 일정 시각이 지나도 산속이면 도착 한계까지 걷는 단계를 보인다 (2026-12-22)', async () => {
+  const page = await openWalk('11:20', 37.03);
+  await page.locator('[data-test=walk-home]').waitFor();
+  assert.match(await text(page, '[data-test=current]'), /시험봉 → 날머리/);
+  assert.match(await text(page, '[data-test=walk-climb]'), /날머리까지 내리막/);
+  await page.context().close();
+  // 도착 한계가 지났으면 전처럼 시각을 따른다
+  const later = await openWalk('12:05', 37.03);
+  await later.locator('[data-test=current]', { hasText: '점심: 시험 식당' }).waitFor();
+  assert.equal(await later.locator('[data-test=walk-home]').count(), 0);
+  await later.context().close();
+});
+
+test('걷기 여행의 버스 단계와 도착한 뒤에는 전처럼 단계 카드를 보이고, 구조 요청은 남는다 (2026-12-22)', async () => {
+  for (const [time, lat] of [['08:20', 36.9], ['10:50', 37.049]]) {
+    const page = await openWalk(time, lat);
+    await page.locator('[data-test=location-status]', { hasText: '받음' }).waitFor();
+    assert.equal(await page.locator('[data-test=walk-home]').count(), 0);
+    assert.equal(await page.locator('.step-card[data-test=current]').count(), 1);
+    assert.equal(await page.locator('[data-test=rescue-open]').count(), 1);
+    await page.context().close();
+  }
+});
+
+test('구조 요청: 새 위치를 받아 119 전화, 좌표, 말할 내용을 보인다. 받지 못하면 앞 위치를 쓴다 (2026-12-22)', async () => {
+  const page = await openWalk('09:20', 37.01);
+  await page.locator('[data-test=location-status]', { hasText: '받음' }).waitFor();
+  await page.context().setGeolocation({ latitude: 37.0123456, longitude: 128, accuracy: 80 });
+  await page.locator('[data-test=rescue-open]').click();
+  await page.locator('[data-test=rescue-coords]', { hasText: '37.01235' }).waitFor(); // 3분 안이어도 새로 받는다
+  assert.equal(await page.locator('[data-test=rescue-call]').getAttribute('href'), 'tel:119');
+  assert.equal(await page.locator('[data-test=rescue-call]').evaluate((e) => getComputedStyle(e).color), 'rgb(255, 255, 255)');
+  assert.match(await text(page, '[data-test=rescue-status]'), /오차 80m · 09:2\d에 받음/);
+  assert.match(await text(page, '[data-test=rescue-say]'), /들머리에서 약 1\.4km[\s\S]*시험봉까지 약 1\.4km[\s\S]*고도/);
+  await page.context().clearPermissions();
+  await page.locator('[data-test=rescue-refresh]').click();
+  await page.locator('[data-test=rescue-status]', { hasText: '앞서 받은 위치' }).or(page.locator('[data-test=rescue-status]', { hasText: '권한이 없어요' })).waitFor();
+  assert.match(await text(page, '[data-test=rescue-coords]'), /37\.01235/);
+  await page.context().close();
+});
+
+test('일반 여행에는 구조 요청과 걷기 홈이 없다 (2026-12-22)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await loadSample(page);
+  await page.goto(`${base}#home`);
+  assert.equal(await page.locator('[data-test=walk-home], [data-test=rescue-open]').count(), 0);
+  await page.goto(`${base}#rescue`);
+  await page.locator('[data-test=current]').waitFor(); // 주소로 열어도 홈
+  assert.equal(await page.locator('[data-test=rescue]').count(), 0);
+  await page.context().close();
+});
+
+test('고도를 읽지 않던 앱에서 받은 GPX는 맨 위 띠로 한 번 다시 받게 한다 (2026-12-22)', async () => {
+  const page = await openWithDrive();
+  await openLink(page);
+  const pick = page.locator('[data-test=remote-pick]');
+  await pick.click();
+  await page.locator('[data-test=gpx-list]', { hasText: '불러옴 (' }).waitFor();
+  await page.reload();
+  await page.locator('[data-test=remote-pick]').waitFor();
+  assert.equal(await page.locator('[data-test=remote-update]').count(), 0); // 고도가 없는 GPX라도 새 앱에서 받았으면 다시 묻지 않는다
+  await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('tour-guide.gpx')); for (const k in g) delete g[k].ele; localStorage.setItem('tour-guide.gpx', JSON.stringify(g)); });
+  await page.reload();
+  await page.locator('[data-test=remote-update]').click();
+  await page.waitForFunction(() => 'ele' in Object.values(JSON.parse(localStorage.getItem('tour-guide.gpx')))[0]);
+  await page.locator('[data-test=remote-update]').waitFor({ state: 'detached' });
+  await page.context().close();
+});

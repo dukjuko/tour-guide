@@ -1,6 +1,7 @@
 // 드라이브 받아 오기를 앱 상태에 잇는다 (docs/drive-fetch.md). 화면은 js/screen-remote.js.
 // 연결(tour-guide.link)이 없으면 아무것도 받지 않고 저장하지도 않는다. 그래서 연결하지 않은 폰은 예전과 같다.
 import { parseLink, loadLink, saveLink, forgetLink, loadRemote, saveRemote, fetchTrips, fetchFile, newerTrip, checkDue, gpxStamp, relatedGpx, errorText, loadCopy, keepCopies } from './remote.js';
+import { driveIdsBeforeEle } from './walk-store.js';
 import { isWalkTrip } from './walk.js';
 
 /**
@@ -42,6 +43,18 @@ export function remoteController(deps) {
   // (2026-12-16 다듬기 점검: 띠로 받다가 실패하면 설정 화면에만 적혀 있었고, 성공하면 띠가 말없이 사라졌다)
   const ui = { busy: null, pickId: null, message: null, scan: null, showQr: false, bannerNote: null };
   let session = 0; // 새로 연결할 때마다 바뀐다. 앞 연결로 받던 것은 끝나도 버린다 (2026-12-22)
+
+  // 고도를 읽지 않던 앱 버전에서 받은 GPX는 아직 받지 않은 것으로 적어, 맨 위 띠와 "새로 받기"로 고도까지 다시 받게 한다.
+  // 다시 받기 전까지는 폰에 있는 GPX를 그대로 쓴다 (2026-12-22, 걷기 홈의 고도 그림)
+  function askGpxAgain() {
+    const remote = loadRemote();
+    if (!remote.follow?.gpx) return;
+    const old = driveIdsBeforeEle().filter((id) => id in remote.follow.gpx);
+    if (!old.length) return;
+    for (const id of old) delete remote.follow.gpx[id];
+    saveRemote(remote);
+  }
+  askGpxAgain();
 
   function idle() {
     ui.busy = null;
