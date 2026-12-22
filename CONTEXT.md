@@ -97,7 +97,10 @@
    - 남은 `확인 필요` 항목은 9판의 단계 상세에서 볼 수 있다 (출발 전에 다시 가공해 비운다).
 4. 출발 직전 마무리: 최종판을 세 폰에 불러와 앱 버전과 가공 시각이 같은지 보고, 출발 하루 전에 앱을 열어 최신 버전인지 확인한다. 트라이폴드를 쓰게 되면 그 폰에도 설치한다.
 5. 개찰구·출구 안내판: 14판에 `개찰구` 2줄(원본의 조사에 적힌 글자), 15판에 `출구` 1줄(도쿄도 교통국 안내도로 확인)을 넣었다 (2026-12-16). 확인하지 못한 곳은 `확인 필요`에 남아 있으니, 공식 구내도로 글자를 확인하면 다음 판에 더한다. 덕주 폰에서 15판을 불러와 안내판 모양과 글자 크기를 본다.
-- 공개 저장소 배포는 `git subtree push --prefix=projects/tour-guide tour-guide main`으로 하고, `git subtree split --prefix=projects/tour-guide`와 `git ls-remote tour-guide refs/heads/main`이 같은지 확인한다.
+- 공개 저장소 배포 (ai-workspace 맨 위 폴더에서):
+  1. 올라갈 커밋의 메시지와 바뀐 내용을 먼저 읽는다: `git fetch tour-guide main && git log -p FETCH_HEAD..$(git subtree split --prefix=projects/tour-guide)`. 여행 날짜·예약 시각, 숙소·식당 이름, 집·회사·학교를 짐작할 장소, 연락처·예약 번호가 있으면 배포를 멈추고 고친다. 메시지나 중간 커밋에만 있어도 함께 공개되므로, 이때는 덕주에게 알리고 방법을 정한다.
+  2. `git subtree push --prefix=projects/tour-guide tour-guide main`으로 올린다. 강제로 밀지 않는다.
+  3. `git subtree split --prefix=projects/tour-guide`와 `git ls-remote tour-guide refs/heads/main`이 같은지 확인한다.
 
 ## 다음에 읽을 파일
 

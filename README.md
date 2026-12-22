@@ -46,7 +46,7 @@
 
 ## 운영과 이력
 
-- 저장소: 개발 원본은 비공개 작업 공간 저장소 `ai-workspace`의 `projects/tour-guide/`(git subtree, 옮기는 작업은 CONTEXT.md 다음 행동), 배포용은 공개 저장소 `dukjuko/tour-guide`. GitHub Pages 무료 배포에 공개 저장소가 필요해서 공개 저장소로 내보낸다.
+- 저장소: 개발 원본은 비공개 작업 공간 저장소 `ai-workspace`의 `projects/tour-guide/`(git subtree, 2026-12-11에 옮김), 배포용은 공개 저장소 `dukjuko/tour-guide`. GitHub Pages 무료 배포에 공개 저장소가 필요해서 공개 저장소로 내보낸다.
 - 배포: GitHub Pages, https://dukjuko.github.io/tour-guide/ (main 브랜치 루트, 2026-12-11 켬)
 - 진행용 파일 원본: 구글 드라이브의 별도 폴더. 개인 일정이라 이 저장소에는 두지 않는다.
 - 문서: [docs/plan.md](docs/plan.md) 설계, [docs/format.md](docs/format.md) 진행용 파일 형식, [docs/drive-fetch.md](docs/drive-fetch.md) 드라이브에서 받아 오기, [docs/test-scenarios.md](docs/test-scenarios.md) 시험 시나리오, [docs/review-tokyo-plan.md](docs/review-tokyo-plan.md) 실제 계획 문서 검토와 좌표 확보 방법, [docs/review-generality-trekking.md](docs/review-generality-trekking.md) 범용성 검토
