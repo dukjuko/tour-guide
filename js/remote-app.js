@@ -19,6 +19,7 @@ export function takeLinkFromHash() {
  *   loadText(text, name) → 파싱한 trip(오류 없을 때) 또는 null (state.rejected는 loadText가 채운다),
  *   loadGpx(fileLikes) → 걷기 여행 GPX 저장 (js/walk-app.js walkActions.loadGpx),
  *   splitGpx([{name, id, updated}]) → {fetch, kept} 다시 받을 GPX와 폰에 같은 것이 있는 GPX (walkActions.splitGpx),
+ *   storageFull() → 방금 loadText가 폰 저장 공간이 모자라 저장하지 못했는지,
  *   render(), settingsOpen() → 지금 설정 화면인지
  * }
  */
@@ -26,7 +27,7 @@ export function takeLinkFromHash() {
 function checkResult(remote) {
   const n = newerTrip(remote);
   if (n?.why === 'file') return `새 일정 버전이 있어요 (${n.trip.title} 버전 ${n.trip.file.edition}). 맨 위 띠나 "새로 받기"를 누르세요.`;
-  if (n?.why === 'gpx') return 'GPX가 바뀌었어요. 맨 위 띠나 "새로 받기"를 누르세요.';
+  if (n?.why === 'gpx') return '새로 받을 GPX가 있어요. 맨 위 띠나 "새로 받기"를 누르세요.';
   if (remote.follow) {
     const t = remote.trips.find((x) => x.id === remote.follow.tripId);
     return `새 일정 버전 없음 (지금 ${t ? `${t.title} 버전 ${t.file.edition}` : remote.follow.name}).`;
@@ -40,6 +41,7 @@ export function remoteController(deps) {
   // bannerNote: 맨 위 새 판 띠를 눌러 받은 결과 {text, tone, at}. 설정 밖 화면에서 띠 자리에 잠깐 보인다
   // (2026-12-16 다듬기 점검: 띠로 받다가 실패하면 설정 화면에만 적혀 있었고, 성공하면 띠가 말없이 사라졌다)
   const ui = { busy: null, pickId: null, message: null, scan: null, showQr: false, bannerNote: null };
+  let session = 0; // 새로 연결할 때마다 바뀐다. 앞 연결로 받던 것은 끝나도 버린다 (2026-12-22)
 
   function idle() {
     ui.busy = null;
@@ -58,7 +60,9 @@ export function remoteController(deps) {
       setMessage('드라이브에서 새 일정 버전을 확인하는 중…'); // 누른 뒤 바로 보이게 (2026-12-16 덕주 요청: 받는 3초 동안 화면에 변화가 없었다)
       deps.render();
     }
+    const mine = session;
     const r = await fetchTrips(link);
+    if (mine !== session) return; // 받는 동안 새로 연결했다
     idle();
     const remote = loadRemote();
     if (!loadLink()) return; // 받는 동안 연결을 지웠다
@@ -92,6 +96,7 @@ export function remoteController(deps) {
     const remote = loadRemote();
     const t = remote.trips?.find((x) => x.id === tripId);
     if (!link || !t || ui.busy) return;
+    const mine = session;
     ui.busy = 'pick';
     ui.pickId = t.id;
     ui.bannerNote = null;
@@ -108,6 +113,7 @@ export function remoteController(deps) {
     let f = copy;
     if (!copy) {
       f = await fetchFile(link, t.file.id);
+      if (mine !== session) return; // 받는 동안 새로 연결했다
       if (f.error) {
         done(errorText(f), 'warn');
         return;
@@ -115,7 +121,7 @@ export function remoteController(deps) {
     }
     const trip = deps.loadText(f.text, f.name);
     if (!trip) {
-      done(`"${f.name}"에 형식 오류가 있어 불러오지 않았어요.`, 'warn');
+      done(deps.storageFull() ? `폰 저장 공간이 모자라 "${f.name}"을 저장하지 못했어요.` : `"${f.name}"에 형식 오류가 있어 불러오지 않았어요.`, 'warn');
       return;
     }
     if (!copy) keepCopies(loadRemote().trips, { id: t.file.id, updated: f.updated ?? t.file.updated, name: f.name, text: f.text });
@@ -126,26 +132,30 @@ export function remoteController(deps) {
     // 폰에 같은 드라이브 파일·같은 고친 시각으로 저장된 GPX는 다시 받지 않는다
     const { fetch: need, kept } = want.length ? deps.splitGpx(want) : { fetch: [], kept: [] };
     let gpxNote = '';
-    let failed = 0;
+    const failedIds = new Set(); // 받지 못한 GPX
     let saved = 0;
     let unsaved = 0;
     if (need.length) {
       const got = [];
       for (const g of need) {
         const r = await fetchFile(link, g.id);
-        if (!r.error) got.push({ name: r.name, text: async () => r.text, src: { id: g.id, updated: r.updated ?? g.updated } });
+        if (mine !== session) return;
+        if (r.error) failedIds.add(g.id);
+        else got.push({ name: r.name, text: async () => r.text, src: { id: g.id, updated: r.updated ?? g.updated } });
       }
       const results = await deps.loadGpx(got);
       saved = Array.isArray(results) ? results.filter((x) => x.ok).length : got.length;
-      failed = need.length - got.length;
-      if (failed) gpxNote += ` GPX ${need.length}개 중 ${failed}개는 받지 못했어요.`;
+      if (failedIds.size) gpxNote += ` GPX ${need.length}개 중 ${failedIds.size}개는 받지 못했어요. "새로 받기"를 누르면 다시 받아요.`;
       unsaved = got.length - saved;
       if (unsaved) gpxNote += ` 받은 GPX ${unsaved}개는 저장하지 않았어요 (걷기 칸에 이유).`;
     }
     const skipped = walk ? t.gpx.length - want.length : 0;
     if (skipped) gpxNote += ` 진행용 파일의 GPX 이름과 맞지 않는 GPX ${skipped}개는 받지 않았어요.`;
     const latest = loadRemote();
-    latest.follow = { tripId: t.id, title: t.title, fileId: t.file.id, name: t.file.name, updated: t.file.updated, gpx: walk ? gpxStamp(t, names) : null, gpxNames: names };
+    // 받지 못한 GPX는 받은 것으로 적지 않는다. 그래야 "새로 받기"와 맨 위 띠로 다시 받을 수 있다
+    // (2026-12-22 정합성 검토: GPX만 실패하면 버튼이 "받음"으로 잠겨 다시 받을 길이 없었다)
+    const stamp = walk ? Object.fromEntries(Object.entries(gpxStamp(t, names)).filter(([id]) => !failedIds.has(id))) : null;
+    latest.follow = { tripId: t.id, title: t.title, fileId: t.file.id, name: t.file.name, updated: t.file.updated, gpx: stamp, gpxNames: names };
     latest.lost = null;
     saveRemote(latest);
     // 결과 한 줄: 무엇을 받았는지 (몇 판, GPX 몇 개), 폰에 있던 것을 그대로 썼으면 그것도
@@ -156,7 +166,7 @@ export function remoteController(deps) {
     let head = `${what} 받았어요.`;
     if (!fetched) head = `${what} 폰에 있던 것으로 열었어요. 드라이브와 같아 다시 받지 않았어요.`;
     else if (reused.length) head = `${what} 준비했어요. 폰에 있던 ${reused.join('과 ')}${kept.length ? '는' : '은'} 드라이브와 같아 다시 받지 않았어요.`;
-    done(`${head}${gpxNote}`, failed || unsaved ? 'warn' : 'done');
+    done(`${head}${gpxNote}`, failedIds.size || unsaved ? 'warn' : 'done');
   }
 
   return {
@@ -171,6 +181,8 @@ export function remoteController(deps) {
         deps.render();
         return false;
       }
+      session += 1;
+      idle(); // 앞 연결로 받던 것이 있어도 새 연결의 목록을 바로 받는다
       saveLink(link);
       saveRemote({ trips: null, checkedAt: null, error: null, errorMessage: null, lost: null, follow: null });
       setMessage('연결했어요. 아래 여행 목록에서 받을 여행을 고르세요.');

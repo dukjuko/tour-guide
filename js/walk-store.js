@@ -70,7 +70,9 @@ export function loadFixes(date, gpx, inspect) {
 
 export function addFix(date, gpx, fix, inspect) {
   const fixes = [...loadFixes(date, gpx, inspect), fix].sort((a, b) => a.t - b.t);
-  localStorage.setItem(logKey(inspect), JSON.stringify({ date, gpx, fixes }));
+  try {
+    localStorage.setItem(logKey(inspect), JSON.stringify({ date, gpx, fixes }));
+  } catch { /* 폰 저장 공간이 모자라면 이 위치는 기록하지 않는다. 여기서 멈추면 위치를 받은 뒤 화면이 바뀌지 않는다 (2026-12-22) */ }
 }
 
 export function clearFixes(inspect) {

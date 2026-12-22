@@ -18,7 +18,10 @@ function fileSection(ctx) {
     if (file) actions.loadFile(file);
   } });
   return [
-    rejected ? el('section', { class: 'card', 'data-test': 'errors' },
+    rejected?.full ? el('section', { class: 'card', 'data-test': 'storage-full' },
+      el('h2', { class: 'error' }, '폰 저장 공간이 모자라요'),
+      el('p', { class: 'muted' }, `"${rejected.name}"을 저장하지 못했어요. ${saved ? '앞서 불러온 파일을 그대로 써요. ' : ''}폰의 저장 공간을 비운 뒤 다시 불러오세요.`)) : null,
+    rejected && !rejected.full ? el('section', { class: 'card', 'data-test': 'errors' },
       el('h2', { class: 'error' }, `형식 오류 ${rejected.trip.errors.length}개`),
       el('p', { class: 'muted' }, rejected.stored
         ? `폰에 저장된 "${rejected.name}"을 이 앱 버전에서 읽을 수 없어요. 진행용 파일의 새 일정 버전을 불러오세요.`

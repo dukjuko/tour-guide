@@ -92,7 +92,13 @@ function loadText(text, name) {
     return null;
   }
   const stored = { text, name, loadedAt: new Date().toISOString() };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+  } catch {
+    // 폰 저장 공간이 모자람. 전에는 여기서 멈춰 "받는 중…"이 풀리지 않고 까닭도 보이지 않았다 (2026-12-22 정합성 검토)
+    state.rejected = { name, trip, full: true };
+    return null;
+  }
   state.saved = { ...stored, trip };
   state.rejected = null;
   if (afterTripLoaded(trip, state.inspect, walkUi)) saveInspect(state.inspect);
@@ -143,6 +149,7 @@ const remote = remoteController({
   },
   loadGpx: (files) => actions.walk.loadGpx(files),
   splitGpx: (files) => actions.walk.splitGpx(files),
+  storageFull: () => Boolean(state.rejected?.full),
   render: () => render(),
   settingsOpen: () => parseRoute().name === 'settings',
 });
@@ -212,6 +219,7 @@ function render() {
 }
 
 window.addEventListener('hashchange', () => {
+  if (openIncomingLink()) return; // 앱이 이미 열려 있을 때 연결 주소로 들어온 경우 (2026-12-22)
   if (parseRoute().name !== 'settings') closeScanner();
   render();
   window.scrollTo(0, 0);
@@ -266,10 +274,14 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// 연결 주소(#link=…)로 열었으면 연결을 저장하고 설정 화면을 연다
-const incoming = takeLinkFromHash();
-if (incoming?.link) remote.connect(incoming.link);
-else if (incoming?.invalid) remote.notify('연결 주소가 맞지 않아요. 새 연결 주소나 QR을 다시 받아 주세요.', 'warn');
+// 연결 주소(#link=…)로 열었으면 연결을 저장하고 설정 화면을 연다. 연결 주소가 아니면 null
+function openIncomingLink() {
+  const incoming = takeLinkFromHash();
+  if (incoming?.link) remote.connect(incoming.link);
+  else if (incoming?.invalid) remote.notify('연결 주소가 맞지 않아요. 새 연결 주소나 QR을 다시 받아 주세요.', 'warn');
+  return incoming;
+}
+const incoming = openIncomingLink();
 
 render();
 requestLocation();

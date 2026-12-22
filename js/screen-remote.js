@@ -14,7 +14,7 @@ const when = (iso) => {
   return dateTimeLabel(p.date, p.time);
 };
 
-/** 맨 위 띠: 따라가는 여행에 새 판이 있거나 걷기 여행 GPX가 바뀌었을 때, 또는 따라가던 파일이 드라이브 목록에서 빠졌을 때 */
+/** 맨 위 띠: 따라가는 여행에 새 판이 있거나 걷기 여행에서 새로 받을 GPX(바뀜, 더해짐, 지난번에 받지 못함)가 있을 때, 또는 따라가던 파일이 드라이브 목록에서 빠졌을 때 */
 export function remoteBanner(ctx) {
   const n = ctx.remote?.newer;
   const lost = ctx.remote?.remote?.lost;
@@ -26,7 +26,7 @@ export function remoteBanner(ctx) {
   const busy = ctx.remote.ui.busy === 'pick';
   const f = ctx.remote.remote.follow;
   const label = busy ? '드라이브에서 받는 중…'
-    : n.why === 'gpx' ? 'GPX가 바뀌었어요 · 눌러서 받기'
+    : n.why === 'gpx' ? '새로 받을 GPX가 있어요 · 눌러서 받기'
       : `새 일정 버전이 있어요 (버전 ${n.trip.file.edition}) · 눌러서 바꾸기`;
   return el('button', { type: 'button', class: 'update-banner remote-banner', 'data-test': 'remote-update', disabled: busy,
     title: f ? `지금 ${f.name}` : null,

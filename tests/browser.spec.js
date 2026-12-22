@@ -609,3 +609,104 @@ test('새 버전을 배포하면 받아 두고, 맨 위 줄을 눌러 적용한�
   }
   await page.context().close();
 });
+
+// 드라이브에서 받기 (가짜 앱스 스크립트). 2026-12-22 정합성 검토에서 찾은 세 가지를 지킨다
+const STUB_LINK = Buffer.from(JSON.stringify({ u: 'https://script.google.com/macros/s/TEST_stub/exec', k: 'k'.repeat(40) })).toString('base64url');
+const STUB_TRIP = `---
+형식: tour-guide 진행용 파일 v0
+여행: 시험 산행
+가공: 2030-01-01 (시험)
+시간대: Asia/Tokyo
+모드: 걷기
+---
+
+# 여행 공통 정보
+
+## 숙소
+
+- 좌표: 37.0, 128.0 (OpenStreetMap)
+
+# 1일차 · 2030-01-01 (화) 산행
+
+- GPX: day-one.gpx
+- 걷는 속도: 2.5~3.0 km/h
+
+## 09:00 출발
+
+- 종류: 체류
+- 시각: 정확
+- 좌표: 37.0, 128.0 (OpenStreetMap)
+- 도착 반경: 80m
+`;
+const STUB_GPX = `<gpx><trk><trkseg>${Array.from({ length: 50 }, (_, i) => `<trkpt lat="${37 + i * 0.001}" lon="128.0"></trkpt>`).join('')}</trkseg></trk></gpx>`;
+
+async function openWithDrive(state = {}) {
+  const page = await openAt('2030-01-01T09:30');
+  await page.route('https://script.google.com/**', (r) => {
+    const f = new URL(r.request().url()).searchParams.get('file');
+    const send = (o) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
+    if (!f) return send({ ok: true, trips: [{ id: 'F/시험', folder: '시험', title: '시험', file: { id: 'md1', name: '진행용-시험-1판.md', edition: 1, updated: 'u1', size: 1 }, gpx: [{ id: 'g1', name: 'day-one.gpx', updated: 'gu1', size: 1 }] }] });
+    if (f === 'md1') return send({ ok: true, id: f, name: '진행용-시험-1판.md', updated: 'u1', text: STUB_TRIP });
+    return state.gpxFail ? r.abort() : send({ ok: true, id: f, name: 'day-one.gpx', updated: 'gu1', text: STUB_GPX });
+  });
+  return page;
+}
+const openLink = (page) => page.evaluate((l) => { location.hash = `#link=${l}`; }, STUB_LINK);
+
+test('앱이 이미 열려 있을 때 연결 주소로 들어와도 연결하고, 열쇠를 주소에 남기지 않는다 (2026-12-22)', async () => {
+  const page = await openWithDrive();
+  await openLink(page);
+  await page.locator('[data-test=remote-pick]').waitFor();
+  assert.equal(await page.evaluate(() => location.hash), '#settings');
+  assert.ok(await page.evaluate(() => localStorage.getItem('tour-guide.link')));
+  await page.context().close();
+});
+
+test('GPX만 받지 못했으면 "새로 받기"로 다시 받는다 (2026-12-22)', async () => {
+  const state = { gpxFail: true };
+  const page = await openWithDrive(state);
+  await openLink(page);
+  const pick = page.locator('[data-test=remote-pick]');
+  await pick.click();
+  await page.getByText('GPX 1개 중 1개는 받지 못했어요').waitFor();
+  assert.equal(await pick.innerText(), '새로 받기');
+  assert.equal(await page.locator('[data-test=remote-update]').count(), 1);
+  state.gpxFail = false;
+  await pick.click();
+  await page.locator('[data-test=gpx-list]', { hasText: '불러옴 (' }).waitFor();
+  assert.equal(await pick.innerText(), '받음');
+  assert.equal(await page.locator('[data-test=remote-update]').count(), 0);
+  await page.context().close();
+});
+
+test('폰 저장 공간이 모자라면 까닭을 알리고, 앞 파일과 버튼은 그대로 쓴다 (2026-12-22)', async () => {
+  const page = await openWithDrive();
+  await loadSample(page);
+  await openLink(page);
+  const pick = page.locator('[data-test=remote-pick]');
+  await pick.waitFor();
+  await page.evaluate(() => { let n = 1 << 20; let i = 0; while (n > 0) { try { localStorage.setItem(`fill${i}`, 'x'.repeat(n)); i += 1; } catch { n >>= 1; } } });
+  await page.setInputFiles('input[type=file]:not([data-test])', { name: 'big.md', mimeType: 'text/markdown', buffer: Buffer.from(STUB_TRIP + '\n'.repeat(200000)) });
+  await page.locator('[data-test=storage-full]').waitFor();
+  assert.match(await text(page, '[data-test=storage-full]'), /앞서 불러온 파일을 그대로 써요/);
+  assert.match(await text(page, '[data-test=saved]'), /sample-trip/);
+  await page.context().close();
+});
+
+test('폭 360px 화면에서 긴 일본어 이름·주소가 옆으로 넘치지 않는다 (2026-12-22)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await page.setViewportSize({ width: 360, height: 800 });
+  const long = '桃源台ビューレストラン東京都荒川区西日暮里五丁目十八番八号';
+  const trip = STUB_TRIP.replace('모드: 걷기\n', '').replace(/- GPX.*\n- 걷는.*\n/, '').replace('## 09:00 출발', `## 09:00 점심: 도겐다이 뷰 (${long})`)
+    .replace('- 도착 반경: 80m', `- 도착 반경: 80m\n- 장소: 가게 (${long})`)
+    .replace('# 1일차', `## 예약 일정\n\n- 2030-01-05: 전망대 예매 https://www.shibuya-scramble-square.com/${'a'.repeat(30)}/\n\n# 1일차`);
+  await page.goto(`${base}#settings`);
+  await page.setInputFiles('input[type=file]:not([data-test])', { name: 'a.md', mimeType: 'text/markdown', buffer: Buffer.from(trip) });
+  await page.locator('[data-test=saved]').waitFor();
+  for (const [hash, sel] of [['#home', '[data-test=current]'], ['#step/1-1', '.step-head'], ['#info', '.booking-list']]) {
+    await page.evaluate((h) => { location.hash = h; }, hash);
+    await page.locator(sel).first().waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 360, `${hash} 가로 넘침`);
+  }
+  await page.context().close();
+});

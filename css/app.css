@@ -205,6 +205,10 @@ a[href^="tel:"] { white-space: nowrap; }
 .card .booking-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .booking-list li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
 .booking-list li:first-child { border-top: 0; }
+/* 띄어쓰기 없는 긴 일본어 주소나 이름이 폭 360px 화면을 넘지 않게 (2026-12-22) */
+.booking-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.row > span { min-width: 0; overflow-wrap: anywhere; }
+h1, h2, h3, .step-title { overflow-wrap: anywhere; }
 .booking-left { flex: none; min-width: 52px; padding: 3px 8px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; }
 .booking-date { color: var(--muted); font-size: 15px; }
 .booking-more { display: block; margin-top: 6px; color: var(--muted); }
@@ -331,7 +335,7 @@ select, input[type=date], input[type=time], input[type=number] { border-radius: 
 .back { display: inline-flex; align-items: center; gap: 4px; }
 .back::before { content: ''; width: 18px; height: 18px; background: currentColor; transform: scaleX(-1); -webkit-mask: var(--chev) center / contain no-repeat; mask: var(--chev) center / contain no-repeat; }
 .more::after { content: ''; display: inline-block; width: 14px; height: 14px; margin-left: 2px; vertical-align: -2px; background: currentColor; -webkit-mask: var(--chev) center / contain no-repeat; mask: var(--chev) center / contain no-repeat; }
-.ext-link { white-space: nowrap; }
+.ext-link { overflow-wrap: anywhere; }
 .ext-link::after { content: ''; display: inline-block; width: 14px; height: 14px; margin-left: 2px; vertical-align: -1px; background: currentColor; -webkit-mask: var(--ext) center / contain no-repeat; mask: var(--ext) center / contain no-repeat; }
 .station-arrow { display: inline-block; width: 14px; height: 14px; background: var(--muted); -webkit-mask: var(--chev) center / contain no-repeat; mask: var(--chev) center / contain no-repeat; }
 .station-arrow.small { width: 12px; height: 12px; }

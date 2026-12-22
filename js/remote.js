@@ -82,8 +82,16 @@ export function keepCopies(trips, copy = null) {
 }
 
 export const loadRemote = () => read(REMOTE_KEY) ?? { trips: null, checkedAt: null, follow: null };
+/** 여행 목록과 확인 시각을 저장한다. 저장 공간이 모자라면 받아 둔 글(다시 받으면 된다)을 지우고 다시 해 보고, 그래도 안 되면 저장하지 않고 넘어간다. */
 export function saveRemote(r) {
-  localStorage.setItem(REMOTE_KEY, JSON.stringify(r));
+  try {
+    localStorage.setItem(REMOTE_KEY, JSON.stringify(r));
+  } catch {
+    try {
+      localStorage.removeItem(COPIES_KEY);
+      localStorage.setItem(REMOTE_KEY, JSON.stringify(r));
+    } catch { /* 다음 확인 때 다시 받는다 */ }
+  }
 }
 
 // fetchFn: 시험에서 바꿔 끼운다. 키는 주소의 질의 글로 보낸다 (Apps Script 웹 앱은 머리글을 붙이면 다른 주소에서 못 받음).
@@ -143,7 +151,7 @@ export const relatedGpx = (trip, names) => (trip?.gpx ?? []).filter((g) => !name
 export const gpxStamp = (trip, names) => Object.fromEntries(relatedGpx(trip, names).map((g) => [g.id, g.updated]));
 
 /**
- * 따라가는 여행에 새 판이 있으면 {trip, why: 'file'}, 걷기 여행의 GPX가 바뀌었으면 {trip, why: 'gpx'}, 없으면 null.
+ * 따라가는 여행에 새 판이 있으면 {trip, why: 'file'}, 걷기 여행에서 새로 받을 GPX(바뀜, 더해짐, 지난번에 받지 못함)가 있으면 {trip, why: 'gpx'}, 없으면 null.
  * follow.gpx는 걷기 여행일 때만 채운다 (일반 여행은 GPX를 쓰지 않음). 진행용 파일의 GPX 이름에 맞지 않는 GPX가 바뀐 것은 알리지 않는다.
  */
 export function newerTrip(remote) {
