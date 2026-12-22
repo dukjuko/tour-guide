@@ -68,10 +68,11 @@ function tripCards(ctx, current, next, judgement) {
   const moving = Boolean(current?.kind?.includes('이동')) && judgement !== 'arrived';
   const { location } = ctx;
   const { deadlines } = ctx.time;
+  const { date } = ctx.pos.day; // 다음 카드도 같은 날 단계다
   return {
     now: current ? tripCard(current, '지금', cardBody(current, '지금', { judgement, location, deadlines }),
-      { current: true, badge: judgementBadge(judgement, location, current), deadlines: deadlineLines(deadlines), go: judgement !== 'arrived', primary: moving }) : null,
-    next: next ? tripCard(next, '다음', cardBody(next, '다음', { judgement: null, location, deadlines: [] }), { primary: !moving }) : null,
+      { date, current: true, badge: judgementBadge(judgement, location, current), deadlines: deadlineLines(deadlines), go: judgement !== 'arrived', primary: moving }) : null,
+    next: next ? tripCard(next, '다음', cardBody(next, '다음', { judgement: null, location, deadlines: [] }), { date, primary: !moving }) : null,
   };
 }
 

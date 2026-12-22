@@ -3,7 +3,7 @@
 // - 나머지 단계는 앞 카드 내용 그대로에, 단계 상세로 들어가지 않아도 되게 길찾기 버튼을 붙인다.
 // 카드 전체가 링크면 그 안에 길찾기 링크를 넣을 수 없어서, 내용은 .card-link(단계 상세), 버튼은 그 아래에 둔다.
 import { el } from './dom.js';
-import { stepTime, kindKey, modeKey, directionsTo, stationBadge, signRow, todoBox } from './screen-parts.js';
+import { stepTime, dateTimeLabel, kindKey, modeKey, directionsTo, stationBadge, signRow, todoBox } from './screen-parts.js';
 
 const isMove = (step) => Boolean(step.kind?.includes('이동'));
 
@@ -28,24 +28,42 @@ const transfer = (st) => el('div', { class: 'ticket-transfer' },
   el('span', { class: 'station-badges' }, st.stops.map((s, i) => [i ? el('span', { class: 'station-arrow small', 'aria-hidden': 'true' }) : null, stationBadge(s)])),
   stationName(st.stops.at(-1).name));
 
-function ticketBody(step, label, { badge, deadlines }) {
+// 역 사이 선의 색: 구간마다 타는 노선의 색을 잇는다. 한 열차가 다른 노선으로 이어져 내리는 역의 색이 다르면 끝에 붙인다.
+// 색은 진행용 파일을 해석할 때 #6자리만 받았다.
+export function lineColors(step) {
+  const legs = step.stations.slice(0, -1).map((st) => st.stops.at(-1).color);
+  return [...legs, step.stations.at(-1).stops.at(-1).color].filter((c, i, all) => c !== all[i - 1]);
+}
+
+function lineStyle(step) {
+  const colors = lineColors(step);
+  const stops = colors.map((c, i) => `${c} ${Math.round((i / colors.length) * 100)}% ${Math.round(((i + 1) / colors.length) * 100)}%`);
+  return `--route: linear-gradient(90deg, ${stops.join(', ')}); --from: ${colors[0]}; --to: ${colors.at(-1)}`;
+}
+
+// 날짜 도장: 가운데 상어 (그림은 css/app.css). 같은 날짜가 아래 글로도 있어 읽어 주는 화면에서는 건너뛴다.
+const stamp = (date) => el('div', { class: 'ticket-stamp', 'aria-hidden': 'true' },
+  el('span', {}, '상어투어'), el('span', { class: 'ticket-shark' }), el('span', { class: 'ticket-stamp-date' }, `${Number(date.slice(5, 7))}.${Number(date.slice(8, 10))}`));
+
+// 옛날 딱지표 모양 (2026-12-22 덕주가 고름): 위쪽 표와 아래쪽 표 사이에 절취선.
+function ticketBody(step, label, { badge, deadlines, date }) {
   const [from, ...rest] = step.stations;
   const to = rest.pop();
   return [
-    el('div', { class: 'ticket-top' },
-      el('span', { class: 'card-label' }, [label, step.modes.join(' → ')].filter(Boolean).join(' · ')),
-      el('span', { class: 'step-time' }, stepTime(step))),
-    badge,
-    el('div', { class: 'step-title' }, step.title),
-    el('div', { class: 'ticket-route', 'data-test': 'stations' },
-      end(from),
-      el('div', { class: 'ticket-mid' }, el('span', { class: 'ticket-line', 'aria-hidden': 'true' }), rest.map(transfer)),
-      end(to)),
-    el('div', { class: 'ticket-cut', 'aria-hidden': 'true' }),
-    signRow(step), // 역에서 바로 찾아야 하는 안내판을 긴 설명보다 먼저
-    step.means ? el('div', { class: 'muted means' }, step.means) : null,
-    todoBox(step.todo),
-    deadlines,
+    el('div', { class: 'ticket-main' },
+      stamp(date),
+      el('div', { class: 'ticket-head' }, el('span', { class: 'ticket-brand' }, '상어투어 승차권'), ' ', el('span', { class: 'card-label' }, [label, step.modes.join(' → ')].filter(Boolean).join(' · '))),
+      el('div', { class: 'step-title' }, step.title),
+      el('div', { class: 'ticket-route', 'data-test': 'stations' },
+        end(from),
+        el('div', { class: 'ticket-mid' }, el('span', { class: 'ticket-line', 'aria-hidden': 'true', style: lineStyle(step) }), rest.map(transfer)),
+        end(to)),
+      el('div', { class: 'ticket-when' }, el('span', { class: 'ticket-date' }, dateTimeLabel(date)), ' ', el('span', { class: 'step-time' }, stepTime(step)), badge)),
+    el('div', { class: 'ticket-stub' },
+      signRow(step), // 역에서 바로 찾아야 하는 안내판을 긴 설명보다 먼저
+      step.means ? el('div', { class: 'muted means' }, step.means) : null,
+      todoBox(step.todo),
+      deadlines),
   ];
 }
 
@@ -58,13 +76,13 @@ function goButtons(step, primary) {
 
 /**
  * @param body 승차권이 아닐 때 보일 내용 (홈의 앞 카드 내용)
- * @param opts {current, badge, deadlines: 화면 요소들, go: 길찾기 버튼을 보일지, primary: 버튼을 강조색으로 채울지}
+ * @param opts {date: 그 단계의 날짜, current, badge, deadlines: 화면 요소들, go: 길찾기 버튼을 보일지, primary: 버튼을 강조색으로 채울지}
  */
-export function tripCard(step, label, body, { current = false, badge = null, deadlines = [], go = true, primary = true } = {}) {
+export function tripCard(step, label, body, { date, current = false, badge = null, deadlines = [], go = true, primary = true } = {}) {
   const ticket = isTicket(step);
   return el('section', { class: `card step-card trip-card${ticket ? ' ticket' : ''}${current ? ' current' : ''}`, 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step), 'data-test': current ? 'current' : 'next' },
-    el('a', { class: 'card-link', href: `#step/${step.id}` }, ticket ? ticketBody(step, label, { badge, deadlines }) : body),
-    go ? goButtons(step, primary) : null);
+    el('a', { class: 'card-link', href: `#step/${step.id}` }, ticket ? ticketBody(step, label, { badge, deadlines, date }) : body),
+    ticket ? el('div', { class: 'ticket-foot' }, go ? goButtons(step, primary) : null) : go ? goButtons(step, primary) : null);
 }
 
 /** 오늘 몇 번째 단계인지 (첫 단계 전이면 0) */

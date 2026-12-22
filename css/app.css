@@ -450,50 +450,64 @@ a[href^="tel:"] { color: #6fd3c0; font-weight: 600; }
 .trip-card .button { margin: 14px 0 0; }
 /* 다음 카드의 긴 수단 설명은 두 줄까지. 전체는 단계 상세에서 본다 */
 .trip-card:not(.current) .muted { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-/* 승차권: 크림색 종이. 안의 글자색은 밝은 바탕에 맞춘 값으로 바꾼다 */
-.trip-card.ticket { --text: #2a211a; --muted: #65564a; --accent: #a8440c; --warn: #855000; --ok: #1f6b40; --line: #d9cab3; padding: 0; border: 0; background: #f7efe2; color: var(--text); }
+/* 승차권: 옛날 딱지표 (2026-12-22 덕주가 고름). 누런 판지, 붉은 띠, 상어 날짜 도장, 노선 색으로 이은 선.
+   종이(판지 무늬)와 파인 절취선은 위쪽 표·아래쪽 표·버튼 자리가 나눠 그린다. 글자색은 밝은 바탕에 맞춘 값으로 바꾼다 */
+.trip-card.ticket { --text: #33231a; --muted: #644834; --accent: #a5281d; --warn: #7d4a00; --ok: #1f5c38; --line: #cbb083; --paper: #efdcb4; --ink-red: #a5281d; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); overflow: visible; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)); }
+.trip-card.ticket.current { filter: drop-shadow(0 0 1px #ffb067) drop-shadow(0 0 9px rgba(255, 176, 103, 0.45)); }
 .trip-card.ticket.step-card[data-kind]::after { display: none; }
-.trip-card.ticket.current { background: #fff6e8; box-shadow: 0 0 0 3px #ffb067, 0 10px 30px rgba(255, 140, 60, 0.18); }
-.ticket .card-link { padding: 16px 18px 0; }
-.ticket-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.ticket .card-label, .ticket.current .card-label { color: var(--accent); }
-.ticket.step-card[data-kind] .step-time, .card.current.ticket.step-card[data-kind] .step-time { flex: 0 0 auto; font-size: 26px; color: var(--text); }
-.ticket.step-card .step-title, .card.current.ticket .step-title { font-size: 19px; }
-.ticket.step-card[data-kind] .step-title::before { background: var(--accent); }
-.ticket-route { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr); gap: 6px; align-items: start; margin: 12px 0 14px; text-align: center; }
+.ticket .card-link { padding: 0; }
+.ticket-main, .ticket-stub, .ticket-foot { position: relative; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .15 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E") var(--paper); }
+.ticket-main { padding: 20px 20px 14px; border-radius: 10px 10px 0 0; -webkit-mask: radial-gradient(circle 11px at 0 100%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 100%, transparent 98%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle 11px at 0 100%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 100%, transparent 98%, #000) right / 51% 100% no-repeat; }
+.ticket-main::before { content: ''; position: absolute; inset: 7px 7px 0; border: 1.5px solid rgba(165, 40, 29, 0.6); border-bottom: 0; border-radius: 5px 5px 0 0; pointer-events: none; }
+.ticket-stub { min-height: 14px; padding: 14px 20px 3px; -webkit-mask: radial-gradient(circle 11px at 0 0, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 0, transparent 98%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle 11px at 0 0, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 0, transparent 98%, #000) right / 51% 100% no-repeat; }
+.ticket-stub::before { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 2px; background: radial-gradient(circle, rgba(60, 40, 20, 0.6) 1px, transparent 1.4px) 0 0 / 7px 2px; }
+/* 1px 겹쳐 아래쪽 표와 버튼 자리 사이에 틈이 보이지 않게 */
+.ticket-foot { display: flex; flex-direction: column; gap: 10px; margin-top: -1px; padding: 12px 20px 18px; border-radius: 0 0 10px 10px; }
+/* 도장 자리(오른쪽 위)를 비켜 머리글과 제목을 둔다 */
+.ticket-head { display: flex; flex-wrap: wrap; gap: 0 12px; padding-right: 82px; font-size: 14px; font-weight: 700; color: var(--ink-red); }
+.ticket-brand { letter-spacing: 0.14em; }
+.ticket .card-label, .ticket.current .card-label { color: var(--ink-red); }
+.ticket.step-card .step-title, .card.current.ticket .step-title { min-height: 44px; margin: 4px 0 8px; padding-right: 82px; font-size: 17px; }
+.ticket.step-card[data-kind] .step-title::before { flex-basis: 22px; height: 22px; background: var(--ink-red); }
+.ticket-stamp { position: absolute; right: 18px; top: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 76px; height: 76px; border: 2.5px solid #2f4f9d; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3.2px #2f4f9d; color: #2f4f9d; font-size: 11px; font-weight: 700; line-height: 1.2; transform: rotate(-13deg); opacity: 0.72; }
+.ticket-shark { width: 46px; height: 23px; margin: 1px 0; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 32'%3E%3Cpath fill-rule='evenodd' d='M2 18C9 11 16 9 23 9C26 4 30 1 36 0C34 4 34 8 36 11C40 12 44 13 47 15L60 4C57 11 57 18 62 27L47 20C43 22 38 24 33 24L23 32C24 29 23 27 22 25C14 25 7 23 2 18ZM11 14.2a1.7 1.7 0 1 0 .01 0ZM22 13l1.6 0q2 4 0 8l-1.6 0q2-4 0-8ZM26 13l1.6 0q2 4 0 8l-1.6 0q2-4 0-8Z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 32'%3E%3Cpath fill-rule='evenodd' d='M2 18C9 11 16 9 23 9C26 4 30 1 36 0C34 4 34 8 36 11C40 12 44 13 47 15L60 4C57 11 57 18 62 27L47 20C43 22 38 24 33 24L23 32C24 29 23 27 22 25C14 25 7 23 2 18ZM11 14.2a1.7 1.7 0 1 0 .01 0ZM22 13l1.6 0q2 4 0 8l-1.6 0q2-4 0-8ZM26 13l1.6 0q2 4 0 8l-1.6 0q2-4 0-8Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.ticket-stamp-date { font-size: 15px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.ticket-route { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr); gap: 6px; align-items: start; margin: 0 -20px 10px; padding: 8px 16px 10px; border-block: 2px solid rgba(165, 40, 29, 0.6); background: #e9c7a1; text-align: center; }
 .ticket-end, .ticket-transfer { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .ticket .station-role, .ticket .sign-role { color: var(--muted); }
 .ticket-end .station-badge { min-width: 50px; height: 54px; }
 .ticket-end .station-line { font-size: 15px; }
 .ticket-end .station-number { font-size: 24px; }
 .ticket-name { max-width: 100%; line-height: 1.25; overflow-wrap: anywhere; }
-.ticket-ko { display: block; font-size: 18px; font-weight: 700; }
-/* 좁은 폰에서 "하코네유모토"가 한 글자만 넘어가지 않게 */
+.ticket-ko { display: block; font-size: 21px; font-weight: 800; }
+/* 좁은 폰에서 여섯 글자 넘는 역 이름이 한 글자만 넘어가지 않게 */
 .ticket-ko.long { font-size: 15px; letter-spacing: -0.04em; }
+@media (max-width: 345px) { .ticket-end .ticket-ko { font-size: 18px; letter-spacing: -0.03em; } .ticket-end .ticket-ko.long { font-size: 13px; } }
 .ticket-ja { display: block; font-size: 14px; color: var(--muted); }
-.ticket-mid { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.ticket-line { position: relative; height: 2px; margin: 50px 2px 0; background: #b9a68c; }
-.ticket-line::after { content: ''; position: absolute; right: 0; top: -4px; width: 8px; height: 8px; border-top: 2px solid #8a7760; border-right: 2px solid #8a7760; transform: rotate(45deg); }
+.ticket-mid { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* 노선 색으로 이은 선: 왼쪽 동그라미는 타는 노선, 오른쪽은 내리는 노선 */
+.ticket-line { position: relative; height: 5px; margin: 48px 8px 0; background: var(--route); }
+.ticket-line::before, .ticket-line::after { content: ''; position: absolute; top: -5px; width: 15px; height: 15px; box-sizing: border-box; border: 3.5px solid var(--from); border-radius: 50%; background: #ffffff; }
+.ticket-line::before { left: -8px; }
+.ticket-line::after { right: -8px; border-color: var(--to); }
 /* 갈아타는 역이 있으면 선을 위로 올리고 그 아래에 작은 번호를 둔다 */
-.ticket-mid:has(.ticket-transfer) .ticket-line { margin-top: 10px; }
+.ticket-mid:has(.ticket-transfer) .ticket-line { margin-top: 9px; }
 .ticket-transfer .station-badge { min-width: 34px; height: 38px; border-width: 3px; }
 .ticket-transfer .station-line { font-size: 12px; }
 .ticket-transfer .station-number { font-size: 16px; }
 .ticket-transfer .ticket-ko { font-size: 15px; }
 .ticket-transfer .ticket-ja { font-size: 13px; }
 .ticket .station-arrow { background: var(--muted); }
-.ticket-cut { position: relative; margin: 0 -2px 12px; border-top: 2px dashed #cbb99f; }
-.ticket-cut::before, .ticket-cut::after { content: ''; position: absolute; top: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
-.ticket-cut::before { left: -27px; }
-.ticket-cut::after { right: -27px; }
-.ticket .todo { border-color: #c98f2c; background: #fdf3d6; }
-.ticket .badge { background: #eadfcd; color: var(--text); }
-.ticket .badge.arrived { background: #d8eedd; color: var(--ok); }
-.ticket .badge.lowAccuracy, .ticket .badge.unavailable, .ticket .badge.denied { background: #fbe6b5; color: #6b4300; }
+.ticket-when { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.ticket-date { font-size: 17px; font-weight: 700; }
+.ticket.step-card[data-kind] .step-time, .card.current.ticket.step-card[data-kind] .step-time { font-size: 27px; font-weight: 800; color: var(--text); }
+.ticket .todo { border-color: #b98a35; background: #fbf0d2; }
+.ticket .badge { float: none; margin-left: auto; background: #dfc38e; color: var(--text); }
+.ticket .badge.arrived { background: #cfe3c4; color: var(--ok); }
+.ticket .badge.lowAccuracy, .ticket .badge.unavailable, .ticket .badge.denied { background: #f8dd9a; color: #5e3b00; box-shadow: none; }
 .ticket .badge.noCompare, .ticket .badge.pending, .ticket .badge.stale { background: transparent; color: var(--muted); }
-.ticket .button { width: calc(100% - 36px); margin: 14px 18px 0; background: #b34a10; color: #ffffff; box-shadow: none; }
-.ticket .button.secondary { background: transparent; color: var(--text); border: 1px solid #b9a68c; }
-.trip-card.ticket { padding-bottom: 18px; }
+.ticket .button { width: 100%; margin: 0; background: var(--ink-red); color: #ffffff; box-shadow: none; }
+.ticket .button.secondary { background: transparent; color: var(--text); border: 1.5px solid #a5865a; }
 
 /* 일정 탭은 지금 단계부터 열리므로, 다른 날로 갈 수 있게 날짜 탭을 위에 붙여 둔다 (일반 여행) */
 .day-tabs.sticky { position: sticky; top: var(--bars-h, 0px); z-index: 1; margin: 0 -16px 12px; padding: 8px 16px; background: var(--bg); }

@@ -719,6 +719,10 @@ test('전철 이동은 승차권으로 보이고, 길찾기는 카드에서 바�
   const next = page.locator('[data-test=next]');
   assert.equal(await next.evaluate((e) => e.classList.contains('ticket')), true);
   assert.equal(await page.locator('[data-test=current]').evaluate((e) => e.classList.contains('ticket')), false); // 전철이 아닌 단계는 보통 카드
+  // 딱지표: 날짜 도장과 노선 색 선이 있고, 표 조각 사이에 틈이 없다 (2026-12-22)
+  assert.match(await next.locator('.ticket-stamp').innerText(), /상어투어\s*1\.1/);
+  assert.match(await next.locator('.ticket-line').evaluate((e) => getComputedStyle(e).backgroundImage), /rgb\(255, 149, 0\)/);
+  assert.equal(await next.evaluate((c) => { const [m, s, f] = ['main', 'stub', 'foot'].map((k) => c.querySelector(`.ticket-${k}`).getBoundingClientRect()); return s.top <= m.bottom && f.top <= s.bottom; }), true);
   assert.match(await text(page, '[data-test=progress]'), /오늘 1 \/ \d+/);
   assert.equal(await page.locator('a a').count(), 0); // 링크 안에 링크가 없다
   // 버튼이 카드 밖으로 나가지 않고, 홈의 길찾기는 단계 상세의 길찾기와 같은 주소다
