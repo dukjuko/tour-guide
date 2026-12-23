@@ -11,7 +11,7 @@
   --current: #33261b;
   --warn: #ffd27a;
   --error: #ff8a80;
-  --tab-h: 64px;
+  --tab-h: 63px;
 }
 
 * { box-sizing: border-box; }
@@ -313,13 +313,15 @@ h3 { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; }
 button.small { border-radius: var(--r-small); background: rgba(255, 236, 214, 0.06); border: 1px solid var(--hair); }
 select, input[type=date], input[type=time], input[type=number] { border-radius: var(--r-small); border-color: rgba(255, 236, 214, 0.12); }
 .tabs { background: rgba(17, 14, 11, 0.86); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); border-top: 1px solid var(--hair); height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
-.tabs a { font-size: 13px; font-weight: 600; letter-spacing: 0.01em; }
-.tabs a::before { position: relative; top: -2px; width: 44px; height: 28px; -webkit-mask-size: 26px; mask-size: 26px; }
+/* 딱지표 위, 딱지표와 글자 사이, 글자 아래가 모두 7px로 보이게 맞춘 값. 그림 상자는 딱지표(52×30)와 같은 자리·크기.
+   높이를 짝수로 두어야 26px 그림이 딱 가운데에 온다 (브라우저가 그림 위치를 1px 단위로 맞춤) */
+.tabs a { font-size: 13px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em; justify-content: flex-start; gap: 3px; padding-top: 6px; }
+.tabs a::before { flex: none; width: 52px; height: 30px; -webkit-mask-size: 26px; mask-size: 26px; }
 .tabs a.active { color: var(--accent); }
 .tabs a.active::before { box-shadow: none; background: #a5281d; }
 .tabs a { position: relative; }
 /* 고른 탭은 작은 딱지표 위에 붉은 그림으로 (승차권 카드와 같은 색) */
-.tabs a.active::after { content: ''; position: absolute; top: 3px; width: 52px; height: 31px; border-radius: 5px; background: #efdcb4; -webkit-mask: radial-gradient(circle 5px at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 5px at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle 5px at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 5px at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat; z-index: -1; }
+.tabs a.active::after { content: ''; position: absolute; top: 6px; left: calc(50% - 26px); width: 52px; height: 30px; background: #efdcb4; --ticket: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 30' preserveAspectRatio='none'%3E%3Cpath d='M5 0H47A5 5 0 0 1 52 5V10A5 5 0 0 0 52 20V25A5 5 0 0 1 47 30H5A5 5 0 0 1 0 25V20A5 5 0 0 0 0 10V5A5 5 0 0 1 5 0Z'/%3E%3C/svg%3E"); -webkit-mask: var(--ticket) center / 100% 100% no-repeat; mask: var(--ticket) center / 100% 100% no-repeat; z-index: -1; }
 .day-tabs a { border: 1px solid var(--hair); font-weight: 600; }
 .day-tabs a.active { border-color: transparent; }
 
