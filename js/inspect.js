@@ -30,7 +30,9 @@ export function loadInspect() {
 }
 
 export function saveInspect(inspect) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(inspect));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(inspect));
+  } catch { /* 폰 저장 공간이 모자라면 앱을 연 동안만 쓴다. 여기서 멈추면 화면이 바뀌지 않는다 */ }
 }
 
 // 앱이 쓰는 "지금". 흉내 시각도 실제 시간처럼 흘러간다.

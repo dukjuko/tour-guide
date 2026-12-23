@@ -62,7 +62,7 @@ function inspectSection(ctx) {
 
   const date = el('input', { type: 'date', value: local.date, 'data-test': 'inspect-date' });
   const time = el('input', { type: 'time', value: local.time, 'data-test': 'inspect-time' });
-  const applyTime = () => actions.updateInspect((i, set) => set.clock(zonedEpoch(date.value, time.value, tz)));
+  const applyTime = () => date.value && time.value && actions.updateInspect((i, set) => set.clock(zonedEpoch(date.value, time.value, tz)));
   const ff = (label, ms) => el('button', { type: 'button', class: 'small', onclick: () => actions.updateInspect((i, set) => set.forward(ms)) }, label);
 
   const loc = inspect.location;

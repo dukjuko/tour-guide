@@ -217,7 +217,7 @@ export function walkActions(get, ui, done) {
           store.saveGpx(m.name, points, new Date().toISOString(), file.src ?? null, ele);
           result.message = m.how === 'exact' ? `불러옴 (${size})` : `이름이 조금 달라 ${dayText(m.name)} GPX "${m.name}"로 불러옴 (${size})`;
         } catch {
-          Object.assign(result, { ok: false, message: '폰 저장 공간이 모자라 저장하지 못했어요.' });
+          Object.assign(result, { ok: false, full: true, message: '폰 저장 공간이 모자라 저장하지 못했어요.' });
         }
       }
       ui.gpxResult = results;

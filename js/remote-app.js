@@ -161,6 +161,11 @@ export function remoteController(deps) {
       if (failedIds.size) gpxNote += ` GPX ${need.length}개 중 ${failedIds.size}개는 받지 못했어요. "새로 받기"를 누르면 다시 받아요.`;
       unsaved = got.length - saved;
       if (unsaved) gpxNote += ` 받은 GPX ${unsaved}개는 저장하지 않았어요 (걷기 칸에 이유).`;
+      // 저장 공간이 모자라 저장하지 못한 GPX도 받지 않은 것으로 적어, 공간을 비운 뒤 다시 받을 수 있게 한다 (2026-12-23 정합성 검토).
+      // loadGpx는 넘긴 파일마다 결과 하나를 같은 순서로 돌려준다.
+      const full = Array.isArray(results) ? got.filter((g, i) => results[i]?.full) : [];
+      if (full.length) gpxNote += ' 폰 저장 공간을 비운 뒤 "새로 받기"를 누르면 다시 받아요.';
+      for (const g of full) failedIds.add(g.src.id);
     }
     const skipped = walk ? t.gpx.length - want.length : 0;
     if (skipped) gpxNote += ` 진행용 파일의 GPX 이름과 맞지 않는 GPX ${skipped}개는 받지 않았어요.`;

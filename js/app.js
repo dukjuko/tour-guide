@@ -27,7 +27,7 @@ const REFRESH_MS = 30000;
 // lastLocation: 앱을 연 동안 마지막으로 받은 위치. 새로 받다가 실패해도 남는다 (구조 요청 화면에서만 씀)
 // realLocation: null(아직 안 받음) | {error: 'unavailable'|'denied'} | {lat, lng, accuracy, at}
 const stored = loadSaved();
-const state = { saved: stored.saved, rejected: stored.broken, inspect: loadInspect(), realLocation: null, lastLocation: null, locating: false, updateReady: false };
+const state = { saved: stored.saved, rejected: stored.broken, inspect: loadInspect(), paused: localStorage.getItem(PAUSE_KEY), realLocation: null, lastLocation: null, locating: false, updateReady: false };
 // 걷기 여행 파일에서만 쓰는 화면 상태 (js/walk-app.js): 막 불러왔다는 알림, GPX 불러오기 결과
 const walkUi = { justLoaded: false, gpxResult: null };
 
@@ -145,8 +145,11 @@ const actions = {
   },
   // 오늘 일정 안내 멈춤 / 다시 시작 (기능 10). date: 진행용 파일 시간대의 오늘
   setPaused(date) {
-    if (date) localStorage.setItem(PAUSE_KEY, date);
-    else localStorage.removeItem(PAUSE_KEY);
+    state.paused = date;
+    try {
+      if (date) localStorage.setItem(PAUSE_KEY, date);
+      else localStorage.removeItem(PAUSE_KEY);
+    } catch { /* 폰 저장 공간이 모자라면 앱을 연 동안만 멈춘다 */ }
     render();
     // 다시 시작하면 위치 판정이 다시 필요하다. 멈춘 날에는 앱을 열 때 위치를 받지 않으므로 여기서 한 번 받는다
     // (3분 안에 받은 위치가 있으면 그대로 쓴다). 2026-12-16 브라우저 시험 G3에서 찾음.
@@ -173,11 +176,20 @@ const remote = remoteController({
 });
 actions.remote = remote;
 
+// 주소에 잘못된 % 글자가 있어도 화면이 비지 않게 한다
+function decodeStep(text) {
+  try {
+    return text ? decodeURIComponent(text) : null;
+  } catch {
+    return null;
+  }
+}
+
 function parseRoute() {
   const [name, arg, arg2] = location.hash.replace(/^#/, '').split('/');
   if (name === 'timeline') return { name, day: arg ? Number(arg) : null };
   // #map/2/2-5: 단계 상세의 "지도에서 보기"는 그 단계 장소와 앞·뒤 단계 장소에 맞춰 연다
-  if (name === 'map') return { name, day: arg ? Number(arg) : null, step: arg2 ? decodeURIComponent(arg2) : null };
+  if (name === 'map') return { name, day: arg ? Number(arg) : null, step: decodeStep(arg2) };
   if (name === 'info') return { name };
   if (name === 'step') return { name, id: arg };
   if (name === 'settings') return { name };
@@ -192,7 +204,7 @@ function today() {
   const local = localParts(nowMs(state.inspect), tz);
   // 걷기 여행 파일이면 오늘 위치 기록(30분 안)으로 지금 단계를 다시 고른다. 일반 여행 파일이면 findPosition 결과 그대로다.
   const pos = trip ? walkPosition({ trip, pos: findPosition(trip, local), inspect: state.inspect, now: nowMs(state.inspect) }) : null;
-  const time = pos ? timeInfo(trip, pos, local, localStorage.getItem(PAUSE_KEY)) : null;
+  const time = pos ? timeInfo(trip, pos, local, state.paused) : null;
   return { trip, tz, local, pos, time };
 }
 

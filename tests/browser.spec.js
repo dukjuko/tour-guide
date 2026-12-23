@@ -431,6 +431,32 @@ test('지도 바탕: OpenFreeMap 벡터 지도(로마자+일본어), 못 불러�
   await page.context().close();
 });
 
+test('인터넷이 없을 때 처음 연 지도는, 인터넷이 돌아온 뒤 다시 열면 로마자 지도로 바뀐다 (2026-12-23)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  const webgl = await page.evaluate(() => { const c = document.createElement('canvas'); return Boolean(c.getContext('webgl2') || c.getContext('webgl')); });
+  let online = false;
+  let asked = 0;
+  await page.route('https://tiles.openfreemap.org/styles/liberty', (r) => {
+    asked += 1;
+    return online ? r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eee' } }] }) }) : r.abort();
+  });
+  await loadSample(page);
+  await page.goto(`${base}#map/1`);
+  const kind = (k) => page.waitForFunction((want) => document.querySelector('[data-test=map]')?.dataset.base === want, k, { timeout: 15000 });
+  await kind('raster');
+  const before = asked;
+  await page.clock.runFor(95000); // 열어 둔 채 다시 그리는 동안에는 다시 묻지 않는다 (배터리)
+  assert.equal(asked, before);
+  online = true;
+  await page.goto(`${base}#home`);
+  await page.locator('[data-test=current]').waitFor();
+  await page.goto(`${base}#map/1`);
+  await kind(webgl ? 'vector' : 'raster');
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('[data-test=map]').getAttribute('data-base'), webgl ? 'vector' : 'raster');
+  await page.context().close();
+});
+
 test('지도 점의 팝업에서 상세와 길찾기', async () => {
   const page = await openAt('2030-01-02T09:10');
   await loadSample(page);
@@ -647,7 +673,7 @@ async function openWithDrive(state = {}) {
     const f = new URL(r.request().url()).searchParams.get('file');
     const send = (o) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
     if (!f) return send({ ok: true, trips: [{ id: 'F/시험', folder: '시험', title: '시험', file: { id: 'md1', name: '진행용-시험-1판.md', edition: 1, updated: 'u1', size: 1 }, gpx: [{ id: 'g1', name: 'day-one.gpx', updated: 'gu1', size: 1 }] }] });
-    if (f === 'md1') return send({ ok: true, id: f, name: '진행용-시험-1판.md', updated: 'u1', text: STUB_TRIP });
+    if (f === 'md1') return send({ ok: true, id: f, name: '진행용-시험-1판.md', updated: 'u1', text: state.trip ?? STUB_TRIP });
     return state.gpxFail ? r.abort() : send({ ok: true, id: f, name: 'day-one.gpx', updated: 'gu1', text: STUB_GPX });
   });
   return page;
@@ -664,7 +690,7 @@ test('앱이 이미 열려 있을 때 연결 주소로 들어와도 연결하고
 });
 
 test('GPX만 받지 못했으면 "새로 받기"로 다시 받는다 (2026-12-22)', async () => {
-  const state = { gpxFail: true };
+  const state = { gpxFail: true, trip: STUB_TRIP.replace('# 1일차', '## 비상 연락처\n\n- 119(구조·구급), 112(경찰)\n\n# 1일차') };
   const page = await openWithDrive(state);
   await openLink(page);
   const pick = page.locator('[data-test=remote-pick]');
@@ -677,6 +703,8 @@ test('GPX만 받지 못했으면 "새로 받기"로 다시 받는다 (2026-12-22
   await page.locator('[data-test=gpx-list]', { hasText: '불러옴 (' }).waitFor();
   assert.equal(await pick.innerText(), '받음');
   assert.equal(await page.locator('[data-test=remote-update]').count(), 0);
+  await page.goto(`${base}#info`); // 한국 경찰 112도 누르면 전화 (2026-12-23)
+  assert.deepEqual(await page.locator('[data-test=tel]').evaluateAll((as) => as.map((a) => a.getAttribute('href'))), ['tel:119', 'tel:112']);
   await page.context().close();
 });
 
@@ -691,6 +719,44 @@ test('폰 저장 공간이 모자라면 까닭을 알리고, 앞 파일과 버�
   await page.locator('[data-test=storage-full]').waitFor();
   assert.match(await text(page, '[data-test=storage-full]'), /앞서 불러온 파일을 그대로 써요/);
   assert.match(await text(page, '[data-test=saved]'), /sample-trip/);
+  await page.context().close();
+});
+
+test('GPX만 저장 공간이 모자라 저장하지 못했으면, 공간을 비운 뒤 "새로 받기"로 다시 받는다 (2026-12-23)', async () => {
+  const page = await openWithDrive();
+  await openLink(page);
+  const pick = page.locator('[data-test=remote-pick]');
+  await pick.waitFor();
+  await page.evaluate(() => { const set = Storage.prototype.setItem; window.freeSpace = () => { Storage.prototype.setItem = set; }; Storage.prototype.setItem = function f(k, v) { if (k === 'tour-guide.gpx') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });
+  await pick.click();
+  await page.getByText('폰 저장 공간을 비운 뒤 "새로 받기"를 누르면').waitFor();
+  assert.equal(await pick.innerText(), '새로 받기');
+  await page.evaluate(() => window.freeSpace());
+  await pick.click();
+  await page.locator('[data-test=gpx-list]', { hasText: '불러옴 (' }).waitFor();
+  assert.equal(await pick.innerText(), '받음');
+  await page.context().close();
+});
+
+test('저장 공간이 가득 차도 안내 멈춤이 되고, 잘못된 주소나 빈 점검 날짜에도 화면이 멈추지 않는다 (2026-12-23)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('dialog', (d) => d.accept());
+  await loadSample(page);
+  await page.goto(`${base}#map/1/%`);
+  await page.locator('[data-test=map]').waitFor();
+  await page.goto(`${base}#settings`);
+  await page.locator('[data-test=inspect-toggle]').check();
+  await page.locator('[data-test=inspect-date]').fill('');
+  await page.locator('[data-test=inspect-apply]').click();
+  await page.locator('[data-test=inspect-toggle]').uncheck();
+  await page.goto(`${base}#timeline/1`);
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await page.locator('[data-test=pause]').click();
+  await page.locator('[data-test=resume]').click();
+  await page.locator('[data-test=pause]').waitFor();
+  assert.deepEqual(errors, []);
   await page.context().close();
 });
 

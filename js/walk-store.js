@@ -15,6 +15,15 @@ function read(key, fallback) {
   }
 }
 
+// 저장된 GPX 전체. 여러 날 GPX는 커서, 저장된 글이 그대로면 앞서 해석한 것을 다시 쓴다
+// (2026-12-23, 배터리: 화면을 한 번 그릴 때마다 전체를 열 번쯤 다시 해석했다). 돌려받은 것을 고치지 않는다.
+let gpxCache = { raw: null, all: {} };
+function readGpx() {
+  const raw = localStorage.getItem(GPX_KEY);
+  if (raw !== gpxCache.raw) gpxCache = { raw, all: read(GPX_KEY, {}) };
+  return gpxCache.all;
+}
+
 export const loadModeOverride = () => localStorage.getItem(MODE_KEY);
 export function saveModeOverride(mode) {
   if (mode) localStorage.setItem(MODE_KEY, mode);
@@ -22,7 +31,7 @@ export function saveModeOverride(mode) {
 }
 
 export function gpxList() {
-  const all = read(GPX_KEY, {});
+  const all = readGpx();
   return Object.entries(all).map(([name, g]) => ({ name, count: g.points.length, loadedAt: g.loadedAt }));
 }
 
@@ -30,7 +39,7 @@ const trackCache = new Map();
 /** 불러온 GPX의 계산용 트랙. 없으면 null. */
 export function loadTrack(name) {
   if (!name) return null;
-  const all = read(GPX_KEY, {});
+  const all = readGpx();
   const g = all[name];
   if (!g) return null;
   const key = `${name}|${g.loadedAt}`;
@@ -45,29 +54,29 @@ export function loadTrack(name) {
  * 직접 고른 GPX는 src 없이 저장되므로, 그 이름은 다음에 드라이브에서 받을 때 다시 받는다.
  */
 export function saveGpx(name, points, loadedAt, src = null, ele = null) {
-  const all = read(GPX_KEY, {});
+  const all = { ...readGpx() };
   all[name] = src ? { points, ele, loadedAt, src: { id: src.id, updated: src.updated } } : { points, ele, loadedAt };
   localStorage.setItem(GPX_KEY, JSON.stringify(all));
 }
 
 /** 그 이름으로 저장된 GPX를 드라이브에서 받았으면 {id, updated}, 아니면 null. */
 export function gpxSource(name) {
-  return read(GPX_KEY, {})[name]?.src ?? null;
+  return readGpx()[name]?.src ?? null;
 }
 
 /** 고도를 읽지 않던 앱 버전에서 저장한 GPX인지. 다시 받으면 고도 그림이 나온다. */
 export function gpxBeforeEle(name) {
-  const g = read(GPX_KEY, {})[name];
+  const g = readGpx()[name];
   return Boolean(g) && g.ele === undefined;
 }
 
 /** 그런 GPX의 드라이브 파일 번호 목록 (드라이브에서 받은 것만). */
 export function driveIdsBeforeEle() {
-  return Object.values(read(GPX_KEY, {})).filter((g) => g.ele === undefined && g.src).map((g) => g.src.id);
+  return Object.values(readGpx()).filter((g) => g.ele === undefined && g.src).map((g) => g.src.id);
 }
 
 export function removeGpx(name) {
-  const all = read(GPX_KEY, {});
+  const all = { ...readGpx() };
   delete all[name];
   localStorage.setItem(GPX_KEY, JSON.stringify(all));
 }

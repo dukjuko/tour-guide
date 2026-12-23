@@ -66,7 +66,7 @@ function webglSupported() {
   }
 }
 
-const view = { container: null, map: null, layer: null, fitKey: null, options: null, base: null, baseLayer: null, trackLayer: null, track: null };
+const view = { container: null, map: null, layer: null, fitKey: null, options: null, base: null, baseLayer: null, vectorBusy: false, trackLayer: null, track: null };
 
 function setBase(L, kind, layer) {
   if (view.baseLayer) view.map.removeLayer(view.baseLayer);
@@ -81,7 +81,9 @@ function useRaster(L) {
 }
 
 async function useVector(L) {
+  if (view.vectorBusy) return;
   if (!webglSupported()) return useRaster(L);
+  view.vectorBusy = true;
   try {
     await loadVector();
     const layer = L.maplibreGL({ style: VECTOR_STYLE, attributionControl: { customAttribution: VECTOR_ATTRIBUTION } });
@@ -90,9 +92,11 @@ async function useVector(L) {
     let loaded = false;
     gl.once('load', () => { loaded = true; });
     // 스타일을 못 받는 등 처음 그리기 전에 오류가 나면 그림 타일로 돌아간다. 그린 뒤의 타일 오류(인터넷 끊김 등)는 그대로 둔다.
-    gl.on('error', () => { if (!loaded && view.base === 'vector') useRaster(L); });
+    gl.on('error', () => { if (!loaded && view.baseLayer === layer) useRaster(L); });
   } catch {
     useRaster(L);
+  } finally {
+    view.vectorBusy = false;
   }
 }
 
@@ -183,6 +187,9 @@ function update(L) {
 
   if (fitKey !== view.fitKey) {
     view.fitKey = fitKey;
+    // 인터넷이 없을 때 처음 열어 그림 타일(일본어만)이 되었으면, 지도를 다시 열거나 날짜를 바꿀 때 한 번 더 해 본다
+    // (2026-12-23 정합성 검토: 전에는 앱을 껐다 켤 때까지 일본어 지도로 남았다). 30초마다 다시 그릴 때는 하지 않는다 (배터리).
+    if (view.base === 'raster' && navigator.onLine !== false && webglSupported()) useVector(L);
     // 날짜를 고르면 그날 장소들이 한 화면에 들어오게 연다 (2026-12-14 덕주 요청).
     // 단계 상세의 "지도에서 보기"로 왔으면 그 단계 장소와 앞·뒤 단계 장소에 딱 맞춘다 (screen-map.js stepFit).
     if (view.options.fit?.length) fitTo(view.options.fit.map((p) => [p.lat, p.lng]));
