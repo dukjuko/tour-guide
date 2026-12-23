@@ -49,6 +49,17 @@ function photoMapLinks(step) {
 
 const row = (label, value) => (value ? el('div', { class: 'row' }, el('span', { class: 'muted' }, label), el('span', {}, value)) : null);
 
+// 지도 버튼 둘은 한 줄에 나란히 둔다 (구글맵 검색이 여럿이면 이름이 길어 줄마다 하나씩)
+function placeButtons(step, mapPhoto) {
+  const pair = step.coords.length && step.mapSearches.length === 1 && !step.mapSearches[0].label && !mapPhoto?.hasMapLinks;
+  const nodes = [
+    step.coords.length ? el('a', { class: 'button secondary', href: `#map/${step.day}/${encodeURIComponent(step.id)}`, 'data-test': 'step-map' }, '지도에서 보기') : null,
+    ...(mapPhoto?.hasMapLinks ? [] : step.mapSearches.map((q) => el('a', { class: 'button secondary', href: mapSearchUrl(q.query), target: '_blank', rel: 'noopener', 'data-test': 'map-search' },
+      q.label ? `구글맵에서 보기: ${q.label}` : pair ? '구글맵 사진·리뷰' : '구글맵에서 이 장소 보기 (사진·리뷰)'))),
+  ].filter(Boolean);
+  return pair ? el('div', { class: 'button-pair' }, nodes) : nodes;
+}
+
 export function stepScreen(ctx, stepId) {
   if (!ctx.trip) return homeScreen(ctx); // 진행용 파일이 없으면 다른 탭처럼 홈의 안내를 보여준다
   const step = allSteps(ctx.trip).find((s) => s.id === stepId);
@@ -70,9 +81,7 @@ export function stepScreen(ctx, stepId) {
     step.directions.map((d) => el('a', { class: 'button', href: d.url, target: '_blank', rel: 'noopener' }, d.label ? `길찾기 (${d.label})` : '길찾기')),
     !step.directions.length && step.judgeCoord
       ? el('a', { class: 'button', href: directionsTo(step.judgeCoord), target: '_blank', rel: 'noopener', 'data-test': 'directions-here' }, '여기로 길찾기 (현재 위치에서)') : null,
-    step.coords.length ? el('a', { class: 'button secondary', href: `#map/${step.day}/${encodeURIComponent(step.id)}`, 'data-test': 'step-map' }, '지도에서 보기') : null,
-    mapPhoto?.hasMapLinks ? null : step.mapSearches.map((q) => el('a', { class: 'button secondary', href: mapSearchUrl(q.query), target: '_blank', rel: 'noopener', 'data-test': 'map-search' },
-      q.label ? `구글맵에서 보기: ${q.label}` : '구글맵에서 이 장소 보기 (사진·리뷰)')),
+    placeButtons(step, mapPhoto),
     section('정보',
       row('장소', step.place !== step.title ? step.place : null),
       row('출발', step.from), row('경유', step.via), row('도착', step.to), row('수단', step.means)),

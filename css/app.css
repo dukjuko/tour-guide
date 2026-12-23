@@ -623,3 +623,14 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
   #app:has(> .map) .day-tabs a { padding-inline: 3px; }
   #app > .map { grid-column: 1; grid-row: 1 / span 30; position: sticky; top: calc(var(--bars-h, 0px) + 8px); height: calc(100vh - var(--tab-h) - var(--bars-h, 0px) - 64px); min-height: 180px; margin-bottom: 0; }
 }
+
+/* 두 줄이 넘는 표시가 찌그러진 알약 모양이 되던 것 */
+.tag { border-radius: 14px; padding: 4px 12px; }
+[data-test="step-walk-limit"] { display: block; margin-right: 0; padding: 10px 14px; border-radius: var(--r-inner); line-height: 1.5; }
+.day-notes > summary { cursor: pointer; color: #ffd9b8; font-weight: 600; }
+.day-notes > .notes { margin-top: 10px; }
+.button-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.button-pair > .button { padding-inline: 6px; }
+.info-jump { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.info-jump button.small { margin: 0; padding: 10px 14px; border-radius: 999px; }
+#app > .card { scroll-margin-top: calc(var(--bars-h, 0px) + 8px); }

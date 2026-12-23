@@ -19,8 +19,7 @@ export function timelineScreen(ctx, dayNumber) {
       el('div', { class: 'muted' }, dayLabel(day)),
       el('h2', {}, arrowText(day.title)),
       day.summary ? el('p', {}, day.summary) : null,
-      day.options.length ? el('ul', { class: 'notes' }, day.options.map((o) => el('li', {}, `선택안 (${o.label}): ${o.text}`))) : null,
-      day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null),
+      dayNotes(day)),
     day.date === local.date ? pauseButton(ctx) : null,
     el('ol', { class: 'timeline', 'data-test': 'timeline' }, day.steps.map((s, i) =>
       el('li', { 'data-step': s.id, 'data-kind': kindKey(s.kind), 'data-mode': modeKey(s), class: [isPast(i) ? 'past' : '', i === currentIndex ? 'current' : ''].join(' ').trim() || null },
@@ -31,6 +30,16 @@ export function timelineScreen(ctx, dayNumber) {
           stepMarks(s),
           stationRow(s, { names: false }))))),
   ];
+}
+
+// 메모와 선택안은 접어 둔다 (2026-12-23 덕주 결정: 길면 단계 목록이 한 화면 넘게 아래로 밀렸다. 오늘 메모는 홈에 그대로 있다).
+// 화면은 30초마다 다시 그려지므로 펼친 날은 앱을 연 동안 기억한다.
+const openNotes = new Set();
+function dayNotes(day) {
+  if (!day.options.length && !day.notes.length) return null;
+  const label = [day.notes.length ? `메모 ${day.notes.length}개` : null, day.options.length ? `선택안 ${day.options.length}개` : null].filter(Boolean).join(' · ');
+  return el('details', { class: 'day-notes', 'data-test': 'timeline-notes', open: openNotes.has(day.number) ? '' : null, ontoggle: (e) => { if (e.target.open) openNotes.add(day.number); else openNotes.delete(day.number); } }, el('summary', {}, label),
+    el('ul', { class: 'notes' }, day.options.map((o) => el('li', {}, `선택안 (${o.label}): ${o.text}`)), day.notes.map((n) => el('li', {}, n))));
 }
 
 // 일정 목록에서 시간을 맞춰야 하는 곳이 보이게 붙이는 작은 표시

@@ -1005,3 +1005,31 @@ test('일정이 있으면 받아 둔 자료를 지우지 말라고 브라우저�
   assert.equal(await asked(), '1');
   await page.context().close();
 });
+
+test('일정 탭의 메모는 접혀 있고 펼치면 다시 그려도 유지되며, 정보 탭은 바로 가기와 숙소 전화가 있다 (2026-12-23)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await page.setViewportSize({ width: 360, height: 780 });
+  const trip = STUB_TRIP.replace('## 숙소\n', '## 숙소\n\n- 견본 펜션: 견본길 31-1, 010-0000-1234 (늦으면 전화)\n')
+    .replace('# 1일차', `## 비상 연락처\n\n- 구급차 119\n\n## 화장실 (2030-01-01 확인)\n\n${'- 견본 공원 화장실\n'.repeat(40)}\n# 1일차`)
+    .replace('- GPX: day-one.gpx', '- 아침에 추워요.\n- 장갑을 챙겨요.\n- GPX: day-one.gpx');
+  await page.goto(`${base}#settings`);
+  await page.setInputFiles('input[type=file]:not([data-test])', { name: 'n.md', mimeType: 'text/markdown', buffer: Buffer.from(trip) });
+  await page.locator('[data-test=saved]').waitFor();
+  await page.goto(`${base}#timeline`);
+  const notes = page.locator('[data-test=timeline-notes]');
+  assert.equal(await notes.locator('summary').innerText(), '메모 2개');
+  assert.equal(await notes.locator('li').first().isVisible(), false);
+  await notes.locator('summary').click();
+  await notes.locator('li').first().waitFor();
+  await page.waitForTimeout(50);
+  await page.evaluate(() => { location.hash = '#info'; });
+  await page.locator('[data-test=info-jump]').waitFor();
+  assert.deepEqual(await page.locator('[data-test=info-jump] button').allInnerTexts(), ['숙소', '비상 연락처', '화장실']);
+  assert.equal(await page.locator('[data-test=lodging] [data-test=tel]').getAttribute('href'), 'tel:01000001234'); // 번지(31-1)는 전화가 아니다
+  assert.equal(await page.locator('[data-test=lodging] [data-test=tel]').count(), 1);
+  await page.locator('[data-test=info-jump] button', { hasText: '화장실' }).click();
+  await page.waitForFunction(() => Math.abs([...document.querySelectorAll('#app > .card')][2].getBoundingClientRect().top) < 80);
+  await page.evaluate(() => { location.hash = '#timeline'; });
+  await notes.locator('li').first().waitFor(); // 다시 그려도 펼친 채
+  await page.context().close();
+});

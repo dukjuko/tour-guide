@@ -12,7 +12,7 @@ function lodgingFor(trip, dayNumber) {
 // 비상 연락처의 전화번호(+81-3-3455-2601, 050-3816-2787, 110, 119)를 누르면 전화가 걸리게 한다.
 const PHONE = /\+?\d{2,4}(?:-\d{1,4}){1,3}|\b11[09]\b/g;
 
-// 단계 가이드 글의 전화번호 (2026-12-16 다듬기). 주소 번지(5-52-4)나 날짜를 잘못 잡지 않게
+// 단계 가이드 글과 정보 탭의 다른 칸(숙소 등, 2026-12-23)의 전화번호 (2026-12-16 다듬기). 주소 번지(5-52-4)나 날짜를 잘못 잡지 않게
 // 0이나 +국가번호로 시작하고 끝이 네 자리인 번호만 (050-0000-1234, 052-000-1234, +81-3-3455-2601).
 export const GUIDE_PHONE = /(?<![\d-])(?:\+\d{1,3}-\d{1,4}|0\d{1,3})-\d{3,4}-\d{4}(?![\d-])/g;
 
@@ -35,7 +35,11 @@ export function infoScreen(ctx) {
     return el('section', { class: 'card', 'data-test': 'info-empty' },
       el('p', { class: 'muted' }, '이 진행용 파일에는 공통 정보(숙소, 비상 연락처 같은)가 없어요.'));
   }
-  return trip.common.map((part) => {
+  // 맨 위 바로 가기 (2026-12-23 덕주 결정): 정보 탭은 화면 열 개쯤 되는 길이라 비상 연락처까지 오래 밀어야 했다
+  const shortName = (t) => t.replace(/\s*\(.*\)\s*$/, '');
+  const jump = trip.common.length > 2 ? el('nav', { class: 'info-jump', 'data-test': 'info-jump' }, trip.common.map((part, i) =>
+    el('button', { type: 'button', class: 'small', onclick: () => document.querySelectorAll('#app > .card')[i].scrollIntoView() }, shortName(part.title)))) : null;
+  return [jump, ...trip.common.map((part) => {
     // 예약 일정은 홈의 "다가오는 예약"과 같은 표기로, 지난 것과 날짜 미정까지 모두 (2026-12-16)
     if (part.title === '예약 일정' && trip.bookings.length) {
       return el('section', { class: 'card', 'data-test': 'all-bookings' },
@@ -48,7 +52,7 @@ export function infoScreen(ctx) {
       el('h2', {}, part.title),
       lodgingPart && lodging
         ? el('a', { class: 'button', href: `${directionsTo(lodging)}&travelmode=transit`, target: '_blank', rel: 'noopener', 'data-test': 'go-lodging' }, '숙소로 돌아가기 (현재 위치에서)') : null,
-      items.length ? el('ul', {}, items.map((it) => el('li', {}, withUrlLinks(part.title === '비상 연락처' ? withTelLinks(it.text) : it.text),
-        it.sub.length ? el('ul', {}, it.sub.map((t) => el('li', {}, withUrlLinks(t)))) : null))) : null);
-  });
+      items.length ? el('ul', {}, items.map((it) => el('li', {}, withUrlLinks(withTelLinks(it.text, part.title === '비상 연락처' ? PHONE : GUIDE_PHONE)),
+        it.sub.length ? el('ul', {}, it.sub.map((t) => el('li', {}, withUrlLinks(withTelLinks(t, GUIDE_PHONE))))) : null))) : null);
+  })];
 }
