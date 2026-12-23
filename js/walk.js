@@ -8,6 +8,9 @@ export const MAX_ACCURACY_M = 50; // 이보다 정확도가 나쁜 위치는 거
 export const MAX_OFF_TRACK_M = 150; // 트랙에서 이보다 떨어진 위치는 쓰지 않는다
 export const BACK_WINDOW_M = 300; // 앞 위치에서 뒤로 찾는 거리
 export const MAX_SPEED_KMH = 6; // 앞으로 찾는 거리 = 지난 시간 × 이 속도 + 100m
+// 오늘 첫 위치에서 이만큼 안에 머문 동안은 아직 출발하지 않은 것으로 본다 (2026-12-23: 들머리에서 앱을 열고 기다린
+// 시간까지 걸은 시간으로 세어 "늦어요"가 잘못 나오던 것)
+export const START_STAY_M = 100;
 export const MIN_SPEED_BASIS = { meters: 2000, minutes: 45 }; // 이만큼 걸어야 실제 속도를 쓴다
 export const STEP_OFF_TRACK_M = 300; // 단계 좌표가 트랙에서 이보다 멀면 그 단계는 트랙 위 위치가 없다
 export const STEP_REACH_M = 50; // 트랙 위 위치로 지금 단계를 고를 때, 판정 범위가 없는 단계의 도착 범위
@@ -82,13 +85,16 @@ export function stepAtTrack(day, positions, at, timeCurrent) {
 }
 
 /**
- * 실제 평균 속도(km/h). 오늘 처음 받아들인 위치부터 마지막 위치까지. 쉬는 시간은 빼지 않는다
+ * 실제 평균 속도(km/h). 출발점에서 받은 마지막 위치부터 오늘 마지막 위치까지. 출발점은 오늘 첫 위치에서 START_STAY_M 안이다.
+ * 출발 직전에 위치를 받지 않았으면 기다린 시간이 섞여 실제보다 느리게 나온다 (늦는 쪽으로 틀린다). 쉬는 시간은 빼지 않는다
  * (계획 속도도 휴식을 포함한 평균이다). 걷지 않는 구간을 건너간 동안(그 앞 마지막 위치 ~ 뒤 첫 위치)은 거리와 시간을 모두 뺀다.
  * @returns {{kmh, meters, minutes}|null} 걸은 거리·시간이 MIN_SPEED_BASIS보다 적으면 null
  */
 export function actualSpeed(fixes, gaps = []) {
   if (fixes.length < 2) return null;
-  const a = fixes[0];
+  const left = fixes.findIndex((f) => Math.abs(f.d - fixes[0].d) > START_STAY_M); // 출발점을 처음 벗어난 위치
+  if (left < 0) return null;
+  const a = fixes[left - 1];
   const b = fixes[fixes.length - 1];
   let meters = walkedBetween(a.d, b.d, gaps);
   let ms = b.t - a.t;

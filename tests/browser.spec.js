@@ -697,8 +697,8 @@ test('폰 저장 공간이 모자라면 까닭을 알리고, 앞 파일과 버�
 test('폭 360px 화면에서 긴 일본어 이름·주소가 옆으로 넘치지 않는다 (2026-12-22)', async () => {
   const page = await openAt('2030-01-01T09:30');
   await page.setViewportSize({ width: 360, height: 800 });
-  const long = '桃源台ビューレストラン東京都荒川区西日暮里五丁目十八番八号';
-  const trip = STUB_TRIP.replace('모드: 걷기\n', '').replace(/- GPX.*\n- 걷는.*\n/, '').replace('## 09:00 출발', `## 09:00 점심: 도겐다이 뷰 (${long})`)
+  const long = '見本湖畔展望食堂見本県見本市見本町一丁目二十三番四十五号';
+  const trip = STUB_TRIP.replace('모드: 걷기\n', '').replace(/- GPX.*\n- 걷는.*\n/, '').replace('## 09:00 출발', `## 09:00 점심: 견본 식당 (${long})`)
     .replace('- 도착 반경: 80m', `- 도착 반경: 80m\n- 장소: 가게 (${long})`)
     .replace('# 1일차', `## 예약 일정\n\n- 2030-01-05: 전망대 예매 https://www.shibuya-scramble-square.com/${'a'.repeat(30)}/\n\n# 1일차`);
   await page.goto(`${base}#settings`);
@@ -963,5 +963,45 @@ test('배치: 좁은 폰(폭 320)에서도 옆으로 넘치지 않고, 날짜 �
     return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
   });
   assert.equal(lineCount, 1);
+  await page.context().close();
+});
+
+test('폰을 눕히면 지도 전체가 하단 메뉴 위에 보인다 (2026-12-23)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await loadSample(page);
+  for (const [width, height] of [[800, 360], [640, 320], [915, 412]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${base}?w=${width}#map`);
+    await page.locator('.map').waitFor();
+    const r = await page.evaluate(() => {
+      const m = document.querySelector('.map').getBoundingClientRect();
+      const side = document.querySelector('.day-tabs').getBoundingClientRect();
+      return { map: m.bottom, tabs: document.querySelector('.tabs').getBoundingClientRect().top, h: m.height, beside: side.left >= m.right, wide: document.documentElement.scrollWidth };
+    });
+    assert.ok(r.map <= r.tabs, `${width}x${height}: 지도 아래 ${r.map}, 메뉴 위 ${r.tabs}`);
+    assert.ok(r.h >= 180 && r.beside && r.wide <= width, JSON.stringify(r));
+  }
+  await page.setViewportSize({ width: 412, height: 915 }); // 세워서 쓰면 그대로 위아래로 쌓인다
+  assert.ok(await page.evaluate(() => document.querySelector('.day-tabs').getBoundingClientRect().bottom <= document.querySelector('.map').getBoundingClientRect().top));
+  await page.context().close();
+});
+
+test('일정이 있으면 받아 둔 자료를 지우지 말라고 브라우저에 부탁하고, 들어준 뒤에는 다시 부탁하지 않는다 (2026-12-23)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await page.addInitScript(() => {
+    navigator.storage.persisted = async () => localStorage.getItem('test-kept') === '1';
+    navigator.storage.persist = async () => { localStorage.setItem('test-asked', String(Number(localStorage.getItem('test-asked') ?? 0) + 1)); return true; };
+  });
+  const asked = () => page.evaluate(() => localStorage.getItem('test-asked'));
+  await page.reload();
+  await page.waitForTimeout(100);
+  assert.equal(await asked(), null); // 일정이 없으면 부탁하지 않는다
+  await loadSample(page);
+  await page.waitForFunction(() => localStorage.getItem('test-asked') === '1');
+  await page.evaluate(() => localStorage.setItem('test-kept', '1'));
+  await page.reload();
+  await page.locator('[data-test=saved]').waitFor();
+  await page.waitForTimeout(100);
+  assert.equal(await asked(), '1');
   await page.context().close();
 });

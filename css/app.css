@@ -407,7 +407,8 @@ a[href^="tel:"] { color: #6fd3c0; font-weight: 600; }
 .remote-forget-row { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
 /* 맨 위 띠를 눌러 받은 결과 한 줄 (누르면 닫힘). 띠와 달리 붙어 있지 않아 위로 밀려 올라간다 */
 .remote-note { display: block; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: var(--card); font: inherit; padding: 10px 16px; text-align: left; cursor: pointer; }
-.remote-trips { list-style: none; padding: 0; margin: 8px 0; }
+/* .card ul의 안쪽 여백(20px)보다 앞서게 두 이름으로 적는다. 목록만 오른쪽으로 밀려 있었다 */
+.card .remote-trips { list-style: none; padding: 0; margin: 8px 0; }
 .remote-trip { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .remote-trip:first-child { border-top: 0; }
 .remote-trip.current .remote-trip-name { color: var(--accent); font-weight: 700; }
@@ -613,3 +614,12 @@ main > button.wh-rescue { display: block; width: 100%; margin-top: 14px; }
 /* 접어 둔 줄("자세히" 같은 것)을 장갑 낀 손으로도 누르기 쉽게. 보이는 간격은 거의 그대로 */
 summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .nowrap { white-space: nowrap; }
+/* 폰을 눕혔을 때 지도: 세로로 쌓으면 지도 아래쪽이 하단 메뉴에 가린다. 지도를 왼쪽에 다 보이게 두고 나머지는 오른쪽에 (2026-12-23) */
+@media (max-height: 480px) and (min-width: 600px) {
+  body:has(#app > .map) :is(header, main) { max-width: 960px; }
+  #app:has(> .map) { display: grid; grid-template-columns: minmax(0, 1fr) 270px; column-gap: 14px; align-items: start; }
+  #app:has(> .map) > * { grid-column: 2; min-width: 0; }
+  #app:has(> .map) .day-tabs { gap: 4px; }
+  #app:has(> .map) .day-tabs a { padding-inline: 3px; }
+  #app > .map { grid-column: 1; grid-row: 1 / span 30; position: sticky; top: calc(var(--bars-h, 0px) + 8px); height: calc(100vh - var(--tab-h) - var(--bars-h, 0px) - 64px); min-height: 180px; margin-bottom: 0; }
+}

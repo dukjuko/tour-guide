@@ -116,6 +116,11 @@ test('걷기: 오차 큰 위치·트랙 밖 위치는 쓰지 않고, 실제 속�
   const h = 3600000;
   assert.equal(actualSpeed([{ t: 0, d: 0 }, { t: 0.5 * h, d: 1900 }]), null);
   assert.equal(actualSpeed([{ t: 0, d: 0 }, { t: 2 * h, d: 6000 }]).kmh, 3);
+  // 출발점(첫 위치에서 100m 안)에서 기다린 시간은 걸은 시간으로 세지 않는다 (2026-12-23)
+  assert.equal(actualSpeed([{ t: 0, d: 20 }, { t: 0.5 * h, d: 0 }, { t: 2.5 * h, d: 6000 }]).kmh, 3);
+  assert.equal(actualSpeed([{ t: 0, d: 20 }, { t: 2 * h, d: 90 }]), null);
+  // 한 번 벗어난 뒤의 위치(쉬는 시간, 되돌아온 것)는 출발점으로 보지 않는다
+  assert.equal(actualSpeed([{ t: 0, d: 0 }, { t: h, d: 3000 }, { t: 1.5 * h, d: 50 }, { t: 2 * h, d: 6000 }]).kmh, 3);
   // 버스 구간(4~5.5km)을 건넌 시간과 거리는 뺀다
   assert.equal(actualSpeed([{ t: 0, d: 0 }, { t: h, d: 3000 }, { t: 1.5 * h, d: 5600 }, { t: 2.5 * h, d: 8600 }], [{ from: 4000, to: 5500 }]).kmh, 3);
 });

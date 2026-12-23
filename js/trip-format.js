@@ -331,7 +331,7 @@ function readStepItem(line, n, step, err, warn, walking = false) {
     case '구글맵 검색':
       // 구글맵에서 그 장소의 사진·리뷰를 열어 보는 검색어. 주소(URL)가 아니라 검색어를 적는다.
       if (!value) err(n, '구글맵 검색에는 검색어를 적어야 합니다.');
-      else if (/^https?:/.test(value)) err(n, '구글맵 검색에는 주소(URL)가 아니라 검색어를 적습니다. 예: 一由そば 西日暮里');
+      else if (/^https?:/.test(value)) err(n, '구글맵 검색에는 주소(URL)가 아니라 검색어를 적습니다. 예: 見本そば 上野');
       else step.mapSearches.push({ query: value, label });
       break;
     case '구글맵 장소':
