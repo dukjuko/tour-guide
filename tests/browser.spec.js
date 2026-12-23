@@ -50,7 +50,8 @@ async function openAt(isoTokyo, where = null) {
   return page;
 }
 
-const text = (page, sel) => page.locator(sel).first().innerText();
+// 화살표 뒤의 줄바꿈 없는 빈칸(arrowText)은 보통 빈칸과 같게 본다
+const text = async (page, sel) => (await page.locator(sel).first().innerText()).replaceAll('\u00a0', ' ');
 
 async function loadSample(page) {
   await page.goto(`${base}#settings`);
@@ -928,5 +929,39 @@ test('고도를 읽지 않던 앱에서 받은 GPX는 맨 위 띠로 한 번 다
   await page.locator('[data-test=remote-update]').click();
   await page.waitForFunction(() => 'ele' in Object.values(JSON.parse(localStorage.getItem('tour-guide.gpx')))[0]);
   await page.locator('[data-test=remote-update]').waitFor({ state: 'detached' });
+  await page.context().close();
+});
+
+test('배치: 좁은 폰(폭 320)에서도 옆으로 넘치지 않고, 날짜 탭이 다 보이고, 짧은 버튼이 두 줄이 되지 않는다 (2026-12-23)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await page.setViewportSize({ width: 320, height: 700 });
+  // 띄어쓰기 없는 긴 일본어 이름과 나흘 일정
+  const lines = (await readFile(SAMPLE, 'utf8')).split('\n');
+  const at = lines.findIndex((l) => /^## .*우에노 공원 산책/.test(l));
+  assert.ok(at > 0);
+  lines[at] = lines[at].replace('우에노 공원 산책', '우에노 공원 산책 (見本町展望台ビューレストラン見本店)');
+  await page.goto(`${base}#settings`);
+  await page.setInputFiles('input[type=file]', { name: 'long.md', mimeType: 'text/markdown', buffer: Buffer.from(lines.join('\n')) });
+  await page.locator('[data-test=saved]').waitFor();
+  for (const hash of ['#home', '#timeline/1', '#map/1', '#info', '#settings', '#step/1-1']) {
+    await page.goto(`${base}${hash}`);
+    await page.locator('.tabs a.active').waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, hash);
+  }
+  await page.goto(`${base}#timeline/1`);
+  await page.locator('.day-tabs a').first().waitFor();
+  // 날짜 탭 넷이 한 줄에: 예시 파일의 날짜 수와 상관없이 넷으로 맞춰 잰다
+  assert.ok(await page.evaluate(() => {
+    const nav = document.querySelector('.day-tabs');
+    while (nav.children.length < 4) nav.append(nav.lastElementChild.cloneNode(true));
+    return nav.scrollWidth <= nav.clientWidth;
+  }));
+  await page.goto(`${base}#home`);
+  const lineCount = await page.locator('[data-test=refresh-location]').evaluate((e) => {
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+  });
+  assert.equal(lineCount, 1);
   await page.context().close();
 });

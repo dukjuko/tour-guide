@@ -3,7 +3,7 @@
 import { el } from './dom.js';
 import { daysBetween, judgeRange, formatMinutes, localParts } from './progress.js';
 import { distanceMeters } from './geo.js';
-import { dayLabel, stepTime, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem } from './screen-parts.js';
+import { dayLabel, stepTime, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem, arrowText } from './screen-parts.js';
 import { walkCard } from './screen-walk.js';
 import { onFoot, walkHome, rescueButton } from './screen-walk-home.js';
 import { tripCard, dayProgress } from './screen-trip-card.js';
@@ -46,7 +46,7 @@ function cardBody(step, label, { judgement, location, deadlines }) {
     judgementBadge(judgement, location, step),
     el('div', { class: 'card-label' }, label),
     el('div', { class: 'step-time' }, step.time ?? `시각 미정 · ${step.timing?.text ?? ''}`),
-    el('div', { class: 'step-title' }, step.title),
+    el('div', { class: 'step-title' }, arrowText(step.title)),
     step.place && step.place !== step.title ? el('div', { class: 'muted' }, step.place) : null,
     step.placeCandidates.length ? el('div', { class: 'muted' }, `장소 후보 ${step.placeCandidates.length}곳`) : null,
     step.means ? el('div', { class: 'muted' }, step.means) : null,
@@ -81,7 +81,7 @@ function nextArrivedCard(step) {
   return el('a', { class: 'card step-card arrived-card', 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step), href: `#step/${step.id}`, 'data-test': 'next-arrived' },
     el('div', { class: 'card-label' }, '다음 단계 장소에 도착함'),
     el('div', { class: 'step-time' }, stepTime(step)),
-    el('div', { class: 'step-title' }, step.title),
+    el('div', { class: 'step-title' }, arrowText(step.title)),
     arrivalDetails(step));
 }
 
@@ -105,7 +105,7 @@ function slackCard(slack) {
   if (!slack) return null;
   return el('a', { class: 'card slack', href: `#step/${slack.step.id}`, 'data-test': 'slack' },
     el('div', { class: 'card-label' }, '고정 일정'),
-    el('div', { class: 'slack-text' }, `${slack.step.time} ${slack.step.title}까지 ${formatMinutes(slack.minutes)}`),
+    el('div', { class: 'slack-text' }, `${slack.step.time} ${arrowText(slack.step.title)}까지 ${formatMinutes(slack.minutes)}`),
     slack.step.fixed.reason ? el('div', { class: 'muted' }, slack.step.fixed.reason) : null);
 }
 
@@ -142,7 +142,7 @@ function tomorrowCard(tomorrow) {
   const { day, firstTime } = tomorrow;
   return el('a', { class: 'card tomorrow', href: `#timeline/${day.number}`, 'data-test': 'tomorrow' },
     el('div', { class: 'card-label' }, `내일 · ${dayLabel(day)}`),
-    el('div', { class: 'step-title' }, day.title),
+    el('div', { class: 'step-title' }, arrowText(day.title)),
     day.summary ? el('p', {}, day.summary) : null,
     firstTime ? el('p', {}, `첫 출발 ${firstTime}`) : null,
     day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null);
@@ -196,7 +196,7 @@ export function homeScreen(ctx) {
   const notesBelow = Boolean(notes) && !isWalkTrip(trip) && !ctx.time.paused && Boolean(current) && current !== day.steps[0];
   const head = el('section', { class: `day-head${isWalkTrip(trip) ? '' : ' slim'}` },
     el('div', { class: 'muted' }, dayLabel(day)),
-    el('h2', {}, day.title),
+    el('h2', {}, arrowText(day.title)),
     notesBelow ? null : notes);
   if (ctx.time.paused) return [head, pausedCard(ctx), tomorrowCard(ctx.time.tomorrow)];
   // 걷기 여행에서 트랙 위를 걷는 단계면 걷기 홈 (2026-12-22 덕주 결정). 버스·식사 단계와 출발 전, 도착 뒤는 아래 화면 그대로다

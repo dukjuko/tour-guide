@@ -37,7 +37,7 @@ function fileSection(ctx) {
       el('dl', {},
         el('dt', {}, '여행'), el('dd', {}, saved.trip.meta['여행']),
         el('dt', {}, '가공'), processedLine(saved.trip.meta['가공']),
-        el('dt', {}, '일정'), el('dd', {}, `${saved.trip.days[0].date} ~ ${saved.trip.days.at(-1).date}, ${saved.trip.days.length}일, 단계 ${allSteps(saved.trip).length}개`),
+        el('dt', {}, '일정'), el('dd', {}, el('span', { class: 'nowrap' }, `${dateSpan(saved.trip.days)},`), ` ${saved.trip.days.length}일, 단계\u00a0${allSteps(saved.trip).length}개`),
         el('dt', {}, '파일'), el('dd', {}, saved.name),
         el('dt', {}, '불러옴'), el('dd', { 'data-test': 'loaded-at' }, dateTimeLabel(loaded.date, loaded.time))),
       // 파일 형식 버전과 원본 문서는 평소에 볼 일이 적어 접어 둔다 (2026-12-16 다듬기)
@@ -102,6 +102,12 @@ function aboutSection(ctx) {
     el('p', { class: 'muted small' }, '가족 폰끼리 버전과 진행용 파일의 가공 시각이 같은지 확인하세요. 지도 © OpenStreetMap contributors, 바탕 지도 OpenFreeMap·OpenMapTiles, Leaflet(BSD-2), MapLibre GL JS(BSD-3).'));
 }
 
+// 기간: 같은 해면 끝 날짜의 연도를, 하루짜리면 끝 날짜를 뺀다. "2030-05-01 ~ 05-04"
+function dateSpan(days) {
+  const [a, b] = [days[0].date, days.at(-1).date];
+  return a === b ? a : `${a} ~ ${a.slice(0, 4) === b.slice(0, 4) ? b.slice(5) : b}`;
+}
+
 /**
  * "가공" 줄을 짧게 (2026-12-16 덕주 요청: 판마다 바뀐 내용까지 다 보여 너무 길었다).
  * "2026-12-16 (Claude, 17판: 16판에서 … 16판: …)" → "2026-12-16 (Claude, 17판)" 한 줄, 판마다 바뀐 내용은 접어 둔다.
@@ -110,7 +116,7 @@ function aboutSection(ctx) {
 function shortProcessed(text) {
   const full = String(text ?? '');
   const m = full.match(/^([^(]*?)\s*\(([^,:()]+),\s*(\d+)판\s*:/);
-  if (m) return `${m[1]} (${m[2].trim()}, 버전 ${m[3]})`;
+  if (m) return `${m[1]} (${m[2].trim()}, 버전\u00a0${m[3]})`;
   return full.length > 40 ? `${full.slice(0, 40)}…` : full;
 }
 

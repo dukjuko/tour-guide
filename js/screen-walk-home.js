@@ -4,7 +4,7 @@ import { el } from './dom.js';
 import { localParts, formatMinutes } from './progress.js';
 import { FIX_FRESH_MS } from './walk.js';
 import { eleAt, climbBetween, pointAt } from './walk-track.js';
-import { modeKey, todoBox } from './screen-parts.js';
+import { modeKey, todoBox, arrowText } from './screen-parts.js';
 import { leftText, distanceLine, detailsBlock, darkWarning, rejectedText, etaRange, hm } from './screen-walk.js';
 
 const NEAR_M = 200; // 봉우리·끝 지점이 이 안에 있는 단계 장소면 그 이름으로 부른다
@@ -217,7 +217,7 @@ export function walkHome(ctx, parts) {
   return el('section', { class: 'walk-home', 'data-test': 'walk-home' },
     el('div', { class: 'wh-top' },
       el('div', {}, el('div', { class: 'wh-small' }, '남은 거리'),
-        el('div', { class: 'wh-dist', 'data-test': 'walk-distance' }, leftText(info).replace('km', ''), el('span', {}, 'km'))),
+        el('div', { class: `wh-dist${info.toEnd >= 9950 ? ' long' : ''}`, 'data-test': 'walk-distance' }, leftText(info).replace('km', ''), el('span', {}, 'km'))),
       eta ? el('div', { class: 'wh-eta', 'data-test': 'walk-eta' }, el('div', { class: 'wh-small' }, `${eta.name} 도착 예상`), el('b', {}, eta.text)) : null),
     limitBox(info, ctx.tz),
     darkWarning(info, ctx.tz),
@@ -231,7 +231,7 @@ export function walkHome(ctx, parts) {
       rescueButton(ctx)),
     el('a', { class: 'wh-step', href: `#step/${current.id}`, 'data-test': 'current' },
       el('div', { class: 'wh-small' }, ['지금 구간', progress].filter(Boolean).join(' · ')),
-      el('b', {}, `${current.title} ›`),
+      el('b', {}, `${arrowText(current.title)}\u00a0›`),
       todoBox(current.todo),
       parts.deadlines),
     parts.slack,
@@ -259,7 +259,7 @@ const RESCUE_119 = ['Asia/Seoul', 'Asia/Tokyo'];
 
 function whereLines(ctx, loc) {
   const { route, info } = ctx.walk;
-  const lines = ctx.pos.day ? [['걷는 길', ctx.pos.day.title]] : [];
+  const lines = ctx.pos.day ? [['걷는 길', arrowText(ctx.pos.day.title)]] : [];
   if (!route) return lines;
   const p = ctx.walk.whereIs(loc);
   if (!p?.ok) {

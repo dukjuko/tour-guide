@@ -569,3 +569,47 @@ main > button.wh-rescue { display: block; width: 100%; margin-top: 14px; }
 .wh-say-row { display: flex; gap: 12px; font-size: 20px; line-height: 1.4; margin-top: 6px; }
 .wh-say-row span { flex: none; width: 76px; color: #c3c3c3; font-size: 17px; line-height: 1.65; }
 .wh-say-row b { overflow-wrap: anywhere; min-width: 0; }
+
+/* 배치 다듬기 (2026-12-23, 세 여행의 모든 화면을 폭 320·360·412에서 잰 뒤 고침) */
+/* 카드 안의 문단: 제목 바로 아래와 카드 맨 아래에 문단 여백이 겹쳐 휑하던 것 */
+.card > h2 + p, .card > h3 + p, .card > .card-label + p { margin-top: 0; }
+.card > .card-label + p { margin-top: 4px; }
+.card > :last-child, .card > details:last-child > :last-child, .day-head > :last-child { margin-bottom: 0; }
+.card > .button, .card > button.small { margin-top: 12px; }
+.card > h2 + .button { margin-top: 0; }
+.card > .button + ul { margin-top: 4px; }
+/* 할 일 상자나 역 번호 바로 아래에 다음 것이 붙던 것 */
+.todo + .notes, .todo + .guide, .todo + ul { margin-top: 10px; }
+.stations:not(.compact), .signs { margin-bottom: 14px; }
+.stations + .signs { margin-top: -4px; }
+/* 짧은 버튼 글자는 두 줄로 나누지 않는다 */
+.location-bar button.small, .wh-buttons button { white-space: nowrap; }
+.wh-buttons button { padding-inline: 6px; }
+@media (max-width: 345px) { .wh-buttons button { font-size: 17px; } }
+/* 날짜 탭: 나흘 여행은 폭 320에서도 잘리지 않고 한 줄에 다 보이게 */
+.day-tabs { gap: 6px; }
+.day-tabs a { flex: 1 0 auto; max-width: 104px; padding: 10px 8px; text-align: center; }
+/* 긴 일본어 이름이 화면을 옆으로 넘기던 것 */
+.map-list a { grid-template-columns: 34px 56px minmax(0, 1fr); }
+.map-list a > span:last-child { overflow-wrap: anywhere; }
+.timeline li a { grid-template-columns: 58px 28px minmax(0, 1fr); }
+.row { grid-template-columns: 52px minmax(0, 1fr); }
+/* 다가오는 예약: D-4와 D-13의 폭이 달라 글 시작이 어긋나던 것 */
+.booking-left { min-width: 58px; box-sizing: border-box; padding-inline: 4px; }
+/* 다섯 글자 역 이름이 한 글자만 넘어가던 것 */
+.ticket-end .ticket-ko.mid { font-size: 17px; letter-spacing: -0.04em; white-space: nowrap; }
+@media (max-width: 345px) { .ticket-end .ticket-ko.mid { font-size: 15px; } }
+/* 걷기 카드의 파란 테두리가 다른 카드보다 2px씩 튀어나오던 것 */
+.walk-card, .walk-notice { outline-offset: -2px; }
+/* 걷는 중의 홈: 글이 시작하는 줄을 맞춘다 */
+.wh-top { margin-inline: 4px; }
+.walk-home > .walk-sun { margin: 0 4px 10px; }
+/* 10km 이상이면 숫자가 한 자리 늘어 도착 예상 시각이 화면 밖으로 밀리던 것 */
+.wh-dist.long { font-size: clamp(42px, 13.6vw, 62px); }
+.wh-dist.long span { font-size: 22px; }
+@media (max-width: 345px) { .wh-eta b { font-size: 19px; } }
+.card > p + button.small { margin-top: 0; }
+.card > button.small + h3 { margin-top: 12px; }
+/* 접어 둔 줄("자세히" 같은 것)을 장갑 낀 손으로도 누르기 쉽게. 보이는 간격은 거의 그대로 */
+summary, .booking-more { padding-block: 9px; margin-block: -5px; }
+.nowrap { white-space: nowrap; }

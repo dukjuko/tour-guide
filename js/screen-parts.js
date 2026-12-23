@@ -33,6 +33,9 @@ export const dayLabel = (day) => `${day.number}일차 · ${shortDate(day.date)} 
 
 export const stepTime = (step) => step.time ?? '시각 미정';
 
+/** 제목의 화살표가 줄 끝에 홀로 남지 않고 다음 이름과 함께 넘어가게 한다: "우에노" / "→ 아사쿠사" */
+export const arrowText = (text) => text.replaceAll('→ ', '→\u00a0');
+
 export const allSteps = (trip) => trip.days.flatMap((d) => d.steps);
 
 // 현재 위치에서 그곳까지 구글맵 길찾기 (Google Maps URLs, 키 불필요). 출발지를 비우면 구글맵이 현재 위치를 쓴다.

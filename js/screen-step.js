@@ -1,7 +1,7 @@
 // 단계 상세 화면.
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
-import { dayLabel, stepTime, allSteps, directionsTo, mapSearchUrl, mapPlaceUrl, streetViewUrl, kindKey, modeKey, kindText, todoBox, stationRow, signRow } from './screen-parts.js';
+import { dayLabel, stepTime, allSteps, directionsTo, mapSearchUrl, mapPlaceUrl, streetViewUrl, kindKey, modeKey, kindText, todoBox, stationRow, signRow, arrowText } from './screen-parts.js';
 import { stepWalkBox } from './screen-walk.js';
 import { homeScreen } from './screen-home.js';
 import { withTelLinks, GUIDE_PHONE } from './screen-info.js';
@@ -59,7 +59,7 @@ export function stepScreen(ctx, stepId) {
     el('a', { class: 'back', href: `#timeline/${day.number}` }, dayLabel(day)),
     el('section', { class: 'step-head', 'data-test': 'step', 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step) },
       el('div', { class: 'step-time' }, `${stepTime(step)} · ${kindText(step)}`),
-      el('h2', {}, step.title),
+      el('h2', {}, arrowText(step.title)),
       step.timing && !step.timing.exact ? el('div', { class: 'muted' }, `시각: ${step.timing.text}`) : null,
       step.fixed ? el('div', { class: 'tag' }, `고정: ${step.fixed.reason || '시간을 맞춰야 해요'}`) : null,
       step.deadlines.map((d) => el('div', { class: 'tag' }, `마감 ${d.time} (${d.label})`)),

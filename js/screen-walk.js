@@ -1,6 +1,7 @@
 // 걷기 여행 화면 조각 (2026-12-16 덕주 결정): 홈의 걷기 카드, 단계 상세의 도착 한계, 설정의 걷기 여행 칸.
 // app.js가 걷기 여행 파일(머리말 "모드: 걷기")일 때만 ctx.walk를 채운다. 일반 여행 파일에서는 ctx.walk가 null이라 여기 함수는 모두 null을 돌려준다.
 import { el } from './dom.js';
+import { arrowText } from './screen-parts.js';
 import { localParts, formatMinutes } from './progress.js';
 import { MAX_ACCURACY_M, MIN_SPEED_BASIS, ARRIVED_M } from './walk.js';
 
@@ -50,7 +51,7 @@ function limitBlock(info, tz) {
   if (!l) return el('div', { class: 'muted', 'data-test': 'walk-limit' }, '남은 도착 한계가 없어요.');
   const st = STATUS[l.status];
   return el('div', { class: `walk-limit ${st.cls}`, 'data-test': 'walk-limit', 'data-status': l.status },
-    el('div', { class: 'walk-limit-head' }, `${l.time}까지 ${l.step.title}`),
+    el('div', { class: 'walk-limit-head' }, `${l.time}까지 ${arrowText(l.step.title)}`),
     el('div', { class: 'muted' }, l.label),
     el('div', { class: 'walk-status' }, st.text(l, info)),
     // 위치 기록이 없으면 출발점에서 계산한 값이라는 것을 결과 바로 아래에 적는다 (자세히를 펼치지 않아도 보이게)

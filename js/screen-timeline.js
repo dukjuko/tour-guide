@@ -1,7 +1,7 @@
 // 일정(타임라인) 화면: 날짜별 단계 목록과 오늘 일정 안내 멈춤 버튼.
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
-import { dayLabel, kindKey, modeKey, kindText, stationRow } from './screen-parts.js';
+import { dayLabel, kindKey, modeKey, kindText, stationRow, arrowText } from './screen-parts.js';
 import { homeScreen } from './screen-home.js';
 import { isWalkTrip } from './walk.js';
 
@@ -17,7 +17,7 @@ export function timelineScreen(ctx, dayNumber) {
       el('a', { href: `#timeline/${d.number}`, class: d === day ? 'active' : null }, `${d.number}일차`))),
     el('section', { class: 'day-head' },
       el('div', { class: 'muted' }, dayLabel(day)),
-      el('h2', {}, day.title),
+      el('h2', {}, arrowText(day.title)),
       day.summary ? el('p', {}, day.summary) : null,
       day.options.length ? el('ul', { class: 'notes' }, day.options.map((o) => el('li', {}, `선택안 (${o.label}): ${o.text}`))) : null,
       day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null),
@@ -26,7 +26,7 @@ export function timelineScreen(ctx, dayNumber) {
       el('li', { 'data-step': s.id, 'data-kind': kindKey(s.kind), 'data-mode': modeKey(s), class: [isPast(i) ? 'past' : '', i === currentIndex ? 'current' : ''].join(' ').trim() || null },
         el('a', { href: `#step/${s.id}` },
           s.time ? el('span', { class: 'step-time' }, s.time) : el('span', { class: 'step-time none' }, '미정'),
-          el('span', { class: 'step-title' }, s.title),
+          el('span', { class: 'step-title' }, arrowText(s.title)),
           el('span', { class: 'muted kind', 'data-test': 'kind' }, kindText(s)),
           stepMarks(s),
           stationRow(s, { names: false }))))),

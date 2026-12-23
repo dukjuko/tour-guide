@@ -3,7 +3,7 @@
 import { el } from './dom.js';
 import { distanceMeters } from './geo.js';
 import { mapElement, showAll, showFocus } from './map.js';
-import { stepTime, directionsTo } from './screen-parts.js';
+import { stepTime, directionsTo, arrowText } from './screen-parts.js';
 import { homeScreen } from './screen-home.js';
 import { walkMapTrack } from './walk-app.js';
 
@@ -67,7 +67,7 @@ export function mapScreen(ctx, dayNumber, stepId = null) {
       el('button', { type: 'button', class: 'small', 'data-test': 'map-all', onclick: showAll }, '하루 전체 보기')) : null,
     listed.length ? el('ol', { class: 'map-list', 'data-test': 'map-list' }, listed.map((s) =>
       el('li', { class: [s === current ? 'current' : null, s === selected ? 'selected' : null].filter(Boolean).join(' ') || null },
-        el('a', { href: `#step/${s.id}` }, el('span', { class: 'num' }, String(order(s))), el('span', { class: 'step-time' }, stepTime(s)), el('span', {}, s.title))))) : null,
+        el('a', { href: `#step/${s.id}` }, el('span', { class: 'num' }, String(order(s))), el('span', { class: 'step-time' }, stepTime(s)), el('span', {}, arrowText(s.title)))))) : null,
     el('p', { class: 'muted small' }, points.length
       ? '번호 점: 그날 단계 순서(흰 테두리: 지금 단계), 회색 점: 함께 보는 곳, 초록 점: 내 위치. 점을 누르면 이름, 상세, 길찾기. 화살표 점선은 순서만 보여주는 직선이라 실제 길이 아니에요 (지나온 길은 흐리게).'
       : '이날 단계에는 좌표가 없어요.'),
