@@ -113,12 +113,16 @@ async function call(link, params, fetchFn) {
   }
 }
 
-/** 여행 목록. {trips} 또는 {error: 'key'|'network'|'server'|'file'|'setup'|'drive', message} */
+// 가민 시계에만 넣는 GPX ("가민"으로 시작하는 이름). 앱은 없는 파일로 본다: 받지 않고, 개수에도 안내에도 넣지 않는다.
+// 맥에서 올린 이름은 한글이 풀려 있을 수 있어 NFC로 맞춘 뒤 본다.
+const forWatchOnly = (name) => String(name).normalize('NFC').trim().startsWith('가민');
+
+/** 여행 목록 (가민용 GPX는 뺀다). {trips} 또는 {error: 'key'|'network'|'server'|'file'|'setup'|'drive', message} */
 export async function fetchTrips(link, fetchFn = fetch) {
   const r = await call(link, {}, fetchFn);
   if (r.error) return r;
   if (!Array.isArray(r.trips)) return { error: 'server' };
-  return { trips: r.trips };
+  return { trips: r.trips.map((t) => (Array.isArray(t?.gpx) ? { ...t, gpx: t.gpx.filter((g) => !forWatchOnly(g?.name)) } : t)) };
 }
 
 /** 파일 하나의 글. {name, updated, text} 또는 {error} */

@@ -1,7 +1,7 @@
 // 드라이브 받아 오기: 언제 여행 목록을 다시 확인하는지 (js/remote.js checkDue)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkDue, newerTrip, gpxStamp, CHECK_EVERY_MS, OPEN_CHECK_MS } from '../js/remote.js';
+import { checkDue, newerTrip, gpxStamp, fetchTrips, relatedGpx, CHECK_EVERY_MS, OPEN_CHECK_MS } from '../js/remote.js';
 
 const link = { url: 'https://script.google.com/macros/s/x/exec', key: 'k' };
 const at = Date.parse('2026-12-18T09:00:00Z');
@@ -37,4 +37,16 @@ test('newerTrip: 받지 못한 GPX가 있으면 다시 받을 수 있다 (2026-1
   assert.equal(newerTrip(follow(gpxStamp(trip, names))), null); // 모두 받음
   assert.equal(newerTrip(follow({ a: '1' }))?.why, 'gpx'); // b를 받지 못함
   assert.equal(newerTrip(follow({ a: '1', b: '0' }))?.why, 'gpx'); // b가 바뀜
+});
+
+test('fetchTrips: "가민"으로 시작하는 GPX는 없는 파일로 본다', async () => {
+  const g = (name) => ({ id: name, name, updated: '1' });
+  const trips = [
+    { id: 'F/산', title: '산', file: { id: 'm' }, gpx: [g('day-one-기본.gpx'), g('day-one-선택.gpx'), g('가민 D1.gpx'), g('가민-D2.gpx'), g('가민 D3 기본.gpx'.normalize('NFD')), g('산길-가민.gpx')] },
+    { id: 'F/바다', title: '바다', file: { id: 'n' } }, // GPX 목록이 없어도 그대로
+  ];
+  const r = await fetchTrips(link, async () => ({ json: async () => ({ ok: true, trips }) }));
+  assert.deepEqual(r.trips[0].gpx.map((x) => x.name), ['day-one-기본.gpx', 'day-one-선택.gpx', '산길-가민.gpx']);
+  assert.deepEqual(r.trips[1], trips[1]);
+  assert.equal(relatedGpx(r.trips[0], ['day-one-기본.gpx']).length, 1); // 받을 GPX는 그대로
 });
