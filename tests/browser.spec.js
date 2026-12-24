@@ -101,6 +101,7 @@ test('여행 전과 여행 끝', async () => {
   const link = page.locator('[data-test=booking] [data-test=url]').first();
   assert.equal(await link.innerText(), 'example.com'); // 바깥 링크 표시는 CSS 그림 (2026-12-16)
   assert.equal(await link.getAttribute('href'), 'https://www.example.com/ticket/');
+  assert.ok((await link.boundingBox()).height >= 48, '예약 주소의 누르는 높이');
   // 안내를 누르면 정보 탭의 예약 일정으로 바로 간다 (2026-12-24)
   await page.locator('.booking-more').click();
   await page.waitForSelector('[data-test=all-bookings]');
@@ -502,7 +503,8 @@ test('정보: 공통 정보와 숙소로 돌아가기, 단계 상세의 여기�
   await page.locator('[data-test=lodging]').waitFor();
   assert.match(await page.locator('[data-test=go-lodging]').getAttribute('href'), /destination=35\.714019%2C139\.773929&travelmode=transit$/);
   const body = await text(page, 'main');
-  assert.match(body, /비상 연락처[\s\S]*경찰 110/);
+  assert.match(body, /비상 연락처[\s\S]*경찰\s*110/);
+  for (const h of await page.locator('[data-test=tel]').evaluateAll((as) => as.slice(0, 2).map((a) => a.getBoundingClientRect().height))) assert.ok(h >= 48, `전화 칸 높이 ${h}`);
   assert.deepEqual(await page.locator('[data-test=tel]').evaluateAll((as) => as.map((a) => a.getAttribute('href'))).then((h) => h.slice(0, 2)), ['tel:110', 'tel:119']); // 누르면 전화
   assert.doesNotMatch(body, /좌표:/); // 숙소 좌표 줄은 길찾기 버튼으로 대신한다
   await page.goto(`${base}#step/1-1`); // 길찾기 줄이 없는 단계
@@ -860,6 +862,15 @@ test('걷기 여행의 홈과 일정은 승차권 디자인으로 바뀌지 않�
   assert.equal(await page.locator('.trip-card, .day-progress, .day-head.slim, [data-test=day-notes]').count(), 0);
   await page.evaluate(() => { location.hash = '#timeline'; });
   assert.equal(await page.locator('.plan-head').count(), 0); // 걷기 여행의 날짜 탭은 위에 붙지 않는다
+  // 단계가 많은 날에도 지금 단계가 첫 화면에 보이게 연다 (2026-12-25)
+  await page.setViewportSize({ width: 412, height: 480 });
+  const many = STUB_TRIP + Array.from({ length: 9 }, (_, i) => `\n## 09:${i + 15} 견본 단계 ${i + 1}\n\n- 종류: 체류\n- 시각: 정확\n- 장소: 견본 ${i + 1}\n`).join('');
+  await page.goto(`${base}#settings`);
+  await page.setInputFiles('input[type=file]:not([data-test])', { name: 'w2.md', mimeType: 'text/markdown', buffer: Buffer.from(many) });
+  await page.locator('[data-test=saved]').waitFor();
+  await page.evaluate(() => { location.hash = '#timeline'; });
+  const now = await page.locator('[data-test=timeline] li.current').boundingBox();
+  assert.ok(await page.evaluate(() => scrollY) > 0 && now.y >= 0 && now.y < 380, `지금 단계 위치 ${now.y}`);
   await page.context().close();
 });
 

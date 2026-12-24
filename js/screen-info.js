@@ -28,6 +28,34 @@ export function withTelLinks(text, pattern = PHONE) {
   return parts.filter((p) => p !== '');
 }
 
+// 비상 연락처 한 줄을 번호마다 크게 누르는 칸으로 나눈다 (2026-12-25: 번호의 누르는 높이가 21px이라 급할 때 누르기 어려웠다).
+// "경찰 110, 화재·구급차 119" → "경찰" 110 / "화재·구급차" 119. 번호 바로 뒤의 괄호는 그 번호의 설명으로 붙인다. 번호가 없으면 null
+export function telEntries(text) {
+  const found = [...text.matchAll(PHONE)];
+  if (!found.length) return null;
+  const tidy = (t) => t.replace(/^[\s,·]+|[\s,·:]+$/g, '');
+  const entries = [];
+  let last = 0;
+  for (const m of found) {
+    const end = m.index + m[0].length;
+    const note = text.slice(end).match(/^\s*\([^()]*\)/)?.[0] ?? '';
+    const name = tidy(text.slice(last, m.index));
+    entries.push({ label: name ? `${name} ${note.trim()}`.trim() : note.trim().slice(1, -1), number: m[0] });
+    last = end + note.length;
+  }
+  return { entries, rest: tidy(text.slice(last)) };
+}
+
+function telItem(text) {
+  const tel = telEntries(text);
+  if (!tel) return null;
+  return [
+    tel.entries.map((t) => el('a', { class: 'tel-row', href: `tel:${t.number.replace(/-/g, '')}`, 'data-test': 'tel' },
+      t.label ? el('span', { class: 'tel-label' }, t.label) : null, ' ', el('span', { class: 'tel-number' }, t.number))),
+    tel.rest ? el('span', {}, withUrlLinks(tel.rest)) : null,
+  ];
+}
+
 export function infoScreen(ctx) {
   if (!ctx.trip) return homeScreen(ctx);
   const { trip, pos } = ctx;
@@ -48,12 +76,13 @@ export function infoScreen(ctx) {
         el('ul', { class: 'booking-list' }, trip.bookings.map((b) => bookingItem(b, ctx.local))));
     }
     const lodgingPart = part.title === '숙소';
+    const contacts = part.title === '비상 연락처';
     const items = part.items.filter((it) => !(lodgingPart && it.text.startsWith('좌표')));
     return el('section', { class: 'card', 'data-test': lodgingPart ? 'lodging' : null },
       el('h2', {}, part.title),
       lodgingPart && lodging
         ? el('a', { class: 'button', href: `${directionsTo(lodging)}&travelmode=transit`, target: '_blank', rel: 'noopener', 'data-test': 'go-lodging' }, '숙소로 돌아가기 (현재 위치에서)') : null,
-      items.length ? el('ul', {}, items.map((it) => el('li', {}, withUrlLinks(withTelLinks(it.text, part.title === '비상 연락처' ? PHONE : GUIDE_PHONE)),
+      items.length ? el('ul', { class: contacts ? 'contacts' : null }, items.map((it) => el('li', {}, (contacts ? telItem(it.text) : null) ?? withUrlLinks(withTelLinks(it.text, GUIDE_PHONE)),
         it.sub.length ? el('ul', {}, it.sub.map((t) => el('li', {}, withUrlLinks(withTelLinks(t, GUIDE_PHONE))))) : null))) : null);
   })];
 }

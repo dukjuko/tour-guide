@@ -276,8 +276,8 @@ window.addEventListener('hashchange', () => {
   scrollToStart();
 });
 
-// 화면을 열 때의 위치. 일반 여행의 일정 탭은 지금 단계부터 보이게 연다 (2026-12-22 덕주 결정, 시안 C).
-// 단계 상세에서 돌아오면 보던 단계로 돌아간다. 그 밖의 화면과 걷기 여행은 맨 위부터.
+// 화면을 열 때의 위치. 일정 탭은 지금 단계부터 보이게 연다 (2026-12-22 덕주 결정, 시안 C. 걷기 여행도 2026-12-25부터:
+// 단계가 많은 날은 지금 단계가 첫 화면에 없었다). 단계 상세에서 돌아오면 보던 단계로 돌아간다. 그 밖의 화면은 맨 위부터.
 let lastStep = null; // 바로 앞에 본 단계 상세의 단계
 function scrollToStart() {
   const route = parseRoute();
@@ -288,7 +288,7 @@ function scrollToStart() {
     const card = document.querySelector('[data-test=all-bookings]');
     if (card) { card.scrollIntoView(); return; }
   }
-  if (route.name === 'timeline' && state.saved?.trip && !isWalkTrip(state.saved.trip)) {
+  if (route.name === 'timeline' && state.saved?.trip) {
     const rows = [...document.querySelectorAll('.timeline li')];
     target = rows.find((li) => back && li.dataset.step === back) ?? rows.find((li) => li.classList.contains('current')) ?? null;
   }

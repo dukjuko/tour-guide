@@ -26,8 +26,9 @@ export function timelineScreen(ctx, dayNumber) {
         el('a', { href: `#step/${s.id}` },
           s.time ? el('span', { class: 'step-time' }, s.time) : el('span', { class: 'step-time none' }, '미정'),
           el('span', { class: 'step-title' }, arrowText(s.title)),
-          el('span', { class: 'muted kind', 'data-test': 'kind' }, kindText(s)),
-          stepMarks(s),
+          el('span', { class: 'step-sub' }, // 종류와 표시를 한 줄에 (2026-12-25, 표시마다 줄이 늘어 목록이 길었다)
+            el('span', { class: 'muted kind', 'data-test': 'kind' }, kindText(s)),
+            stepMarks(s)),
           stationRow(s, { names: false }))))),
   ];
 }

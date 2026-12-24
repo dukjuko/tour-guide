@@ -190,15 +190,17 @@ a[href^="tel:"] { white-space: nowrap; }
 
 /* 일정: 하루를 점과 선으로 이어진 길처럼 */
 .timeline li { position: relative; }
-.timeline li a { grid-template-columns: 58px 28px 1fr; border-top: 0; padding: 12px 8px; }
+.timeline li a { grid-template-columns: 58px 28px 1fr; border-top: 0; padding: 10px 8px; }
 .timeline li a .step-time { grid-column: 1; grid-row: 1; }
 .timeline li a .step-title { grid-column: 3; grid-row: 1; font-weight: 600; }
-.timeline li a .kind, .timeline li a .marks { grid-column: 3; }
+/* 종류와 표시(고정·마감·할 일)는 한 줄에. 자리가 모자라면 표시만 다음 줄로 */
+.timeline .step-sub { grid-column: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.timeline .marks { margin-top: 0; }
 .timeline li::before { content: ''; position: absolute; left: 87px; top: 0; bottom: 0; width: 2px; background: var(--line); }
 .timeline li:first-child::before { top: 24px; }
 .timeline li:last-child::before { bottom: calc(100% - 24px); }
-.timeline li::after { content: ''; position: absolute; left: 76px; top: 13px; width: 24px; height: 24px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px var(--k, var(--muted)); }
-.timeline li[data-kind] a::after { content: ''; position: absolute; left: 81px; top: 18px; width: 14px; height: 14px; background: var(--k); -webkit-mask: var(--ki) center / contain no-repeat; mask: var(--ki) center / contain no-repeat; z-index: 1; }
+.timeline li::after { content: ''; position: absolute; left: 76px; top: 11px; width: 24px; height: 24px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px var(--k, var(--muted)); }
+.timeline li[data-kind] a::after { content: ''; position: absolute; left: 81px; top: 16px; width: 14px; height: 14px; background: var(--k); -webkit-mask: var(--ki) center / contain no-repeat; mask: var(--ki) center / contain no-repeat; z-index: 1; }
 .timeline .kind { color: var(--k, var(--muted)); }
 .timeline li.current a { background: var(--current); border-radius: 14px; }
 
@@ -706,3 +708,14 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .stamp-links a, .stamp-links button { min-height: 44px; padding: 10px 0; border: 0; background: none; color: #a3221f; font: inherit; font-weight: 700; text-align: left; text-decoration: underline; }
 .stamp-all { display: grid; place-items: center; margin-top: 18px; }
 .stamp-all img { transform: rotate(-9deg); }
+
+/* 비상 연락처: 번호마다 칸 전체를 누른다. 이름 아래 번호를 크게 (2026-12-25) */
+.card .contacts { list-style: none; padding-left: 0; }
+.contacts > li + li { margin-top: 8px; }
+.tel-row { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: 7px 14px; border-radius: var(--r-inner); background: var(--current); text-decoration: none; }
+.tel-row + .tel-row, .tel-row + span { margin-top: 8px; }
+.tel-label { color: var(--text); font-size: 16px; font-weight: 400; line-height: 1.4; white-space: normal; }
+.tel-number { font-size: 20px; line-height: 1.4; }
+.tel-row:active { filter: brightness(1.2); }
+/* 예약 주소: 글자는 그대로 두고 누르는 범위만 48px로 (2026-12-25) */
+.booking-list a.ext-link { display: inline-flex; align-items: center; min-height: 48px; margin-block: -10px; }
