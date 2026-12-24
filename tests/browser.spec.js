@@ -763,6 +763,10 @@ test('저장 공간이 가득 차도 안내 멈춤이 되고, 잘못된 주소�
   await page.locator('[data-test=pause]').click();
   await page.locator('[data-test=resume]').click();
   await page.locator('[data-test=pause]').waitFor();
+  // 연결 주소로 처음 여는 앱도 멈추지 않고 까닭을 보여준다 (2026-12-25)
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await page.goto(`${base}?full#link=${STUB_LINK}`);
+  await page.locator('[data-test=remote-message]', { hasText: '저장 공간이 모자라 연결을 저장하지 못했어요' }).waitFor();
   assert.deepEqual(errors, []);
   await page.context().close();
 });
@@ -818,7 +822,7 @@ test('도착한 단계에는 길찾기를 보이지 않는다', async () => {
   await page.context().close();
 });
 
-test('날짜 메모는 첫 단계까지 맨 위에, 그 뒤에는 카드 아래에 있다', async () => {
+test('날짜 메모는 첫 단계까지 맨 위에, 그 뒤에는 카드 아래에 있다. 걷기 여행은 첫 단계부터 카드 아래에 있다', async () => {
   const page = await openAt('2030-01-01T09:30');
   await loadSample(page);
   const place = async () => page.evaluate(() => { const n = document.querySelector('.notes'); return n && Boolean(n.compareDocumentPosition(document.querySelector('[data-test=current]')) & Node.DOCUMENT_POSITION_FOLLOWING); });
@@ -827,6 +831,13 @@ test('날짜 메모는 첫 단계까지 맨 위에, 그 뒤에는 카드 아래�
   assert.equal(await place(), true);
   await page.clock.setFixedTime(new Date('2030-01-01T10:05+09:00'));
   await page.goto(`${base}?later#home`);
+  assert.equal(await place(), false);
+  await page.clock.setFixedTime(new Date('2030-01-01T09:30+09:00'));
+  await page.goto(`${base}#settings`);
+  await page.setInputFiles('input[type=file]:not([data-test])', { name: 'w.md', mimeType: 'text/markdown', buffer: Buffer.from(STUB_TRIP.replace('- 걷는 속도', '- 시험 메모\n- 걷는 속도')) });
+  await page.locator('[data-test=saved]', { hasText: '시험 산행' }).waitFor();
+  await page.evaluate(() => { location.hash = '#home'; });
+  await page.locator('[data-test=day-notes]', { hasText: '시험 메모' }).waitFor();
   assert.equal(await place(), false);
   await page.context().close();
 });

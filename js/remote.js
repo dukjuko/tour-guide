@@ -51,8 +51,21 @@ function read(key) {
 }
 
 export const loadLink = () => read(LINK_KEY);
+/** 연결을 저장한다. 저장 공간이 모자라면 받아 둔 글을 지우고 다시 해 본다. 돌려줌: 저장했는지 */
 export function saveLink(link) {
-  localStorage.setItem(LINK_KEY, JSON.stringify({ url: link.url, key: link.key, savedAt: new Date().toISOString() }));
+  const text = JSON.stringify({ url: link.url, key: link.key, savedAt: new Date().toISOString() });
+  try {
+    localStorage.setItem(LINK_KEY, text);
+    return true;
+  } catch {
+    try {
+      localStorage.removeItem(COPIES_KEY);
+      localStorage.setItem(LINK_KEY, text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 }
 /** 연결을 지운다. 이미 불러온 진행용 파일과 GPX는 그대로 남는다 (받아 둔 다른 여행의 진행용 파일 글은 지운다). */
 export function forgetLink() {

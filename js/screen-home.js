@@ -198,7 +198,8 @@ export function homeScreen(ctx) {
   const { judgement, nextArrived } = ctx.judged;
   const notes = day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null;
   // 일반 여행: 날짜 메모는 첫 단계까지만 맨 위에 둔다. 그 뒤에는 긴 메모가 지금 할 일을 화면 밖으로 밀지 않게 카드 아래로 (2026-12-22)
-  const notesBelow = Boolean(notes) && !isWalkTrip(trip) && !ctx.time.paused && Boolean(current) && current !== day.steps[0];
+  // 걷기 여행은 첫 단계부터 카드 아래로 (2026-12-25: 걷기 카드까지 위에 있어 메모가 "지금"을 첫 화면 밖으로 밀었다)
+  const notesBelow = Boolean(notes) && !ctx.time.paused && Boolean(current) && (isWalkTrip(trip) || current !== day.steps[0]);
   const head = el('section', { class: `day-head${isWalkTrip(trip) ? '' : ' slim'}` },
     el('div', { class: 'muted' }, dayLabel(day)),
     el('h2', {}, arrowText(day.title)),

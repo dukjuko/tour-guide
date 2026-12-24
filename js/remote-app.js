@@ -191,7 +191,7 @@ export function remoteController(deps) {
     ui,
     check,
     pick,
-    /** 연결 글을 저장하고 여행 목록을 받는다. 틀린 글이면 false */
+    /** 연결 글을 저장하고 여행 목록을 받는다. 틀린 글이거나 저장하지 못하면 false */
     connect(text) {
       const link = typeof text === 'string' ? parseLink(text) : text;
       if (!link) {
@@ -199,9 +199,14 @@ export function remoteController(deps) {
         deps.render();
         return false;
       }
+      // 전에는 여기서 멈춰, 연결 주소로 연 앱이 "불러오는 중…"에 머물렀다 (2026-12-25)
+      if (!saveLink(link)) {
+        setMessage('폰 저장 공간이 모자라 연결을 저장하지 못했어요. 폰 저장 공간을 비운 뒤 연결 주소나 QR로 다시 연결해 주세요.', 'warn');
+        deps.render();
+        return false;
+      }
       session += 1;
       idle(); // 앞 연결로 받던 것이 있어도 새 연결의 목록을 바로 받는다
-      saveLink(link);
       saveRemote({ trips: null, checkedAt: null, error: null, errorMessage: null, lost: null, follow: null });
       setMessage('연결했어요. 아래 여행 목록에서 받을 여행을 고르세요.');
       check();
