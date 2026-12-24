@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MEAL_PICTURES } from '../js/trip-format.js';
-import { drawnNames } from '../js/meal-pictures.js';
+import { drawnNames, mealPicture } from '../js/meal-pictures.js';
 import { mealDays, mealStates, ratingOf, setRating } from '../js/meals.js';
 
 const s = (title, kind = '식사', more = {}) => ({ title, kind, time: null, meal: null, snacks: [], ...more });
@@ -16,6 +16,14 @@ const trip = { days: [
 const days = mealDays(trip);
 
 test('형식이 아는 그림 이름과 그려 둔 그림이 같다', () => assert.deepEqual(drawnNames, MEAL_PICTURES));
+
+test('음식 그림: 이름마다 다르고 빈 값이 섞이지 않으며, 모르는 이름은 기본 그림이다 (2026-12-24)', () => {
+  const all = drawnNames.map((n) => decodeURIComponent(mealPicture(n)));
+  assert.equal(new Set(all).size, drawnNames.length);
+  for (const svg of all) assert.doesNotMatch(svg, /NaN|undefined|<filter|<animate|href=/); // 번짐 효과·움직임·바깥 그림은 쓰지 않는다
+  assert.equal(mealPicture('없는 그림', '과자'), mealPicture('과자'));
+  assert.equal(mealPicture('constructor'), mealPicture('백반'));
+});
 
 test('끼니를 모은다: 식단 줄이 없으면 제목에서, 끼니도 간식도 없는 날은 뺀다', () => {
   assert.deepEqual(days.map((d) => d.meals.map((m) => [m.slot, m.name, m.place, m.key])), [

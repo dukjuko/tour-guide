@@ -29,7 +29,7 @@ function mealTicket(ctx, m, state) {
   const rate = (n) => { setRating(tripName, m.key, n, inspecting); openKey = null; ctx.actions.redraw(); };
   return el('article', { class: ['meal-ticket', state, open ? 'open' : null].filter(Boolean).join(' '), 'data-test': 'meal', 'data-step': m.step.id },
     el('a', { class: 'meal-main', href: `#step/${m.step.id}` },
-      picture(m.picture, 46, '백반'),
+      picture(m.picture, 58, '백반'),
       el('div', { class: 'meal-text' },
         el('div', { class: 'meal-when' }, [when, mark].filter(Boolean).join(' · ')),
         el('div', { class: 'meal-name' }, arrowText(m.name)),
@@ -60,7 +60,7 @@ export function mealsScreen(ctx) {
       el('h2', {}, `${day.number}일차 `, el('span', {}, `${shortDate(day.date)} (${day.weekday})`)),
       meals.map((m) => mealTicket(ctx, m, states.get(m))),
       snacks.length ? el('div', { class: 'meal-snacks' }, snacks.map((s) =>
-        el('a', { class: 'meal-snack', href: `#step/${s.step.id}`, 'data-test': 'snack' }, picture(s.picture, 32, '과자'),
+        el('a', { class: 'meal-snack', href: `#step/${s.step.id}`, 'data-test': 'snack' }, picture(s.picture, 42, '과자'),
           el('div', {}, el('div', { class: 'meal-when' }, '간식'), el('div', { class: 'snack-name' }, s.name))))) : null)),
   ];
 }
