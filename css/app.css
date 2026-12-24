@@ -641,8 +641,10 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 /* 날짜 탭 끝의 식단표: 색을 달리해 날짜로 착각하지 않게. 날이 많아 탭이 옆으로 넘쳐도 오른쪽 끝에 붙어 있다 */
 .day-tabs.with-meals { gap: 5px; }
 .day-tabs.with-meals a { padding-inline: 3px; white-space: nowrap; }
-.day-tabs a.meal-tab { position: sticky; right: 0; border-color: transparent; border-radius: 10px; background: #f0dcb4; color: #a3221f; font-weight: 700; }
-.day-tabs a.meal-tab.active { background: var(--accent); color: var(--on-accent); }
+/* 시안 C "그릇" (2026-12-24 덕주 결정): 밥그릇 그림 아래에 글자. 높이는 날짜 탭과 같고, 고른 때에도 모서리는 똑같이 둥글다 */
+.day-tabs a.meal-tab { position: sticky; right: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-block: 3px 4px; border: 0; border-radius: 16px; background: linear-gradient(#fbf0d6, #ecd3a2); color: #a3221f; font-size: 15px; font-weight: 800; line-height: 18px; }
+.day-tabs a.meal-tab::before { content: ''; width: 30px; height: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 24'%3E%3Cpath d='M10 1.500q-1.800 2 0 3.600t0 3M15 1q-1.800 2 0 3.600t0 3.200' fill='none' stroke='%23b98a55' stroke-width='1.700' stroke-linecap='round'/%3E%3Cpath d='M17.500 9.500L27.500 1.500M20 10L29 4' stroke='%237a4a22' stroke-width='1.600' stroke-linecap='round'/%3E%3Cpath d='M4 11.500Q8 7.500 15 7.700T26 11.500Z' fill='%23fff8ea'/%3E%3Cpath d='M2.500 11H27.500Q27 19 20 21.500V23H10V21.500Q3 19 2.500 11Z' fill='%23b3302b'/%3E%3Cpath d='M2.500 11H27.500L27.200 13.600H2.800Z' fill='%23d9584a'/%3E%3Cpath d='M7 17l2-1.800 2 1.800 2-1.800 2 1.800 2-1.800 2 1.800 2-1.800 2 1.800' fill='none' stroke='%23f7e2bd' stroke-width='1.200' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.day-tabs a.meal-tab.active { background: linear-gradient(#ffc78f, #ffa651); color: #2a1608; }
 @media (max-width: 345px) { .day-tabs.with-meals { gap: 3px; } .day-tabs.with-meals a { padding-inline: 1px; } }
 .meal-day { margin-bottom: 22px; }
 .meal-day h2 { margin: 0 2px 9px; font-size: 20px; color: var(--accent); }
