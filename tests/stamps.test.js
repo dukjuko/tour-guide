@@ -30,6 +30,9 @@ test('상어의 한마디: 파일의 말이 먼저, 없으면 때와 단계에 �
   assert.match(at(3, '21:00').text, /푹 쉬자/);
   assert.match(at(null, '05:00').text, /출발/);
   assert.match(at(1, '11:00', { paused: true }).text, /마음 가는 대로/);
+  const buses = [1, 2].map((n) => s(`3-${n}`, '이동', { modes: ['버스'] })); // 같은 종류가 이어져도 같은 말이 겹치지 않는다
+  const [one, two] = buses.map((current) => sharkSays({ pos: { phase: 'trip', day: { number: 3, steps: buses }, current }, local: { date: '2030-01-03', time: '10:00' } }));
+  assert.notEqual(one.text, two.text);
   const next = steps[0];
   assert.match(sharkSays({ pos: { phase: 'before', next }, local: { date: '2029-12-31', time: '10:00' } }).text, /내일/);
   assert.doesNotMatch(sharkSays({ pos: { phase: 'before', next }, local: { date: '2029-12-01', time: '10:00' } }).text, /내일/);

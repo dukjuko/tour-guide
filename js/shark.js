@@ -1,35 +1,39 @@
 // 상어의 한마디 (2026-12-24 덕주 결정, 시안 B "카드 위로 빼꼼", 일반 여행만): 홈의 지금 카드 위로 상어가 고개를 내밀고 한마디 한다.
 // 진행용 파일의 `한마디` 줄이 먼저이고, 없으면 단계 종류와 탈것에 맞는 말을 고른다. 특정 여행지 이야기는 여기 넣지 않는다.
+// 말투 (2026-12-24 덕주 요청 "더 센스 있게"): 육지에 올라온 상어가 진지하게 던지는 농담. 상어는 아빠의 별명이라 아빠를 남처럼 말하지 않는다.
 import { SHARK_FACES } from './trip-format.js';
 import { daysBetween } from './progress.js';
 
 const LINES = {
-  before: [['가방은 상어가 지킴. 넌 설레기만 해.', '웃음'], ['가서 뭐 먹을지 벌써 고민 중.', '냠냠'], ['여행 언제 가니? 현기증 난다고!', '신남']],
-  eve: [['내일이다! 근데 오늘 잠이 올까?', '졸림']],
-  after: [['벌써 끝? 다음 여행 어디로 갈래?', '신남']],
-  gap: [['오늘은 상어도 휴무.', '졸림']],
-  paused: [['오늘은 마음 가는 대로. 계획은 잠시 안녕.', '신남']],
-  start: [['준비 끝? 곧 출발이야!', '신남']],
-  early: [['이 시간에 일어난 거 실화? 상어는 아직 자는 중.', '졸림']],
-  night: [['오늘 진짜 많이 걸었다. 푹 쉬자.', '졸림']],
-  meal: [['드디어 밥이다. 이거 먹으려고 온 거잖아.', '냠냠'], ['먹기 전에 사진부터. 국룰이지.', '냠냠'], ['상어 배고파서 말이 없음.', '냠냠']],
-  stay: [['여기 사진 각인데? 한 장 가자.', '신남'], ['천천히 봐. 상어 어디 안 가.', '웃음'], ['프사 건질 타이밍.', '신남']],
-  move: [['자, 다음 장소로 이동!', '웃음'], ['두고 온 거 없지? 가자.', '웃음']],
-  '걷기': [['오늘 걸음 수 기대해도 됨.', '웃음'], ['상어는 발이 없어서 응원만 할게.', '웃음']],
-  '전철': [['출발 진행! 오늘 기관사는 상어.', '기관사'], ['졸리면 자. 창밖은 상어가 볼게.', '기관사'], ['이동 시간엔 역시 음악이지.', '신남']],
-  '버스': [['창가 자리 먼저 앉는 사람이 임자.', '웃음'], ['이동 시간엔 역시 음악이지.', '신남']],
-  '배': [['물이다! 여긴 상어 홈그라운드.', '선장'], ['오늘 선장은 나야. 이의 없지?', '선장']],
-  '로프웨이': [['상어가 하늘을 난다. 이게 되네?', '신남']],
-  '케이블카': [['걸어서 안 올라가도 된다니, 최고.', '신남']],
-  '비행기': [['상어 기장입니다. 곧 이륙합니다.', '파일럿']],
+  before: [['상어 벌써 가방 안에 들어가 있음.', '웃음'], ['짐은 상어가 지킴. 넌 설렘만 챙겨.', '웃음'], ['여행 언제 가니? 현기증 난다고!', '신남']],
+  eve: [['내일이다! 상어는 이미 신발 신고 누웠음.', '졸림']],
+  after: [['몸은 집인데 지느러미는 아직 여행 중.', '졸림']],
+  gap: [['오늘은 상어도 휴무. 찾지 마세요.', '졸림']],
+  paused: [['오늘은 마음 가는 대로. 상어는 뒤에서 졸졸.', '신남']],
+  start: [['지느러미 장착 완료. 곧 출발!', '신남']],
+  early: [['알람이 이겼다. 상어가 졌다.', '졸림'], ['눈은 떴는데 지느러미는 아직 취침 중.', '졸림']],
+  night: [['오늘 할 일 끝. 지느러미 접고 푹 쉬자.', '졸림']],
+  meal: [['상어 지금 배고픔. 말 걸면 뭅니다.', '냠냠'], ['사진은 3초 준다. 그다음은 못 참음.', '냠냠'], ['한 입만? 상어한테 그런 말은 없다.', '냠냠'], ['친척만 아니면 다 먹는다.', '냠냠']],
+  stay: [['사진 찍어 줄까? 상어 팔이 좀 짧지만.', '신남'], ['천천히 봐. 상어는 지느러미 말리는 중.', '웃음'], ['방금 표정 좋았는데. 다시 해 봐.', '신남']],
+  move: [['자, 헤엄쳐 가자. 아, 여기 육지지.', '웃음'], ['폰, 지갑, 상어. 다 챙겼지?', '웃음']],
+  '걷기': [['상어는 발이 없는데 왜 다리가 아프지.', '졸림'], ['걸은 만큼 더 먹어도 됨. 상어 공식 인정.', '웃음'], ['걷는 속도는 상어한테 맞춰 줘. 뒤뚱뒤뚱.', '웃음']],
+  '전철': [['출입문 닫습니다. 잠깐, 꼬리 아직 밖인데요.', '기관사'], ['졸리면 기대. 상어 옆구리 은근 푹신함.', '기관사'], ['창밖 보는 척하면서 조는 사람 봤다.', '웃음'], ['내릴 역 말고 먹을 것 생각하는 중.', '냠냠']],
+  '버스': [['창가 자리는 가위바위보. 상어는 보밖에 못 냄.', '웃음'], ['흔들려도 괜찮아. 상어는 파도로 단련됨.', '신남']],
+  '배': [['드디어 홈구장. 길은 상어한테 물어봐.', '선장'], ['육지 것들은 꽉 잡아. 상어가 운전한다.', '선장']],
+  '로프웨이': [['아래 보지 마. 상어도 안 보는 중.', '신남']],
+  '케이블카': [['오르막은 기계가, 감탄은 우리가.', '신남']],
+  '비행기': [['상어 기장입니다. 창문은 열리지 않습니다.', '파일럿']],
 };
 
-// 같은 단계에서는 화면을 다시 그려도 같은 말이 나오게 글자에서 번호를 뽑는다
-const pick = (list, seed) => list[[...seed].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 9973, 7) % list.length];
+const pick = (list, n) => { const [text, face] = list[n % list.length]; return { text, face }; };
+const dayCount = (date) => Math.abs(daysBetween('2020-01-01', date));
 
-/** @returns {{text: string, face: string}} */
+/** 파일에 말이 없는 단계가 쓸 말의 종류 */
+const lineName = (step) => (step.kind === '식사' ? 'meal' : step.kind === '체류' ? 'stay' : LINES[step.modes[0]] ? step.modes[0] : 'move');
+
+/** 같은 단계에서는 다시 그려도 같은 말, 하루 안의 같은 종류 단계끼리는 차례로 다른 말이 나온다. @returns {{text: string, face: string}} */
 export function sharkSays({ pos, local, paused = false }) {
-  const say = (name, seed = local.date) => { const [text, face] = pick(LINES[name], seed); return { text, face }; };
+  const say = (name) => pick(LINES[name], dayCount(local.date));
   if (pos.phase === 'before') return say(pos.next && daysBetween(local.date, pos.next.date) === 1 ? 'eve' : 'before');
   if (pos.phase !== 'trip') return say(pos.phase);
   if (paused) return say('paused');
@@ -37,8 +41,7 @@ export function sharkSays({ pos, local, paused = false }) {
   if (!step) return say('start');
   if (step.sharkLine) return { text: step.sharkLine.text, face: SHARK_FACES.includes(step.sharkLine.face) ? step.sharkLine.face : '웃음' };
   if (local.time >= '20:00' && step === day.steps.at(-1)) return say('night');
-  if (local.time < '06:00') return say('early');
-  if (step.kind === '식사') return say('meal', step.id);
-  if (step.kind === '체류') return say('stay', step.id);
-  return say(LINES[step.modes[0]] ? step.modes[0] : 'move', step.id);
+  if (local.time < '06:00') return pick(LINES.early, day.steps.indexOf(step));
+  const name = lineName(step);
+  return pick(LINES[name], day.number + day.steps.filter((s) => !s.sharkLine && lineName(s) === name).indexOf(step));
 }
