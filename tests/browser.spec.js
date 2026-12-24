@@ -101,6 +101,11 @@ test('여행 전과 여행 끝', async () => {
   const link = page.locator('[data-test=booking] [data-test=url]').first();
   assert.equal(await link.innerText(), 'example.com'); // 바깥 링크 표시는 CSS 그림 (2026-12-16)
   assert.equal(await link.getAttribute('href'), 'https://www.example.com/ticket/');
+  // 안내를 누르면 정보 탭의 예약 일정으로 바로 간다 (2026-12-24)
+  await page.locator('.booking-more').click();
+  await page.waitForSelector('[data-test=all-bookings]');
+  const box = await page.locator('[data-test=all-bookings]').boundingBox();
+  assert.ok(box.y >= 0 && box.y < 400, `예약 일정 위치 ${box.y}`);
   await page.goto(`${base}#info`);
   assert.equal(await page.locator('main [data-test=url], body [data-test=url]').first().getAttribute('href'), 'https://www.example.com/ticket/');
   await page.context().close();

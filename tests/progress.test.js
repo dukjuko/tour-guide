@@ -54,6 +54,15 @@ test('다가오는 예약: 지난 것은 빼고 날짜 순서, 같은 날이면 
     ['2030-01-01 null', '2030-01-02 09:00', '2030-01-02 10:00', '2030-01-02 null']);
 });
 
+test('다가오는 예약: 홈에는 제목과 주소만, 메모가 있으면 알려 준다 (2026-12-24)', async () => {
+  const { bookingBrief } = await import('../js/screen-parts.js');
+  assert.deepEqual(bookingBrief('전망대 예매 (열리자마자) · 예약: https://www.example.com/ticket/'),
+    { title: '전망대 예매 (열리자마자)', urls: ['https://www.example.com/ticket/'], more: false });
+  assert.deepEqual(bookingBrief('전망대 (2일차) · 14일 전부터. 실패하면 다른 곳 · 예약: https://www.example.com/ticket/'),
+    { title: '전망대 (2일차)', urls: ['https://www.example.com/ticket/'], more: true });
+  assert.deepEqual(bookingBrief('숙소 무료 취소 마감'), { title: '숙소 무료 취소 마감', urls: [], more: false });
+});
+
 test('지도 이동 순서 선: "지도에서 보기"로 고른 단계로 들어오는 선 하나만 강조 (2026-12-16)', async () => {
   const { routeSegments } = await import('../js/screen-map.js');
   const day = trip.days[0]; // 우에노 → (이동) 가미나리몬 → (같은 곳 체류) → 점심(좌표 없음) → 스카이트리 → 숙소로(좌표 없음)

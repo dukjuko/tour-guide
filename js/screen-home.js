@@ -3,7 +3,7 @@
 import { el } from './dom.js';
 import { daysBetween, judgeRange, formatMinutes, localParts } from './progress.js';
 import { distanceMeters } from './geo.js';
-import { dayLabel, stepTime, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem, arrowText } from './screen-parts.js';
+import { dayLabel, stepTime, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem, bookingBrief, arrowText } from './screen-parts.js';
 import { walkCard } from './screen-walk.js';
 import { onFoot, walkHome, rescueButton } from './screen-walk-home.js';
 import { tripCard, dayProgress } from './screen-trip-card.js';
@@ -125,14 +125,15 @@ function bookingsCard(trip, local) {
   const undated = trip.bookings.filter((b) => !b.date).length;
   const shown = upcoming.slice(0, BOOKING_LIMIT);
   const rest = upcoming.length - shown.length;
+  const memo = shown.some((b) => bookingBrief(b.text).more);
   return el('section', { class: 'card bookings', 'data-test': 'bookings' },
     el('div', { class: 'card-label' }, '다가오는 예약'),
     shown.length
-      ? el('ul', { class: 'booking-list' }, shown.map((b) => bookingItem(b, local)))
+      ? el('ul', { class: 'booking-list' }, shown.map((b) => bookingItem(b, local, { brief: true })))
       : el('p', { class: 'muted' }, '날짜가 남은 예약이 없어요.'),
-    rest || undated
-      ? el('a', { class: 'muted small booking-more', href: '#info' },
-        [rest ? `나머지 ${rest}개` : null, undated ? `날짜 미정 ${undated}개` : null].filter(Boolean).join(', ') + '는 정보 탭에서 볼 수 있어요.')
+    rest || undated || memo
+      ? el('a', { class: 'muted small booking-more', href: '#info/bookings' },
+        [memo ? '자세한 메모' : null, rest ? `나머지 ${rest}개` : null, undated ? `날짜 미정 ${undated}개` : null].filter(Boolean).join(', ') + '는 정보 탭에서 볼 수 있어요.')
       : null);
 }
 

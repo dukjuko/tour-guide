@@ -22,11 +22,24 @@ export function bookingWhen(b, local) {
   return { left, date: dateTimeLabel(b.date, b.time), state: past ? 'past' : 'upcoming' };
 }
 
-export function bookingItem(b, local) {
+/** 예약 줄을 홈에 보일 만큼으로 줄인다: 첫 " · " 앞이 제목, 주소는 남기고, 나머지 메모가 있으면 more가 참 */
+export function bookingBrief(text) {
+  const [title, ...memo] = text.split(' · ');
+  const rest = memo.join(' · ');
+  const urls = rest.match(URL_RE) ?? [];
+  const left = urls.reduce((t, u) => t.replace(u, ''), rest).replace(/예약:/g, '').replace(/[\s·]/g, '');
+  return { title, urls, more: left !== '' };
+}
+
+/** brief: 홈에서는 날짜·제목·예약 주소만 (2026-12-24 덕주 결정). 메모까지는 정보 탭에서 본다 */
+export function bookingItem(b, local, { brief = false } = {}) {
   const w = bookingWhen(b, local);
+  const short = brief ? bookingBrief(b.text) : null;
   return el('li', { 'data-test': 'booking', class: w.state === 'upcoming' ? null : w.state },
     el('span', { class: 'booking-left' }, w.left),
-    el('div', {}, el('div', { class: 'booking-date' }, w.date), el('div', {}, withUrlLinks(b.text))));
+    el('div', {}, el('div', { class: 'booking-date' }, w.date),
+      el('div', {}, withUrlLinks(short ? short.title : b.text)),
+      short?.urls.length ? el('div', { class: 'booking-link' }, '예약: ', withUrlLinks(short.urls.join(', '))) : null));
 }
 
 export const dayLabel = (day) => `${day.number}일차 · ${shortDate(day.date)} (${day.weekday})`;

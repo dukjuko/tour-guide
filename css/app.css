@@ -212,6 +212,7 @@ a[href^="tel:"] { white-space: nowrap; }
 h1, h2, h3, .step-title { overflow-wrap: anywhere; }
 .booking-left { flex: none; min-width: 52px; padding: 3px 8px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; }
 .booking-date { color: var(--muted); font-size: 15px; }
+.booking-link { font-size: 16px; }
 .booking-more { display: block; margin-top: 6px; color: var(--muted); }
 
 /* 이동 순서 화살표 (지도). 오른쪽을 가리키는 삼각형을 선 방향으로 돌린다 */
