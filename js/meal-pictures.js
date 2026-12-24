@@ -66,13 +66,30 @@ const slice = (x, y, turn, s = 1, [edge, lean, fat] = ['#8e5232', '#d79a78', '#f
   path('M-13 1C-13-7-5-9 2-8.500S14-5 13 2 5 9-3 8.500-13 7-13 1Z', edge) + path('M-12 0C-12-7-5-8.500 2-8S13-5 12 1 5 7.500-3 7-12 6-12 0Z', lean)
   + line('M-9-1C-7-6 2-7 8-4M-7 4C-2 1 4 3 8 1', fat, 2.2) + line('M-4-1C0-3 4-2 6-1', edge, 1, 'opacity=".5"'), s);
 
+// 라멘에 올리는 것들
+const rolledPork = (x, y, s) => at(x, y, -8, oval(0, 2, 13, 9.5, '#5f3018', 'opacity=".5"') + oval(0, 0, 13, 9.5, '#8a4a28') + oval(0, 0, 11.6, 8.200, '#dba283')
+  + line('M-9 2C-10-6 7-9 9-1S-3 7-5 1 3-4 4 0', '#fbe9da', 2.4) + line('M-7-3C-3-7 4-7 7-4', '#b06f50', 1, 'opacity=".7"'), s);
+const naruto = (x, y, s) => at(x, y, -6, oval(0, 1.8, 9.5, 7, '#b9ab90') + [0, 45, 90, 135, 180, 225, 270, 315].map((d) => oval(8 * Math.cos((d * Math.PI) / 180), 5.8 * Math.sin((d * Math.PI) / 180), 2.6, 2.1, '#fffdf8')).join('')
+  + oval(0, 0, 8.6, 6.300, '#fffdf8') + line('M-5 1C-5-5 5-5.500 5 0S-2 4-2 .5 1.500-1.800 1.800 .3', '#e8517f', 1.9), s);
+// 가는 생면을 가지런히 접어 올린 모양
+const straightNoodles = () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => {
+  const d = `M${12 + i} ${f1(37 + i * 2.1)}C${26 + i} ${f1(47 + i * 1.7)} ${52 + i} ${f1(30 + i * 2.4)} ${84 - i} ${f1(41 + i * 1.9)}`;
+  return line(d, '#c79a4a', 2.6) + line(d, '#fdeebb', 1.7);
+}).join('');
+// 그릇 겉의 뇌문(번개무늬) 띠
+const meander = (color) => [31, 44, 57, 70, 83, 97, 110, 123, 136, 149].map((deg) => {
+  const a = (deg * Math.PI) / 180;
+  const turn = (Math.atan2(-26 * Math.cos(a), 43 * Math.sin(a)) * 180) / Math.PI;
+  return at(f1(48 + 41.500 * Math.cos(a)), f1(47.5 + 26 * Math.sin(a)), Math.round(turn), line('M-3.400 2.600V-2.600H3.400V2.600H-1.200V0H1.200', color, 1.300), f1(0.6 + 0.4 * Math.sin(a)));
+}).join('');
+
 // 그릇: 바깥(color 밝음·중간·어두움), 테두리, 국물 위에 inside를 올린다
-function bowl({ color, rim, soup, inside, foot = true, handles = '' }) {
+function bowl({ color, rim, soup, inside, foot = true, handles = '', band = '' }) {
   return `<defs>${shade('b', 'h', color[1], color[0], color[1], color[2])}${shade('s', 'r', ...soup)}${shade('i', 'v', color[2], color[1])}<clipPath id="c"><ellipse cx="48" cy="40" rx="37.500" ry="21.500"/></clipPath></defs>`
     + ground() + handles
     + (foot ? path('M33 78H63L61 87Q48 90 35 87Z', color[2]) : '')
     + path('M5 40C6 66 25 84 48 84S90 66 91 40Z', 'url(#b)')
-    + line('M14 58C19 69 27 75 36 78', '#fff', 3, 'opacity=".28"')
+    + band + line('M14 58C19 69 27 75 36 78', '#fff', 3, 'opacity=".28"')
     + oval(48, 40, 43, 26, rim) + oval(48, 40.8, 40, 23.600, 'url(#i)') + oval(48, 42, 37.5, 20.5, 'url(#s)')
     + `<g clip-path="url(#c)">${inside}</g>`
     + line('M7.500 45C13 58 29 64.500 48 64.500S83 58 88.500 45', '#fff', 1.6, 'opacity=".45"');
@@ -83,12 +100,13 @@ const oil = '<g fill="#ffe3a0" opacity=".55"><circle cx="20" cy="47" r="2"/><cir
 const chopsticks = line('M60 60L95 17M66 62L95 26', '#5f3416', 3.6) + line('M60 59L94.500 16.500M66 61L94.500 25.500', '#b9763a', 1.8);
 
 const ART = {
+  // 일본 라멘: 뇌문 무늬 그릇, 뽀얀 국물, 가는 면, 말이 차슈, 나루토, 멘마, 김. 한국 라면(노란 냄비, 빨간 국물)과 한눈에 구별되게 (2026-12-24 덕주 요청)
   '라멘': () => bowl({
-    color: ['#e0594a', '#b52a22', '#6f1512'], rim: '#f6e7d2', soup: ['#d98a34', '#b2621d', '#7d3d10'],
-    inside: path('M57 8L76 11L73 38L55 36Z', '#13241d') + path('M66 10L86 17L79 42L63 37Z', '#1f3a2e') + line('M69 14L83 19M67 20L81 25M66 26L80 31', '#3d6350', 1)
-      + noodles({ seed: 7, cx: 45, cy: 45, rx: 31, ry: 13, dark: '#b67a25', light: '#f7d88c' }) + oil
-      + slice(28, 33, -14, 1.02) + slice(43, 28, 8, .95) + halfEgg(61, 41, 10, 1.05)
-      + line('M32 50L45 54M34 54L46 58', '#8a5a22', 4.6) + line('M32 49.500L45 53.500M34 53.500L46 57.500', '#d8a350', 2.8) + onions([53, 53, 1], [59, 55, .9], [49, 49, .9], [56, 49, .8]),
+    color: ['#ffffff', '#e9e4da', '#a9a08e'], rim: '#c62f25', soup: ['#fff3d2', '#f0d59a', '#c99b52'], band: meander('#c62f25'),
+    inside: at(70, 27, 12, path('M-9-26H9V12H-9Z', '#0f1f19') + path('M-7.500-25H8V12H-7.500Z', '#234236') + line('M-5-20H6M-5-15H6M-5-10H6M-5-5H6', '#4c7663', 1)) + at(82, 32, 24, path('M-8-22H8V12H-8Z', '#0f1f19') + path('M-6.500-21H7V12H-6.500Z', '#1d382d') + line('M-4-16H5M-4-11H5M-4-6H5', '#4c7663', 1))
+      + straightNoodles() + '<g fill="#fffdf0" opacity=".8"><circle cx="17" cy="46" r="1.800"/><circle cx="22" cy="52" r="1.300"/><circle cx="76" cy="50" r="1.600"/><circle cx="70" cy="55" r="1.200"/></g>'
+      + rolledPork(27, 33, 1.06) + rolledPork(45, 28, 1) + line('M65 41L79 45M64 45L77 49.500M66 37.500L80 41', '#7d4c18', 4.4) + line('M65 40.500L79 44.500M64 44.500L77 49M66 37L80 40.500', '#d9a24e', 2.7)
+      + halfEgg(57, 40, 8, .95, '#f08a1c') + naruto(37, 50, 1.05) + onions([51, 52, 1], [56, 50, .9], [54, 56, 1], [60, 54, .9], [48, 56, .8]),
   }),
   '소바': () => bowl({
     color: ['#5b80b5', '#2e4f82', '#16294a'], rim: '#e9eef4', soup: ['#8a5227', '#633414', '#3f1d08'],
@@ -167,7 +185,7 @@ const ART = {
   }),
   '라면': () => bowl({
     color: ['#ffe48a', '#e2ab2b', '#94640c'], rim: '#ffefb0', soup: ['#ee6a30', '#cc3d18', '#8a1f0a'], foot: false,
-    handles: line('M8 42Q0 40 1 48T9 50M88 42Q96 40 95 48T87 50', '#8f620f', 5) + line('M8 41.500Q1 40 2 47M88 41.500Q95 40 94 47', '#ffe08a', 2),
+    handles: line('M9 42Q2 40 3 47T10 51M87 42Q94 40 93 47T86 51', '#8f620f', 4.6) + line('M8 41.500Q3 40.500 3.500 46M88 41.500Q93 40.500 92.500 46', '#ffe08a', 1.8),
     inside: noodles({ seed: 29, cx: 47, cy: 42, rx: 33, ry: 16, n: 12, dark: '#c47a1c', light: '#ffdc7c', curl: 5, w: 2.8 }) + '<g fill="#ffb27a" opacity=".6"><circle cx="17" cy="48" r="1.900"/><circle cx="77" cy="49" r="1.900"/><circle cx="70" cy="54" r="1.400"/></g>'
       + path('M36 34C40 26 58 26 62 34C68 40 60 48 49 47S30 42 36 34Z', '#fffdf4') + oval(50, 38, 8, 6, '#e98a12') + oval(49.5, 37, 7.5, 5.4, '#ffb52e') + oval(47, 35, 2.6, 1.4, '#fff0c0') + onions([30, 46, 1.1], [36, 51, 1], [66, 45, 1.1], [58, 51, 1], [29, 35, .9], [70, 36, .9]),
   }) + steam(41, 17),
