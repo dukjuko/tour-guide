@@ -1150,7 +1150,7 @@ test('상어의 한마디를 누르면 도장판이 열리고, 찍은 도장은 
   await loadSample(page);
   await page.goto(`${base}#home`);
   assert.match(await text(page, '[data-test=shark-line]'), /큰 등 앞에서/);
-  assert.match(await text(page, '[data-test=stamp-count]'), /여기 도장 찍기/);
+  assert.match(await text(page, '[data-test=stamp-count]'), /여기 스탬프 찍기/);
   await page.locator('[data-test=shark]').click();
   const stamp = page.locator('[data-test=stamp]');
   await stamp.first().click();
@@ -1160,7 +1160,7 @@ test('상어의 한마디를 누르면 도장판이 열리고, 찍은 도장은 
   await stamp.first().click(); // 찍은 도장은 다시 누르면 자세히
   assert.match(await text(page, '[data-test=stamp-detail]'), /10:45에 찍었어요/);
   await page.locator('[data-test=stamp-detail] a').click();
-  await page.locator('a.back', { hasText: '도장판' }).click();
+  await page.locator('a.back', { hasText: '스탬프 모으기' }).click();
   await stamp.first().click();
   if (!(await page.locator('[data-test=stamp-clear]').count())) await stamp.first().click();
   await page.locator('[data-test=stamp-clear]').click();
