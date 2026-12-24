@@ -305,3 +305,15 @@ test('식단·간식·식당 예약: 음식, 그림, 가게를 읽고, 틀린 �
   assert.equal(broken(BOOK, '- 식당 예약: 했음').errors.length, 1);
   assert.equal(broken('- 간식: 인형 과자 (예시) | 과자', '- 간식 (점심): 과자').errors.length, 1);
 });
+
+test('상어의 한마디와 도장: 말·표정, 이름·그림을 읽고 모르는 이름은 경고, 틀린 모양은 오류 (2026-12-24)', () => {
+  const sample = readFileSync(new URL('../examples/sample-trip.md', import.meta.url), 'utf8');
+  const LINE = '- 도장: 아사쿠사 (예시) | 등롱';
+  const find = (t) => t.days[0].steps.find((x) => x.stamp);
+  const ok = parseTrip(sample);
+  assert.deepEqual(find(ok).stamp, { name: '아사쿠사 (예시)', picture: '등롱' });
+  assert.deepEqual(find(ok).sharkLine, { text: '큰 등 앞에서 한 장! (예시)', face: '신남' });
+  assert.deepEqual(find(parseTrip(sample.replace(LINE, '- 도장: 아사쿠사'))).stamp, { name: '아사쿠사', picture: null });
+  assert.match(parseTrip(sample.replace(LINE, '- 도장: 아사쿠사 | 공룡')).warnings.at(-1).message, /공룡/);
+  for (const bad of ['- 도장: 가 | 나 | 다', '- 도장: | 등롱', '- 도장 (아침): 가', '- 도장:']) assert.equal(parseTrip(sample.replace(LINE, bad)).errors.length, 1, bad);
+});

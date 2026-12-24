@@ -91,7 +91,7 @@ export function tabBar(route) {
   // 아이콘은 CSS가 탭 이름(icon-*)에 맞춰 그린다. 글자는 그대로 둔다.
   const tab = (hash, icon, label, active) => el('a', { href: hash, class: [`icon-${icon}`, active ? 'active' : ''].join(' ').trim() }, label);
   return el('nav', { class: 'tabs' },
-    tab('#home', 'home', '홈', route.name === 'home' || route.name === 'rescue'),
+    tab('#home', 'home', '홈', route.name === 'home' || route.name === 'rescue' || route.name === 'stamps'),
     tab('#timeline', 'timeline', '일정', route.name === 'timeline' || route.name === 'step' || route.name === 'meals'),
     tab('#map', 'map', '지도', route.name === 'map'),
     tab('#info', 'info', '정보', route.name === 'info'),

@@ -9,6 +9,8 @@ import { homeScreen } from './screen-home.js';
 import { timelineScreen } from './screen-timeline.js';
 import { mealsScreen } from './screen-meals.js';
 import { mealDays } from './meals.js';
+import { stampsScreen } from './screen-stamps.js';
+import { stampDays } from './stamps.js';
 import { stepScreen } from './screen-step.js';
 import { settingsScreen } from './screen-settings.js';
 import { mapScreen } from './screen-map.js';
@@ -195,6 +197,7 @@ function parseRoute() {
   if (name === 'map') return { name, day: arg ? Number(arg) : null, step: decodeStep(arg2) };
   // 식단이 없는 여행이면 일정 탭을 보인다 (앞 여행의 식단표를 열어 둔 채 다른 여행을 받은 경우)
   if (name === 'meals') return state.saved?.trip && mealDays(state.saved.trip).length ? { name } : { name: 'timeline', day: null };
+  if (name === 'stamps' && stampDays(state.saved?.trip).length) return { name }; // 도장이 없는 여행이면 홈
   if (name === 'info') return { name, part: arg ?? null }; // #info/bookings: 홈의 예약 목록에서 정보 탭의 예약 일정으로 바로
   if (name === 'step') return { name, id: arg };
   if (name === 'settings') return { name };
@@ -217,7 +220,7 @@ function render() {
   const { trip, tz, local, pos, time } = today();
   const ctx = {
     trip, saved: state.saved, rejected: state.rejected, inspect: state.inspect,
-    tz, local, pos, actions, fromMeals,
+    tz, local, pos, actions, from,
     location: simLocation(trip) ?? state.realLocation,
     lastLocation: state.lastLocation,
     locating: state.locating,
@@ -238,6 +241,7 @@ function render() {
   if (route.name !== 'map') forgetFit();
   const screen = route.name === 'timeline' ? timelineScreen(ctx, route.day)
     : route.name === 'meals' ? mealsScreen(ctx)
+    : route.name === 'stamps' ? stampsScreen(ctx)
     : route.name === 'map' ? mapScreen(ctx, route.day, route.step)
     : route.name === 'info' ? infoScreen(ctx)
     : route.name === 'step' ? stepScreen(ctx, route.id)
@@ -259,13 +263,15 @@ function render() {
   document.documentElement.style.setProperty('--bars-h', `${document.querySelector('.top-bars')?.offsetHeight ?? 0}px`);
 }
 
-let fromMeals = parseRoute().name === 'meals';
+// 단계 상세를 어디서 열었는지: 'meals' | 'stamps' | null(일정)
+const cameFrom = (name) => (name === 'meals' || name === 'stamps' ? name : null);
+let from = cameFrom(parseRoute().name);
 window.addEventListener('hashchange', () => {
   if (openIncomingLink()) return; // 앱이 이미 열려 있을 때 연결 주소로 들어온 경우 (2026-12-22)
   const { name } = parseRoute();
   if (name !== 'settings') closeScanner();
-  // 식단표에서 연 단계 상세의 돌아가기는 식단표로 (2026-12-24). 상세와 지도 사이를 오가는 동안은 그대로 둔다
-  if (name !== 'step' && name !== 'map') fromMeals = name === 'meals';
+  // 식단표나 도장판에서 연 단계 상세의 돌아가기는 그 화면으로 (2026-12-24). 상세와 지도 사이를 오가는 동안은 그대로 둔다
+  if (name !== 'step' && name !== 'map') from = cameFrom(name);
   render();
   scrollToStart();
 });

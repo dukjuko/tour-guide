@@ -14,7 +14,7 @@ const STEP_KEYS = {
   '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '구글맵 검색': { multi: true }, '구글맵 장소': { multi: true }, '할 일': {},
   '가이드': { list: true }, '확인 필요': { list: true }, '사진': { multi: true }, '역': { multi: true },
   '개찰구': { multi: true }, '출구': { multi: true }, '탈것': {},
-  '식단': {}, '간식': { multi: true }, '식당 예약': {},
+  '식단': {}, '간식': { multi: true }, '식당 예약': {}, '한마디': {}, '도장': {},
 };
 
 // 걷기 모드 키 (2026-12-16 덕주 결정, docs/format.md "걷기 여행"). 머리말에 "모드: 걷기"가 있을 때만 읽는다.
@@ -43,6 +43,10 @@ export const MODES_OF_TRAVEL = ['걷기', '전철', '버스', '배', '로프웨�
 // "- 식당 예약: 전 (3/1경)" 또는 "- 식당 예약: 완료". 식단 줄이 없는 식사 단계도 제목으로 식단표에 나온다 (js/meals.js).
 const MEAL_SLOTS = ['아침', '점심', '저녁', '야식'];
 export const MEAL_PICTURES = ['라멘', '소바', '고기', '전골', '주먹밥', '장어', '꼬치', '양식', '백반', '국밥', '밀면', '라면', '치킨', '김밥', '달걀', '크레페', '초밥', '과자', '기내식'];
+
+// 상어의 한마디와 도장판 (2026-12-24 덕주 결정, 일반 여행만 보여준다): "- 한마디: 해적선이다! | 선장", "- 도장: 물 위 도리이 | 도리이"
+export const SHARK_FACES = ['웃음', '신남', '졸림', '냠냠', '선장'];
+export const STAMP_PICTURES = ['비행기', '등롱', '고양이', '강아지', '도리이', '배', '화산', '로프웨이', '온천', '나무', '가게', '기타', '전망대', '상어'];
 
 const RE_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const RE_DAY = /^# (\d+)일차 · (\d{4}-\d{2}-\d{2}) \((.)\) (.+)$/;
@@ -264,7 +268,7 @@ function makeStep(line, n, day, err) {
     kind: null, timing: null, deadlines: [], fixed: null,
     place: null, placeCandidates: [], means: null, via: null, from: null, to: null,
     coords: [], judgeCoord: null, arrivalRadius: null, stayRange: null,
-    directions: [], mapSearches: [], mapPlaces: [], stations: [], signs: [], modes: [], todo: null, meal: null, snacks: [], reservation: null, guide: [], checks: [], photos: [], photoNote: null,
+    directions: [], mapSearches: [], mapPlaces: [], stations: [], signs: [], modes: [], todo: null, meal: null, snacks: [], reservation: null, sharkLine: null, stamp: null, guide: [], checks: [], photos: [], photoNote: null,
     seen: {},
   };
 }
@@ -414,6 +418,20 @@ function readStepItem(line, n, step, err, warn, walking = false) {
       if (picture && !MEAL_PICTURES.includes(picture)) warn(n, `그림 "${picture}"를 앱이 몰라 ${key === '간식' ? '과자' : '빈 접시'} 그림으로 보여줍니다 (format.md의 그림 이름).`);
       if (key === '간식') step.snacks.push({ name: parts[0], picture });
       else step.meal = { slot: label, name: parts[0], picture, place: parts[2] ?? null };
+      break;
+    }
+    case '한마디':
+    case '도장': {
+      const parts = value.split('|').map((x) => x.trim());
+      if (label !== null || parts.length > 2 || parts.some((x) => !x)) {
+        err(n, key === '한마디' ? '한마디는 "해적선이다! | 선장"처럼 말과 표정으로 적습니다 (표정은 빼도 됩니다).' : '도장은 "물 위 도리이 | 도리이"처럼 이름과 그림 이름으로 적습니다 (그림 이름은 빼도 됩니다).');
+        break;
+      }
+      const known = key === '한마디' ? SHARK_FACES : STAMP_PICTURES;
+      const extra = parts[1] ?? null;
+      if (extra && !known.includes(extra)) warn(n, key === '한마디' ? `표정 "${extra}"를 앱이 몰라 웃는 얼굴로 보여줍니다 (format.md의 표정).` : `도장 그림 "${extra}"를 앱이 몰라 상어 도장으로 보여줍니다 (format.md의 도장 그림).`);
+      if (key === '한마디') step.sharkLine = { text: parts[0], face: extra };
+      else step.stamp = { name: parts[0], picture: extra };
       break;
     }
     case '식당 예약': {

@@ -669,3 +669,38 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .meal-snacks { display: flex; flex-wrap: wrap; gap: 9px; }
 .meal-snack { flex: 1 1 140px; display: flex; align-items: center; gap: 9px; padding: 7px 11px; border-radius: 9px; background: #f6cfc0; color: #3a1c12; text-decoration: none; --ink-red: #a5281d; }
 .snack-name { font-size: 17px; font-weight: 800; line-height: 1.3; word-break: keep-all; }
+
+/* 상어의 한마디 (2026-12-24 덕주 결정, 시안 B, 일반 여행만): 지금 카드 위로 고개를 내민다. 아래 카드가 물결 끝을 덮는다 */
+.shark-row { display: flex; align-items: flex-end; gap: 10px; margin: 2px 14px -5px; color: #ffd9b0; text-decoration: none; }
+.shark-row img { flex: none; display: block; }
+.shark-row + * { position: relative; }
+.shark-talk { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding-bottom: 12px; }
+.shark-line { font-size: 16px; font-weight: 700; line-height: 1.35; text-wrap: pretty; }
+.shark-stamps { font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--muted); }
+.shark-stamps::after { content: ''; display: inline-block; width: 13px; height: 13px; margin-left: 2px; vertical-align: -2px; background: currentColor; -webkit-mask: var(--chev) center / contain no-repeat; mask: var(--chev) center / contain no-repeat; }
+.shark-stamps.ready { padding: 3px 9px; border-radius: 7px; background: #f3e4c4; color: #a3221f; }
+
+/* 상어 도장판: 누런 종이에 한 가지 잉크로 찍은 도장. 종이색은 js/stamp-pictures.js의 PAPER와 같다 */
+.stamp-card { margin-top: 10px; padding: 18px 14px 16px; border-radius: 12px; background: #f3e4c4; color: #33231a; box-shadow: inset 0 0 0 5px #f3e4c4, inset 0 0 0 6.5px #c9a878, var(--shadow); }
+.stamp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 6px; }
+.stamp-head h2 { margin: 0; font-size: 23px; color: #a3221f; }
+.stamp-total { font-size: 20px; font-weight: 800; color: #27408f; font-variant-numeric: tabular-nums; }
+.stamp-help { margin: 2px 6px 0; font-size: 16px; color: #5b4330; }
+.stamp-day { margin-top: 16px; }
+.stamp-day h3 { margin: 0 6px 8px; font-size: 16px; color: #5b4330; }
+.stamp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 6px; }
+.stamp { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 4px 2px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; }
+.stamp.open { box-shadow: 0 0 0 2px #b2946a; }
+.stamp-spot { position: relative; display: block; width: 100%; max-width: 112px; aspect-ratio: 1; margin: 0 auto 4px; border: 2px dashed transparent; border-radius: 50%; }
+.stamp-spot img { display: block; width: 100%; height: 100%; }
+.stamp.can .stamp-spot, .stamp.later .stamp-spot { border-color: #b2946a; }
+.stamp.can img, .stamp.later img { opacity: 0.2; }
+.stamp.now .stamp-spot { border: 3px solid #a3221f; }
+.stamp-press { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; font-weight: 800; color: #a3221f; }
+.stamp-name { display: block; font-size: 15px; font-weight: 700; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
+@media (max-width: 345px) { .stamp-name { font-size: 14px; letter-spacing: -0.03em; } }
+.stamp-detail { margin-top: 10px; padding: 12px 14px; border-radius: 10px; background: #e6d1a6; font-size: 16px; line-height: 1.45; }
+.stamp-links { display: flex; flex-direction: column; align-items: flex-start; }
+.stamp-links a, .stamp-links button { min-height: 44px; padding: 10px 0; border: 0; background: none; color: #a3221f; font: inherit; font-weight: 700; text-align: left; text-decoration: underline; }
+.stamp-all { display: grid; place-items: center; margin-top: 18px; }
+.stamp-all img { transform: rotate(-9deg); }

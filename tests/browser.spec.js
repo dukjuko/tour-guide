@@ -1145,6 +1145,29 @@ test('식단표: 날짜 탭 끝에서 열고, 지난 끼니에 별점을 남기�
   await page.context().close();
 });
 
+test('상어의 한마디를 누르면 도장판이 열리고, 찍은 도장은 다시 열어도 남는다 (2026-12-24)', async () => {
+  const page = await openAt('2030-01-01T10:45');
+  await loadSample(page);
+  await page.goto(`${base}#home`);
+  assert.match(await text(page, '[data-test=shark-line]'), /큰 등 앞에서/);
+  assert.match(await text(page, '[data-test=stamp-count]'), /여기 도장 찍기/);
+  await page.locator('[data-test=shark]').click();
+  const stamp = page.locator('[data-test=stamp]');
+  await stamp.first().click();
+  assert.match(await text(page, '[data-test=stamp-total]'), /^1 \/ /);
+  await page.reload();
+  assert.match(await text(page, '[data-test=stamp-total]'), /^1 \/ /);
+  await stamp.first().click(); // 찍은 도장은 다시 누르면 자세히
+  assert.match(await text(page, '[data-test=stamp-detail]'), /10:45에 찍었어요/);
+  await page.locator('[data-test=stamp-detail] a').click();
+  await page.locator('a.back', { hasText: '도장판' }).click();
+  await stamp.first().click();
+  if (!(await page.locator('[data-test=stamp-clear]').count())) await stamp.first().click();
+  await page.locator('[data-test=stamp-clear]').click();
+  assert.match(await text(page, '[data-test=stamp-total]'), /^0 \/ /);
+  await page.context().close();
+});
+
 test('식단이 없는 여행에는 식단표 탭이 없고, 식단표 주소로 열어도 일정이 보인다 (2026-12-24)', async () => {
   const page = await openAt('2030-01-01T09:30');
   await page.goto(`${base}#settings`);

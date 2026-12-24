@@ -8,6 +8,7 @@ import { walkCard } from './screen-walk.js';
 import { onFoot, walkHome, rescueButton } from './screen-walk-home.js';
 import { tripCard, dayProgress } from './screen-trip-card.js';
 import { isWalkTrip } from './walk.js';
+import { sharkRow } from './screen-stamps.js';
 
 const JUDGEMENT_TEXT = {
   arrived: '도착함', notYet: '아직', lowAccuracy: '위치 정확도 낮음', noCompare: '위치 비교 안 함',
@@ -168,10 +169,12 @@ export function homeScreen(ctx) {
       el('a', { class: 'button', href: '#settings' }, '설정으로'));
   }
   const { pos, trip, local } = ctx;
+  const shark = isWalkTrip(trip) ? null : sharkRow(ctx); // 상어의 한마디는 일반 여행만
   if (pos.phase === 'before') {
     const first = trip.days[0];
     const n = daysBetween(local.date, first.date);
     return [
+      shark,
       el('section', { class: 'card', 'data-test': 'phase' },
         el('h2', {}, '여행 전'),
         el('p', {}, `${dayLabel(first)} 출발까지 ${n}일 남았어요.`)),
@@ -181,10 +184,11 @@ export function homeScreen(ctx) {
     ];
   }
   if (pos.phase === 'after') {
-    return el('section', { class: 'card', 'data-test': 'phase' }, el('h2', {}, '여행 끝'), el('p', { class: 'muted' }, '일정은 "일정" 탭에서 다시 볼 수 있어요.'));
+    return [shark, el('section', { class: 'card', 'data-test': 'phase' }, el('h2', {}, '여행 끝'), el('p', { class: 'muted' }, '일정은 "일정" 탭에서 다시 볼 수 있어요.'))];
   }
   if (pos.phase === 'gap') {
     return [
+      shark,
       el('section', { class: 'card', 'data-test': 'phase' }, el('h2', {}, '오늘은 일정이 없어요')),
       tomorrowCard(ctx.time.tomorrow),
       pos.next && !ctx.time.tomorrow ? stepCard(pos.next, '다음 일정') : null,
@@ -199,7 +203,7 @@ export function homeScreen(ctx) {
     el('div', { class: 'muted' }, dayLabel(day)),
     el('h2', {}, arrowText(day.title)),
     notesBelow ? null : notes);
-  if (ctx.time.paused) return [head, pausedCard(ctx), tomorrowCard(ctx.time.tomorrow)];
+  if (ctx.time.paused) return [head, shark, pausedCard(ctx), tomorrowCard(ctx.time.tomorrow)];
   // 걷기 여행에서 트랙 위를 걷는 단계면 걷기 홈 (2026-12-22 덕주 결정). 버스·식사 단계와 출발 전, 도착 뒤는 아래 화면 그대로다
   if (onFoot(ctx)) {
     return walkHome(ctx, {
@@ -219,6 +223,7 @@ export function homeScreen(ctx) {
     isWalkTrip(trip) ? null : dayProgress(day, current),
     walkCard(ctx), // 걷기 여행 파일에서만 (일반 여행이면 null)
     slackCard(ctx.time.slack),
+    shark,
     current
       ? cards.now
       : el('section', { class: 'card', 'data-test': 'current' }, el('div', { class: 'card-label' }, '지금'), el('p', {}, '오늘 첫 단계 전이에요.')),

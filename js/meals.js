@@ -1,7 +1,8 @@
 // 식단표 (2026-12-24 덕주 결정, 일반·걷기 여행 모두): 진행용 파일에서 끼니와 간식을 모으고, 별점을 폰에 남긴다.
 // 화면은 js/screen-meals.js, 그림은 js/meal-pictures.js. 위치를 쓰지 않고, 인터넷에서 받는 것도 없다.
 
-const KEY = 'tour-guide.meals'; // { 여행 이름: { "날짜 끼니": 별점 1~5 } }
+import { phoneStore } from './phone-store.js';
+
 const RE_SLOT = /아침|점심|저녁|야식/;
 
 // 가게 이름 뒤의 일본어 괄호는 뺀다 (단계 상세에 그대로 있다)
@@ -57,41 +58,9 @@ export function mealStates(days, { pos, local, paused }) {
   return states;
 }
 
-// ---- 별점 (폰마다 따로). 점검 모드에서 남긴 별점은 앱을 연 동안만 보이고 저장하지 않는다 ----
-const trial = new Map(); // 점검 모드의 별점
-let unsaved = null; // 폰 저장 공간이 모자라 저장하지 못한 별점 (앱을 연 동안만)
+// ---- 별점 (폰마다 따로) ----
+const store = phoneStore('tour-guide.meals', (n) => (Number.isInteger(n) && n >= 1 && n <= 5 ? n : null)); // { 여행 이름: { "날짜 끼니": 별점 1~5 } }
 
-function readAll() {
-  if (unsaved) return unsaved;
-  try {
-    const all = JSON.parse(localStorage.getItem(KEY));
-    return all && typeof all === 'object' && !Array.isArray(all) ? all : {};
-  } catch {
-    return {};
-  }
-}
-
-const valid = (n) => (Number.isInteger(n) && n >= 1 && n <= 5 ? n : null);
-
-export function ratingOf(tripName, key, inspecting) {
-  if (inspecting && trial.has(`${tripName}/${key}`)) return trial.get(`${tripName}/${key}`);
-  return valid(readAll()[tripName]?.[key]);
-}
-
+export const ratingOf = (tripName, key, inspecting) => store.get(tripName, key, inspecting);
 /** n이 null이면 지운다. 돌려줌: 폰에 저장했는지 */
-export function setRating(tripName, key, n, inspecting) {
-  if (inspecting) { trial.set(`${tripName}/${key}`, valid(n)); return false; }
-  const all = readAll();
-  const mine = { ...all[tripName] };
-  if (valid(n)) mine[key] = n;
-  else delete mine[key];
-  const next = { ...all, [tripName]: mine };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-    unsaved = null;
-    return true;
-  } catch {
-    unsaved = next;
-    return false;
-  }
-}
+export const setRating = (tripName, key, n, inspecting) => store.set(tripName, key, n, inspecting);
