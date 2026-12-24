@@ -89,8 +89,6 @@ function loadSaved() {
   }
 }
 
-// 진행용 파일 글을 해석해 저장한다. 직접 고른 파일과 드라이브에서 받은 파일이 같은 길을 지난다.
-// 형식 오류가 있으면 저장하지 않고 state.rejected에 남긴다. 돌려줌: 불러온 trip 또는 null
 // 폰 저장 공간이 모자랄 때 받아 둔 일정과 GPX를 브라우저가 지우지 않게 부탁한다 (2026-12-23).
 // 들어줄지는 브라우저가 정한다. 이미 들어준 폰에서는 다시 부탁하지 않는다. 안 되어도 앱은 그대로 동작한다.
 async function askToKeepData() {
@@ -99,6 +97,8 @@ async function askToKeepData() {
   } catch { /* 이 기능이 없는 브라우저 */ }
 }
 
+// 진행용 파일 글을 해석해 저장한다. 직접 고른 파일과 드라이브에서 받은 파일이 같은 길을 지난다.
+// 형식 오류가 있으면 저장하지 않고 state.rejected에 남긴다. 돌려줌: 불러온 trip 또는 null
 function loadText(text, name) {
   const trip = parseTrip(text);
   if (trip.errors.length) {

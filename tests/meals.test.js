@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MEAL_PICTURES } from '../js/trip-format.js';
-import { drawnNames, mealPicture } from '../js/meal-pictures.js';
+import { drawnNames, mealPicture, EMPTY_PLATE } from '../js/meal-pictures.js';
 import { mealDays, mealStates, ratingOf, setRating } from '../js/meals.js';
 
 const s = (title, kind = '식사', more = {}) => ({ title, kind, time: null, meal: null, snacks: [], ...more });
@@ -22,7 +22,9 @@ test('음식 그림: 이름마다 다르고 빈 값이 섞이지 않으며, 모�
   assert.equal(new Set(all).size, drawnNames.length);
   for (const svg of all) assert.doesNotMatch(svg, /NaN|undefined|<filter|<animate|href=/); // 번짐 효과·움직임·바깥 그림은 쓰지 않는다
   assert.equal(mealPicture('없는 그림', '과자'), mealPicture('과자'));
-  assert.equal(mealPicture('constructor'), mealPicture('백반'));
+  assert.equal(mealPicture('constructor'), mealPicture(EMPTY_PLATE));
+  assert.equal(mealPicture(null), mealPicture(EMPTY_PLATE)); // 음식을 모르면 백반이라고 하지 않는다
+  assert.ok(!all.includes(decodeURIComponent(mealPicture(EMPTY_PLATE))));
 });
 
 test('끼니를 모은다: 식단 줄이 없으면 제목에서, 끼니도 간식도 없는 날은 뺀다', () => {

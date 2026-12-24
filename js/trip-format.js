@@ -42,7 +42,7 @@ export const MODES_OF_TRAVEL = ['걷기', '전철', '버스', '배', '로프웨�
 // 식단표 (2026-12-24 덕주 결정): "- 식단: 라멘 | 라멘 | 가게 이름", "- 식단 (점심): 김밥 | 김밥", "- 간식: 멜론빵 | 과자",
 // "- 식당 예약: 전 (3/1경)" 또는 "- 식당 예약: 완료". 식단 줄이 없는 식사 단계도 제목으로 식단표에 나온다 (js/meals.js).
 const MEAL_SLOTS = ['아침', '점심', '저녁', '야식'];
-export const MEAL_PICTURES = ['라멘', '소바', '고기', '전골', '주먹밥', '장어', '꼬치', '양식', '백반', '국밥', '밀면', '라면', '치킨', '김밥', '달걀', '크레페', '초밥', '과자'];
+export const MEAL_PICTURES = ['라멘', '소바', '고기', '전골', '주먹밥', '장어', '꼬치', '양식', '백반', '국밥', '밀면', '라면', '치킨', '김밥', '달걀', '크레페', '초밥', '과자', '기내식'];
 
 const RE_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const RE_DAY = /^# (\d+)일차 · (\d{4}-\d{2}-\d{2}) \((.)\) (.+)$/;
@@ -411,7 +411,7 @@ function readStepItem(line, n, step, err, warn, walking = false) {
         break;
       }
       const picture = parts[1] ?? null;
-      if (picture && !MEAL_PICTURES.includes(picture)) warn(n, `그림 "${picture}"를 앱이 몰라 기본 그림으로 보여줍니다 (format.md의 그림 이름).`);
+      if (picture && !MEAL_PICTURES.includes(picture)) warn(n, `그림 "${picture}"를 앱이 몰라 ${key === '간식' ? '과자' : '빈 접시'} 그림으로 보여줍니다 (format.md의 그림 이름).`);
       if (key === '간식') step.snacks.push({ name: parts[0], picture });
       else step.meal = { slot: label, name: parts[0], picture, place: parts[2] ?? null };
       break;

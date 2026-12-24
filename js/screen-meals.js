@@ -29,7 +29,7 @@ function mealTicket(ctx, m, state) {
   const rate = (n) => { setRating(tripName, m.key, n, inspecting); openKey = null; ctx.actions.redraw(); };
   return el('article', { class: ['meal-ticket', state, open ? 'open' : null].filter(Boolean).join(' '), 'data-test': 'meal', 'data-step': m.step.id },
     el('a', { class: 'meal-main', href: `#step/${m.step.id}` },
-      picture(m.picture, 58, '백반'),
+      picture(m.picture, 58),
       el('div', { class: 'meal-text' },
         el('div', { class: 'meal-when' }, [when, mark].filter(Boolean).join(' · ')),
         el('div', { class: 'meal-name' }, arrowText(m.name)),
@@ -56,6 +56,8 @@ export function mealsScreen(ctx) {
   return [
     el('div', { class: 'plan-head' }, planTabs(ctx.trip, 'meals')),
     ctx.inspect.enabled ? el('p', { class: 'muted small' }, '점검 모드에서 남긴 별점은 저장하지 않아요.') : null,
+    // 식단 줄이 생기기 전의 일정 버전을 연 폰: 왜 음식 그림이 없는지 알린다 (2026-12-24)
+    days.some((d) => d.meals.some((m) => m.step.meal)) ? null : el('p', { class: 'muted small', 'data-test': 'meals-old' }, '이 일정 버전에는 음식 이름이 적혀 있지 않아 단계 제목과 빈 접시로 보여요. 설정의 "드라이브에서 받기"에서 새 일정 버전이 있는지 확인해 보세요.'),
     days.map(({ day, meals, snacks }) => el('section', { class: 'meal-day', 'data-test': 'meal-day' },
       el('h2', {}, `${day.number}일차 `, el('span', {}, `${shortDate(day.date)} (${day.weekday})`)),
       meals.map((m) => mealTicket(ctx, m, states.get(m))),

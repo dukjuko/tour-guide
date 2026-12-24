@@ -1,5 +1,5 @@
 // 식단표의 음식 그림 (2026-12-24). 이름은 진행용 파일의 `식단`·`간식` 줄에 적는 그림 이름이다 (docs/format.md).
-// 앱 안에서 그려 인터넷이 없어도 보인다. 모르는 이름이면 기본 그림을 쓴다.
+// 앱 안에서 그려 인터넷이 없어도 보인다. 이름이 없거나 모르는 이름이면 빈 접시를 쓴다.
 // 같은 날 덕주 요청으로 명암·윤기·건더기 결이 보이는 그림으로 바꿨다. 크기는 96×96, 비스듬히 내려다본 모습이고 빛은 왼쪽 위에서 온다.
 // 움직임과 흐림 효과(filter)는 쓰지 않고, 한 번 만든 그림은 다시 쓴다 (배터리 원칙).
 
@@ -229,15 +229,36 @@ const ART = {
       + chips.map(([a, b, r]) => oval(a, b + 1.200, r, r * .82, '#2a1206') + oval(a, b, r, r * .82, '#5a2e14') + oval(a - r * .3, b - r * .3, r * .35, r * .2, '#c08a62')).join('') + line('M-22-9Q-15-19-3-21', '#fff', 2, 'opacity=".45"'), s);
     return `<defs>${shade('k', 'r', '#f7d08a', '#dd9f4c', '#a9651f')}</defs>` + ground(50, 85, 42, 6) + cookie(62, 32, .95, 12, [[-12, -8, 4.5], [4, -13, 4], [13, 0, 4.6], [-1, 2, 4], [6, 12, 3.8]]) + cookie(37, 57, 1.12, 23, [[-14, -6, 4.8], [-1, -12, 4.4], [12, -6, 5], [2, 1, 4.4], [-10, 8, 4.4], [11, 9, 4.8], [0, 15, 3.6]]);
   },
+  // 비행기 쟁반: 은박 그릇의 밥과 고기, 빵, 샐러드, 물컵, 디저트, 수저
+  '기내식': () => {
+    const box = (x, y, w, h, fill, r = 4) => `<rect x="${x}" y="${y + 2}" width="${w}" height="${h}" rx="${r}" fill="#3d4a57" opacity=".3"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
+    return `<defs>${shade('t', 'v', '#8fa3b5', '#5f7487')}${shade('f', 'r', '#ffffff', '#cfd6db', '#8d989f')}${shade('m', 'r', '#c9773a', '#8a431a', '#521f08')}${shade('b', 'r', '#ffdc94', '#dd9440', '#9c5717')}${shade('c', 'r', '#ffffff', '#eef3f6', '#c2ced6')}${shade('w', 'r', '#e4f6ff', '#a9d8f0', '#6faed0')}</defs>`
+      + ground(48, 86, 44, 5) + '<rect x="2" y="17" width="92" height="67" rx="9" fill="#465869"/><rect x="2" y="13" width="92" height="67" rx="9" fill="url(#t)"/><rect x="6" y="17" width="84" height="59" rx="6" fill="#aebecb"/>' + line('M10 15.500H70', '#fff', 1.8, 'opacity=".6"')
+      + box(9, 42, 50, 31, 'url(#f)', 5) + '<rect x="12.500" y="45.500" width="43" height="24" rx="3" fill="#6d4a2a"/><rect x="12.500" y="45.500" width="20" height="24" rx="3" fill="#fbf7ea"/>'
+      + grains({ seed: 31, n: 60, cx: 22.5, cy: 57.5, rx: 9, ry: 11, w: 2.4, h: 1.3, colors: ['#fff', '#fff', '#ebe3cf', '#dccfb2'] }) + '<g fill="#23170f"><circle cx="20" cy="54" r=".8"/><circle cx="24" cy="57" r=".8"/><circle cx="21" cy="60" r=".8"/></g>'
+      + oval(40, 53, 7, 5, 'url(#m)') + oval(48, 59, 7, 5.5, 'url(#m)') + oval(39, 63, 7, 5, 'url(#m)') + line('M36 51Q39 49.500 42 50.500M44 57Q47 55 50 56M35 61Q38 59.500 41 60.500', '#f0b27a', 1.4, 'opacity=".8"') + oval(50, 50, 3.4, 3, '#4d9a3a') + oval(52, 52, 2.600, 2.200, '#6cba50') + '<rect x="44" y="65" width="8" height="3" rx="1.400" fill="#f08a2c"/>'
+      + box(9, 20, 25, 18, 'url(#c)') + oval(16, 29, 5, 5, '#5fa843') + oval(23, 27, 5.500, 4.500, '#8ccb5c') + oval(27, 31, 4.500, 4, '#4d9235') + oval(20, 33, 4, 2.600, '#a5d873') + '<circle cx="18" cy="26" r="2.700" fill="#e2412f"/><circle cx="26" cy="33" r="2.400" fill="#e2412f"/><circle cx="17.200" cy="25.200" r=".8" fill="#ffc2b4"/>'
+      + oval(48, 32, 10.500, 7, '#7a4513', 'opacity=".35"') + oval(48, 29, 10.500, 8, 'url(#b)') + line('M42 25Q46 22.500 51 23.500', '#fff3d4', 1.8, 'opacity=".8"') + line('M43 31Q48 27 54 30', '#b36a24', 1.200, 'opacity=".6"')
+      + oval(75, 32, 11, 9.500, '#3d4a57', 'opacity=".3"') + oval(75, 29, 11, 10, 'url(#c)') + oval(75, 29, 8.500, 7.500, 'url(#w)') + line('M69.500 26.500Q71 23.500 75 23', '#fff', 1.8)
+      + box(64, 44, 23, 14, 'url(#c)') + '<path d="M68 54V48L80 46.500L83 49V54Z" fill="#fbe3a4"/><path d="M68 48L80 46.500L83 49L71 50.500Z" fill="#fff8e6"/><path d="M68 51.500H83" stroke="#d65a4a" stroke-width="1.500"/><circle cx="76" cy="47" r="2.200" fill="#e2412f"/>'
+      + line('M65 65H86M65 71H86', '#eef2f5', 2.6) + oval(66.5, 65, 3.4, 2.200, '#eef2f5') + line('M64 69.500H69M64 72.500H69', '#eef2f5', 1.200);
+  },
 };
+
+// 음식을 모르는 끼니 (2026-12-24 덕주 지적: 식단 줄이 없는 일정 버전에서 모든 끼니가 백반으로 보였다)
+export const EMPTY_PLATE = '빈 접시';
+ART[EMPTY_PLATE] = () => `<defs>${shade('d', 'r', '#ffffff', '#f4efe6', '#cfc3ae')}${shade('m', 'h', '#f4f6f7', '#b9c1c6', '#7f8a91')}</defs>`
+  + ground(48, 82, 34, 6) + oval(48, 53, 31, 28, '#b9ab93') + oval(48, 50, 31, 28, 'url(#d)') + oval(48, 50, 21, 18.5, '#d8cdb9') + oval(48, 51, 20.5, 17.5, '#fbf8f2') + line('M24 39Q30 27 42 25', '#fff', 3)
+  + line('M9 47V80', 'url(#m)', 4.5) + '<rect x="6.750" y="45" width="4.500" height="36" rx="2.200" fill="url(#m)"/>' + oval(9, 34, 6.5, 11, 'url(#m)') + line('M6 30Q6.500 26 9 25', '#fff', 1.6, 'opacity=".8"')
+  + line('M85 20L84 80M91 20L89 80', '#8a5a2c', 3) + line('M85 20L84.600 40M91 20L90.200 40', '#c23b2e', 3);
 
 const drawn = new Map(); // 화면은 30초마다 다시 그려지므로 한 번 만든 그림을 다시 쓴다
 
-export function mealPicture(name, fallback = '백반') {
+export function mealPicture(name, fallback = EMPTY_PLATE) {
   const key = Object.hasOwn(ART, name) ? name : fallback;
   if (!drawn.has(key)) drawn.set(key, `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">${ART[key]()}</svg>`)}`);
   return drawn.get(key);
 }
 
 // 형식이 아는 이름과 그림이 빠짐없이 맞는지 시험에서 본다
-export const drawnNames = Object.keys(ART);
+export const drawnNames = Object.keys(ART).filter((n) => n !== EMPTY_PLATE);
