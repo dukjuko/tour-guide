@@ -79,7 +79,7 @@ export function tabBar(route) {
   const tab = (hash, icon, label, active) => el('a', { href: hash, class: [`icon-${icon}`, active ? 'active' : ''].join(' ').trim() }, label);
   return el('nav', { class: 'tabs' },
     tab('#home', 'home', '홈', route.name === 'home' || route.name === 'rescue'),
-    tab('#timeline', 'timeline', '일정', route.name === 'timeline' || route.name === 'step'),
+    tab('#timeline', 'timeline', '일정', route.name === 'timeline' || route.name === 'step' || route.name === 'meals'),
     tab('#map', 'map', '지도', route.name === 'map'),
     tab('#info', 'info', '정보', route.name === 'info'),
     tab('#settings', 'settings', '설정', route.name === 'settings'),

@@ -67,7 +67,7 @@ export function stepScreen(ctx, stepId) {
   const day = ctx.trip.days.find((d) => d.number === step.day);
   const mapPhoto = step.photos.length ? null : photoMapLinks(step);
   return [
-    el('a', { class: 'back', href: `#timeline/${day.number}` }, dayLabel(day)),
+    ctx.fromMeals ? el('a', { class: 'back', href: '#meals' }, '식단표') : el('a', { class: 'back', href: `#timeline/${day.number}` }, dayLabel(day)),
     el('section', { class: 'step-head', 'data-test': 'step', 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step) },
       el('div', { class: 'step-time' }, `${stepTime(step)} · ${kindText(step)}`),
       el('h2', {}, arrowText(step.title)),

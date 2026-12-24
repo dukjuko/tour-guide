@@ -7,6 +7,8 @@ import { el } from './dom.js';
 import { updateBanner, inspectBanner, tabBar } from './screen-parts.js';
 import { homeScreen } from './screen-home.js';
 import { timelineScreen } from './screen-timeline.js';
+import { mealsScreen } from './screen-meals.js';
+import { mealDays } from './meals.js';
 import { stepScreen } from './screen-step.js';
 import { settingsScreen } from './screen-settings.js';
 import { mapScreen } from './screen-map.js';
@@ -133,6 +135,7 @@ const actions = {
     render();
     if (!simLocation(state.saved?.trip) && !state.realLocation) requestLocation();
   },
+  redraw: () => render(),
   refreshLocation: () => requestLocation({ fresh: true }),
   // 걷기 여행의 구조 요청 화면. 누를 때 위치를 한 번 새로 받는다
   openRescue() {
@@ -190,6 +193,8 @@ function parseRoute() {
   if (name === 'timeline') return { name, day: arg ? Number(arg) : null };
   // #map/2/2-5: 단계 상세의 "지도에서 보기"는 그 단계 장소와 앞·뒤 단계 장소에 맞춰 연다
   if (name === 'map') return { name, day: arg ? Number(arg) : null, step: decodeStep(arg2) };
+  // 식단이 없는 여행이면 일정 탭을 보인다 (앞 여행의 식단표를 열어 둔 채 다른 여행을 받은 경우)
+  if (name === 'meals') return state.saved?.trip && mealDays(state.saved.trip).length ? { name } : { name: 'timeline', day: null };
   if (name === 'info') return { name };
   if (name === 'step') return { name, id: arg };
   if (name === 'settings') return { name };
@@ -212,7 +217,7 @@ function render() {
   const { trip, tz, local, pos, time } = today();
   const ctx = {
     trip, saved: state.saved, rejected: state.rejected, inspect: state.inspect,
-    tz, local, pos, actions,
+    tz, local, pos, actions, fromMeals,
     location: simLocation(trip) ?? state.realLocation,
     lastLocation: state.lastLocation,
     locating: state.locating,
@@ -232,6 +237,7 @@ function render() {
   const route = parseRoute();
   if (route.name !== 'map') forgetFit();
   const screen = route.name === 'timeline' ? timelineScreen(ctx, route.day)
+    : route.name === 'meals' ? mealsScreen(ctx)
     : route.name === 'map' ? mapScreen(ctx, route.day, route.step)
     : route.name === 'info' ? infoScreen(ctx)
     : route.name === 'step' ? stepScreen(ctx, route.id)
@@ -249,13 +255,17 @@ function render() {
     tabBar(route),
     scannerNode(), // QR 찍는 중이면 카메라 화면을 그대로 위에 둔다
   ].filter(Boolean));
-  // 위에 붙는 날짜 탭(.day-tabs.sticky)이 위쪽 띠 밑에 가리지 않게
+  // 위에 붙는 날짜 탭(.plan-head)이 위쪽 띠 밑에 가리지 않게
   document.documentElement.style.setProperty('--bars-h', `${document.querySelector('.top-bars')?.offsetHeight ?? 0}px`);
 }
 
+let fromMeals = parseRoute().name === 'meals';
 window.addEventListener('hashchange', () => {
   if (openIncomingLink()) return; // 앱이 이미 열려 있을 때 연결 주소로 들어온 경우 (2026-12-22)
-  if (parseRoute().name !== 'settings') closeScanner();
+  const { name } = parseRoute();
+  if (name !== 'settings') closeScanner();
+  // 식단표에서 연 단계 상세의 돌아가기는 식단표로 (2026-12-24). 상세와 지도 사이를 오가는 동안은 그대로 둔다
+  if (name !== 'step' && name !== 'map') fromMeals = name === 'meals';
   render();
   scrollToStart();
 });
@@ -272,8 +282,15 @@ function scrollToStart() {
     const rows = [...document.querySelectorAll('.timeline li')];
     target = rows.find((li) => back && li.dataset.step === back) ?? rows.find((li) => li.classList.contains('current')) ?? null;
   }
-  // 앞 단계가 조금 보이도록 화면 위에서 4분의 1쯤에 둔다. 목록 앞쪽 단계면 맨 위가 된다
-  window.scrollTo(0, target ? Math.max(0, target.getBoundingClientRect().top + window.scrollY - window.innerHeight / 4) : 0);
+  // 식단표는 걷기 여행에서도 지금 끼니나 다음 끼니부터 (2026-12-24)
+  if (route.name === 'meals') {
+    const rows = [...document.querySelectorAll('.meal-ticket')];
+    target = rows.find((m) => back && m.dataset.step === back) ?? document.querySelector('.meal-ticket.now') ?? document.querySelector('.meal-ticket.next');
+  }
+  // 앞 단계가 조금 보이도록 화면 위에서 4분의 1쯤에 둔다. 위에 붙는 칸(버튼과 날짜 탭)에 가리면 그 아래로. 목록 앞쪽 단계면 맨 위가 된다
+  const head = document.querySelector('.plan-head');
+  const covered = head ? head.offsetHeight + (document.querySelector('.top-bars')?.offsetHeight ?? 0) + 12 : 0;
+  window.scrollTo(0, target ? Math.max(0, target.getBoundingClientRect().top + window.scrollY - Math.max(window.innerHeight / 4, covered)) : 0);
 }
 
 // 화면이 보일 때만 주기적으로 다시 그린다. 설정 화면은 입력 중인 값이 지워지지 않게 다시 그리지 않는다.

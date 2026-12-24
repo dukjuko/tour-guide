@@ -854,7 +854,7 @@ test('걷기 여행의 홈과 일정은 승차권 디자인으로 바뀌지 않�
   await page.locator('[data-test=current]').waitFor();
   assert.equal(await page.locator('.trip-card, .day-progress, .day-head.slim, [data-test=day-notes]').count(), 0);
   await page.evaluate(() => { location.hash = '#timeline'; });
-  assert.equal(await page.locator('.day-tabs.sticky').count(), 0);
+  assert.equal(await page.locator('.plan-head').count(), 0); // 걷기 여행의 날짜 탭은 위에 붙지 않는다
   await page.context().close();
 });
 
@@ -1097,5 +1097,48 @@ test('일정 탭의 메모는 접혀 있고 펼치면 다시 그려도 유지되
   await page.waitForFunction(() => Math.abs([...document.querySelectorAll('#app > .card')][2].getBoundingClientRect().top) < 80);
   await page.evaluate(() => { location.hash = '#timeline'; });
   await notes.locator('li').first().waitFor(); // 다시 그려도 펼친 채
+  await page.context().close();
+});
+
+test('식단표: 버튼으로 열고, 지난 끼니에 별점을 남기면 다시 열어도 남는다 (2026-12-24)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await loadSample(page);
+  await page.goto(`${base}#timeline`);
+  await page.locator('[data-test=plan-switch]').getByText('식단표').click();
+  const meal = page.locator('[data-test=meal]');
+  await meal.first().waitFor();
+  assert.match(await meal.first().innerText(), /점심 12:00 · 다음 끼니\s*덮밥 \(예시\)\s*아사쿠사 근처\s*예약 전\s*12\/29/);
+  assert.match(await text(page, '[data-test=snack]'), /간식\s*인형 과자/);
+  assert.equal(await page.locator('.tabs a.active').innerText(), '일정');
+  assert.equal(await page.locator('[data-test=meal-rate]').count(), 0); // 먹기 전에는 별점이 없다
+  await page.clock.setFixedTime(new Date('2030-01-01T14:00:00+09:00'));
+  await page.reload();
+  await page.locator('[data-test=meal-rate]').click();
+  await page.locator('[data-test=meal-stars] button').nth(3).click();
+  assert.match(await text(page, '[data-test=meal-rate]'), /냠냠\s*★ 4/);
+  await page.reload();
+  assert.match(await text(page, '[data-test=meal-rate]'), /★ 4/);
+  await page.locator('[data-test=meal-rate]').click();
+  await page.locator('[data-test=meal-clear]').click();
+  assert.match(await text(page, '[data-test=meal-rate]'), /별점/);
+  await meal.first().locator('a').click();
+  await page.locator('a.back').waitFor();
+  assert.match(page.url(), /#step\/1-4$/);
+  await page.locator('a.back', { hasText: '식단표' }).click(); // 식단표에서 연 상세는 식단표로 돌아온다
+  await meal.first().waitFor();
+  await page.goto(`${base}#timeline`);
+  await page.locator('[data-test=timeline] li a').first().click();
+  assert.match(await text(page, 'a.back'), /1일차/); // 전체 일정에서 연 상세는 그대로
+  await page.context().close();
+});
+
+test('식단이 없는 여행에는 식단표 버튼이 없고, 식단표 주소로 열어도 일정이 보인다 (2026-12-24)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await page.goto(`${base}#settings`);
+  await page.setInputFiles('input[type=file]:not([data-test])', { name: 'w.md', mimeType: 'text/markdown', buffer: Buffer.from(STUB_TRIP) });
+  await page.locator('[data-test=saved]').waitFor();
+  await page.evaluate(() => { location.hash = '#meals'; });
+  await page.locator('[data-test=timeline]').waitFor();
+  assert.equal(await page.locator('[data-test=plan-switch]').count(), 0);
   await page.context().close();
 });

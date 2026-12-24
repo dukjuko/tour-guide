@@ -515,7 +515,8 @@ a[href^="tel:"] { color: #6fd3c0; font-weight: 600; }
 .ticket .button.secondary { background: transparent; color: var(--text); border: 1.5px solid #a5865a; }
 
 /* 일정 탭은 지금 단계부터 열리므로, 다른 날로 갈 수 있게 날짜 탭을 위에 붙여 둔다 (일반 여행) */
-.day-tabs.sticky { position: sticky; top: var(--bars-h, 0px); z-index: 1; margin: 0 -16px 12px; padding: 8px 16px; background: var(--bg); }
+.plan-head { position: sticky; top: var(--bars-h, 0px); z-index: 1; margin: 0 -16px 12px; padding: 8px 16px; background: var(--bg); }
+.plan-head .day-tabs { margin-bottom: 0; }
 
 /* 걷는 중의 홈과 구조 요청 (js/screen-walk-home.js, 2026-12-22). 배터리를 아끼려고 바탕은 검정, 채운 색과 흐림 효과는 쓰지 않는다. */
 body:has(.walk-home) { background: #000; }
@@ -634,3 +635,34 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .info-jump { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .info-jump button.small { margin: 0; padding: 10px 14px; border-radius: 999px; }
 #app > .card { scroll-margin-top: calc(var(--bars-h, 0px) + 8px); }
+
+/* 식단표 (2026-12-24 덕주 결정, 시안 A "식권"). 승차권과 같은 누런 종이. 지난 끼니는 흐리게 하지 않고 종이만 어둡게 해 글씨 대비를 지킨다 */
+.plan-switch { display: flex; margin-bottom: 8px; padding: 3px; border: 1px solid var(--hair); border-radius: 999px; background: var(--card); }
+.plan-head .plan-switch:last-child { margin-bottom: 0; }
+.plan-switch a { flex: 1; min-height: 42px; padding: 8px 8px; border-radius: 999px; color: var(--muted); font-size: 17px; font-weight: 700; text-align: center; text-decoration: none; }
+.plan-switch a.active { background: var(--accent); color: var(--on-accent); }
+.meal-day { margin-bottom: 22px; }
+.meal-day h2 { margin: 0 2px 9px; font-size: 20px; color: var(--accent); }
+.meal-day h2 span { color: var(--muted); font-size: 16px; font-weight: 400; }
+.meal-ticket { --paper: #efdcb4; --ink-red: #a5281d; display: flex; flex-wrap: wrap; margin-bottom: 9px; border-left: 7px solid var(--ink-red); border-radius: 9px; background: var(--paper); color: #2c1c0e; overflow: hidden; }
+.meal-ticket.past { --paper: #cfba90; --ink-red: #8a1f15; }
+.meal-ticket.now, .meal-ticket.next { box-shadow: 0 0 0 2px var(--accent); }
+.meal-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 13px; padding: 11px 10px 11px 14px; color: inherit; text-decoration: none; }
+.meal-main img, .meal-snack img { flex: none; }
+.meal-text { min-width: 0; }
+.meal-when { color: var(--ink-red); font-size: 14px; font-weight: 800; line-height: 1.4; }
+.meal-name { font-size: 20px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; word-break: keep-all; }
+.meal-place { color: #55402a; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; word-break: keep-all; }
+.meal-stub { flex: none; width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px; border: 0; border-left: 2px dashed #a5865a; background: none; color: var(--ink-red); font: inherit; font-size: 14px; font-weight: 800; line-height: 1.3; text-align: center; }
+.meal-coupon { letter-spacing: 4px; margin-right: -4px; }
+.meal-note { color: #55402a; }
+.meal-booked { padding: 2px 9px; border-radius: 6px; background: var(--ink-red); color: #ffffff; }
+.meal-stamp { width: 50px; height: 50px; display: grid; place-items: center; border: 2.5px solid #22408c; border-radius: 50%; color: #22408c; transform: rotate(-10deg); }
+.meal-stamp.empty { border-style: dashed; border-width: 2px; transform: none; border-color: currentColor; color: var(--ink-red); }
+.meal-stars { flex-basis: 100%; display: flex; align-items: center; justify-content: center; gap: 2px; padding: 4px 8px 8px; border-top: 2px dashed #a5865a; }
+.meal-stars button { min-width: 48px; min-height: 48px; padding: 0; border: 0; background: none; color: #a08a66; font: inherit; font-size: 32px; line-height: 1; }
+.meal-stars button.on { color: var(--ink-red); }
+.meal-stars .meal-clear { color: #55402a; font-size: 15px; font-weight: 700; }
+.meal-snacks { display: flex; flex-wrap: wrap; gap: 9px; }
+.meal-snack { flex: 1 1 140px; display: flex; align-items: center; gap: 9px; padding: 7px 11px; border-radius: 9px; background: #f6cfc0; color: #3a1c12; text-decoration: none; --ink-red: #a5281d; }
+.snack-name { font-size: 17px; font-weight: 800; line-height: 1.3; word-break: keep-all; }

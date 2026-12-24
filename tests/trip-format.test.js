@@ -284,3 +284,24 @@ test('탈것: 타는 순서대로 읽고, 모르는 값과 이동이 아닌 단�
   assert.deepEqual(walk.errors, []);
   assert.deepEqual(walk.days[0].steps[1].modes, ['걷기', '전철']);
 });
+
+test('식단·간식·식당 예약: 음식, 그림, 가게를 읽고, 틀린 형식은 오류 (2026-12-24)', () => {
+  assert.deepEqual(step('1-4').meal, { slot: null, name: '덮밥 (예시)', picture: '백반', place: '아사쿠사 근처' });
+  assert.deepEqual(step('1-4').reservation, { done: false, note: '12/29' });
+  assert.deepEqual(step('1-3').snacks, [{ name: '인형 과자 (예시)', picture: '과자' }]);
+  const LINE = '- 식단: 덮밥 (예시) | 백반 | 아사쿠사 근처';
+  const meal = (text) => { const t = broken(LINE, text); return { t, m: t.days[0].steps[3].meal }; };
+  assert.deepEqual(meal('- 식단 (저녁): 국수').m, { slot: '저녁', name: '국수', picture: null, place: null });
+  for (const bad of ['- 식단: ', '- 식단: 국수 | ', '- 식단: 국수 | 소바 | 가게 | 더', '- 식단 (새벽): 국수']) {
+    const { t } = meal(bad);
+    assert.equal(t.errors.length, 1, bad);
+    assert.equal(t.errors[0].line, lineOf(LINE), bad);
+  }
+  const unknown = meal('- 식단: 국수 | 없는그림').t; // 모르는 그림은 경고만
+  assert.equal(unknown.errors.length, 0);
+  assert.match(unknown.warnings[0].message, /없는그림/);
+  const BOOK = '- 식당 예약: 전 (12/29)';
+  assert.deepEqual(broken(BOOK, '- 식당 예약: 완료').days[0].steps[3].reservation, { done: true, note: null });
+  assert.equal(broken(BOOK, '- 식당 예약: 했음').errors.length, 1);
+  assert.equal(broken('- 간식: 인형 과자 (예시) | 과자', '- 간식 (점심): 과자').errors.length, 1);
+});

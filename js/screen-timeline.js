@@ -3,6 +3,7 @@
 import { el } from './dom.js';
 import { dayLabel, kindKey, modeKey, kindText, stationRow, arrowText } from './screen-parts.js';
 import { homeScreen } from './screen-home.js';
+import { planSwitch } from './screen-meals.js';
 import { isWalkTrip } from './walk.js';
 
 export function timelineScreen(ctx, dayNumber) {
@@ -13,8 +14,9 @@ export function timelineScreen(ctx, dayNumber) {
   const currentIndex = pos.day === day && pos.current && !ctx.time.paused ? day.steps.indexOf(pos.current) : -1;
   const isPast = (i) => day.date < local.date || (day.date === local.date && i < currentIndex);
   return [
-    el('nav', { class: `day-tabs${isWalkTrip(trip) ? '' : ' sticky'}` }, trip.days.map((d) =>
-      el('a', { href: `#timeline/${d.number}`, class: d === day ? 'active' : null }, `${d.number}일차`))),
+    el('div', { class: isWalkTrip(trip) ? null : 'plan-head' }, planSwitch(trip, 'timeline'),
+      el('nav', { class: 'day-tabs' }, trip.days.map((d) =>
+        el('a', { href: `#timeline/${d.number}`, class: d === day ? 'active' : null }, `${d.number}일차`)))),
     el('section', { class: 'day-head' },
       el('div', { class: 'muted' }, dayLabel(day)),
       el('h2', {}, arrowText(day.title)),

@@ -14,6 +14,7 @@ const STEP_KEYS = {
   '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '구글맵 검색': { multi: true }, '구글맵 장소': { multi: true }, '할 일': {},
   '가이드': { list: true }, '확인 필요': { list: true }, '사진': { multi: true }, '역': { multi: true },
   '개찰구': { multi: true }, '출구': { multi: true }, '탈것': {},
+  '식단': {}, '간식': { multi: true }, '식당 예약': {},
 };
 
 // 걷기 모드 키 (2026-12-16 덕주 결정, docs/format.md "걷기 여행"). 머리말에 "모드: 걷기"가 있을 때만 읽는다.
@@ -37,6 +38,11 @@ const GATE_ROLES = ['들어감', '나감', '갈아탐'];
 // 탈것 (2026-12-16 덕주 요청: 일정 탭 아이콘이 모든 이동 단계에서 전철이었다). "- 탈것: 걷기, 전철"처럼 타는 순서대로.
 // 앱은 첫 값으로 단계 아이콘을 그리고, 둘 이상이면 "걷기 → 전철"로 적는다. 없으면 이동 단계는 지금처럼 전철 아이콘.
 export const MODES_OF_TRAVEL = ['걷기', '전철', '버스', '배', '로프웨이', '케이블카', '비행기', '자동차', '택시'];
+
+// 식단표 (2026-12-24 덕주 결정): "- 식단: 라멘 | 라멘 | 가게 이름", "- 식단 (점심): 김밥 | 김밥", "- 간식: 멜론빵 | 과자",
+// "- 식당 예약: 전 (3/1경)" 또는 "- 식당 예약: 완료". 식단 줄이 없는 식사 단계도 제목으로 식단표에 나온다 (js/meals.js).
+const MEAL_SLOTS = ['아침', '점심', '저녁', '야식'];
+export const MEAL_PICTURES = ['라멘', '소바', '고기', '전골', '주먹밥', '장어', '꼬치', '양식', '백반', '국밥', '밀면', '라면', '치킨', '김밥', '달걀', '크레페', '초밥', '과자'];
 
 const RE_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const RE_DAY = /^# (\d+)일차 · (\d{4}-\d{2}-\d{2}) \((.)\) (.+)$/;
@@ -258,7 +264,7 @@ function makeStep(line, n, day, err) {
     kind: null, timing: null, deadlines: [], fixed: null,
     place: null, placeCandidates: [], means: null, via: null, from: null, to: null,
     coords: [], judgeCoord: null, arrivalRadius: null, stayRange: null,
-    directions: [], mapSearches: [], mapPlaces: [], stations: [], signs: [], modes: [], todo: null, guide: [], checks: [], photos: [], photoNote: null,
+    directions: [], mapSearches: [], mapPlaces: [], stations: [], signs: [], modes: [], todo: null, meal: null, snacks: [], reservation: null, guide: [], checks: [], photos: [], photoNote: null,
     seen: {},
   };
 }
@@ -390,6 +396,30 @@ function readStepItem(line, n, step, err, warn, walking = false) {
         break;
       }
       step.modes = modes;
+      break;
+    }
+    case '식단':
+    case '간식': {
+      const parts = value.split('|').map((x) => x.trim());
+      const max = key === '식단' ? 3 : 2;
+      if (parts.length > max || parts.some((x) => !x)) {
+        err(n, key === '식단' ? '식단은 "라멘 | 라멘 | 가게 이름"처럼 음식, 그림 이름, 가게 순서로 적습니다 (뒤의 둘은 빼도 됩니다).' : '간식은 "멜론빵 | 과자"처럼 음식과 그림 이름으로 적습니다 (그림 이름은 빼도 됩니다).');
+        break;
+      }
+      if (label !== null && (key === '간식' || !MEAL_SLOTS.includes(label))) {
+        err(n, key === '간식' ? '간식은 괄호 없이 "- 간식: 멜론빵"으로 적습니다.' : `식단의 괄호에는 ${MEAL_SLOTS.join(', ')} 중 하나를 적습니다.`);
+        break;
+      }
+      const picture = parts[1] ?? null;
+      if (picture && !MEAL_PICTURES.includes(picture)) warn(n, `그림 "${picture}"를 앱이 몰라 기본 그림으로 보여줍니다 (format.md의 그림 이름).`);
+      if (key === '간식') step.snacks.push({ name: parts[0], picture });
+      else step.meal = { slot: label, name: parts[0], picture, place: parts[2] ?? null };
+      break;
+    }
+    case '식당 예약': {
+      const r = value.match(/^(전|완료)(?:\s*\((.+)\))?$/);
+      if (!r) err(n, '식당 예약은 "전 (3/1경)"이나 "완료"로 적습니다.');
+      else step.reservation = { done: r[1] === '완료', note: r[2]?.trim() ?? null };
       break;
     }
     case '장소 후보':
