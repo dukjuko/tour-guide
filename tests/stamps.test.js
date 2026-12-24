@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STAMP_PICTURES, SHARK_FACES } from '../js/trip-format.js';
 import { drawnStamps, stampPicture } from '../js/stamp-pictures.js';
-import { sharkSays, sharkPicture } from '../js/shark.js';
+import { sharkSays } from '../js/shark.js';
+import { drawnFaces, sharkPicture } from '../js/shark-pictures.js';
 import { stampDays, stampedAt, setStamp, canStamp, stampCount } from '../js/stamps.js';
 
 const s = (id, kind, more = {}) => ({ id, kind, date: '2030-01-01', modes: [], sharkLine: null, stamp: null, ...more });
@@ -12,6 +13,7 @@ const trip = { meta: { '여행': '시험' }, days: [{ number: 1, date: '2030-01-
 
 test('도장과 상어 그림: 형식이 아는 이름을 모두 그리고, 빈 값·바깥 그림·움직임이 없다', () => {
   assert.deepEqual(drawnStamps, STAMP_PICTURES);
+  assert.deepEqual(drawnFaces, SHARK_FACES);
   const all = [...STAMP_PICTURES.map((n) => stampPicture(n, { name: '이름 <b>', date: '1.1' })), ...STAMP_PICTURES.map((n) => stampPicture(n)), ...SHARK_FACES.map(sharkPicture)].map(decodeURIComponent);
   assert.equal(new Set(all).size, all.length);
   for (const svg of all) assert.doesNotMatch(svg, /NaN|undefined|<filter|<animate|<b>|href="(?!#)/);

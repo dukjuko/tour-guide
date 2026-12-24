@@ -2,7 +2,8 @@
 // 홈의 상어를 누르면 도장판이 열린다. 도장은 누를 때 찍히고, 시각·위치로 저절로 찍지 않는다.
 import { el } from './dom.js';
 import { shortDate, dayLabel, stepTime, arrowText } from './screen-parts.js';
-import { sharkSays, sharkPicture } from './shark.js';
+import { sharkSays } from './shark.js';
+import { sharkPicture } from './shark-pictures.js';
 import { stampDays, stampedAt, setStamp, canStamp, stampCount } from './stamps.js';
 import { stampPicture } from './stamp-pictures.js';
 
@@ -13,7 +14,7 @@ export function sharkRow(ctx) {
   const step = ctx.time.paused ? null : ctx.pos.current;
   const ready = Boolean(step?.stamp) && !stampedAt(ctx.trip.meta['여행'], `${step.date} ${step.stamp.name}`, ctx.inspect.enabled);
   return el(count ? 'a' : 'div', { class: 'shark-row', href: count ? '#stamps' : null, 'data-test': 'shark' },
-    el('img', { src: sharkPicture(face), alt: '', width: 58, height: 53 }),
+    el('img', { src: sharkPicture(face), alt: '', width: 76, height: 65 }),
     el('span', { class: 'shark-talk' },
       el('span', { class: 'shark-line', 'data-test': 'shark-line' }, `“${text}”`),
       count ? el('span', { class: `shark-stamps${ready ? ' ready' : ''}`, 'data-test': 'stamp-count' },
