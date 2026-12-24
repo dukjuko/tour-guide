@@ -1,15 +1,17 @@
 // 식단표 화면 (2026-12-24 덕주 결정, 시안 A "식권"): 여행 전체의 끼니와 간식을 식권으로 보여주고, 먹은 끼니에 별점을 남긴다.
-// 일정 탭 위의 "전체 일정 / 식단표" 버튼으로 오간다. 일반 여행과 걷기 여행이 같은 화면을 쓴다.
+// 일정 탭의 날짜 탭 끝에 있는 "식단표"로 연다 (2026-12-24 덕주 결정: 따로 둔 버튼 줄이 화면을 차지해 옮겼다). 일반 여행과 걷기 여행이 같은 화면을 쓴다.
 import { el } from './dom.js';
 import { shortDate, arrowText } from './screen-parts.js';
 import { mealDays, mealStates, ratingOf, setRating } from './meals.js';
 import { mealPicture } from './meal-pictures.js';
 
-/** 일정 탭 위의 버튼. 식단이 없는 여행이면 null */
-export function planSwitch(trip, active) {
-  if (!mealDays(trip).length) return null;
-  const link = (name, href, label) => el('a', { href, class: active === name ? 'active' : null, 'aria-current': active === name ? 'page' : null }, label);
-  return el('nav', { class: 'plan-switch', 'data-test': 'plan-switch' }, link('timeline', '#timeline', '전체 일정'), link('meals', '#meals', '식단표'));
+/** 일정 탭 맨 위의 날짜 탭. 식단이 있는 여행이면 맨 끝에 식권 색 "식단표"가 붙는다. active: 날짜 번호나 'meals' */
+export function planTabs(trip, active) {
+  const tab = (key, href, label, name = '') => el('a', { href, class: [name, key === active ? 'active' : ''].join(' ').trim() || null, 'aria-current': key === active ? 'page' : null }, label);
+  const meals = mealDays(trip).length > 0;
+  return el('nav', { class: meals ? 'day-tabs with-meals' : 'day-tabs', 'data-test': 'plan-tabs' },
+    trip.days.map((d) => tab(d.number, `#timeline/${d.number}`, `${d.number}일차`)),
+    meals ? tab('meals', '#meals', '식단표', 'meal-tab') : null);
 }
 
 let openKey = null; // 별점 칸을 펼친 끼니. 화면은 30초마다 다시 그려지므로 기억한다
@@ -52,7 +54,7 @@ export function mealsScreen(ctx) {
   const days = mealDays(ctx.trip);
   const states = mealStates(days, { pos: ctx.pos, local: ctx.local, paused: ctx.time.paused });
   return [
-    el('div', { class: 'plan-head' }, planSwitch(ctx.trip, 'meals')),
+    el('div', { class: 'plan-head' }, planTabs(ctx.trip, 'meals')),
     ctx.inspect.enabled ? el('p', { class: 'muted small' }, '점검 모드에서 남긴 별점은 저장하지 않아요.') : null,
     days.map(({ day, meals, snacks }) => el('section', { class: 'meal-day', 'data-test': 'meal-day' },
       el('h2', {}, `${day.number}일차 `, el('span', {}, `${shortDate(day.date)} (${day.weekday})`)),

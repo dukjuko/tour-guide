@@ -638,10 +638,12 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 #app > .card { scroll-margin-top: calc(var(--bars-h, 0px) + 8px); }
 
 /* 식단표 (2026-12-24 덕주 결정, 시안 A "식권"). 승차권과 같은 누런 종이. 지난 끼니는 흐리게 하지 않고 종이만 어둡게 해 글씨 대비를 지킨다 */
-.plan-switch { display: flex; margin-bottom: 8px; padding: 3px; border: 1px solid var(--hair); border-radius: 999px; background: var(--card); }
-.plan-head .plan-switch:last-child { margin-bottom: 0; }
-.plan-switch a { flex: 1; min-height: 42px; padding: 8px 8px; border-radius: 999px; color: var(--muted); font-size: 17px; font-weight: 700; text-align: center; text-decoration: none; }
-.plan-switch a.active { background: var(--accent); color: var(--on-accent); }
+/* 날짜 탭 끝의 식단표: 색을 달리해 날짜로 착각하지 않게. 날이 많아 탭이 옆으로 넘쳐도 오른쪽 끝에 붙어 있다 */
+.day-tabs.with-meals { gap: 5px; }
+.day-tabs.with-meals a { padding-inline: 3px; white-space: nowrap; }
+.day-tabs a.meal-tab { position: sticky; right: 0; border-color: transparent; border-radius: 10px; background: #f0dcb4; color: #a3221f; font-weight: 700; }
+.day-tabs a.meal-tab.active { background: var(--accent); color: var(--on-accent); }
+@media (max-width: 345px) { .day-tabs.with-meals { gap: 3px; } .day-tabs.with-meals a { padding-inline: 1px; } }
 .meal-day { margin-bottom: 22px; }
 .meal-day h2 { margin: 0 2px 9px; font-size: 20px; color: var(--accent); }
 .meal-day h2 span { color: var(--muted); font-size: 16px; font-weight: 400; }

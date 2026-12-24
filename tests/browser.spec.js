@@ -1105,16 +1105,24 @@ test('일정 탭의 메모는 접혀 있고 펼치면 다시 그려도 유지되
   await page.context().close();
 });
 
-test('식단표: 버튼으로 열고, 지난 끼니에 별점을 남기면 다시 열어도 남는다 (2026-12-24)', async () => {
+test('식단표: 날짜 탭 끝에서 열고, 지난 끼니에 별점을 남기면 다시 열어도 남는다 (2026-12-24)', async () => {
   const page = await openAt('2030-01-01T09:30');
   await loadSample(page);
   await page.goto(`${base}#timeline`);
-  await page.locator('[data-test=plan-switch]').getByText('식단표').click();
+  const tabs = page.locator('[data-test=plan-tabs] a');
+  assert.deepEqual(await tabs.allInnerTexts(), ['1일차', '2일차', '식단표']);
+  await tabs.last().click();
   const meal = page.locator('[data-test=meal]');
   await meal.first().waitFor();
   assert.match(await meal.first().innerText(), /점심 12:00 · 다음 끼니\s*덮밥 \(예시\)\s*아사쿠사 근처\s*예약 전\s*12\/29/);
   assert.match(await text(page, '[data-test=snack]'), /간식\s*인형 과자/);
   assert.equal(await page.locator('.tabs a.active').innerText(), '일정');
+  assert.equal(await page.locator('[data-test=plan-tabs] a.active').innerText(), '식단표');
+  await tabs.nth(1).click(); // 식단표에서 날짜를 누르면 그날 일정으로
+  await page.locator('[data-test=timeline]').waitFor();
+  assert.equal(await page.locator('[data-test=plan-tabs] a.active').innerText(), '2일차');
+  await tabs.last().click();
+  await meal.first().waitFor();
   assert.equal(await page.locator('[data-test=meal-rate]').count(), 0); // 먹기 전에는 별점이 없다
   await page.clock.setFixedTime(new Date('2030-01-01T14:00:00+09:00'));
   await page.reload();
@@ -1133,17 +1141,17 @@ test('식단표: 버튼으로 열고, 지난 끼니에 별점을 남기면 다�
   await meal.first().waitFor();
   await page.goto(`${base}#timeline`);
   await page.locator('[data-test=timeline] li a').first().click();
-  assert.match(await text(page, 'a.back'), /1일차/); // 전체 일정에서 연 상세는 그대로
+  assert.match(await text(page, 'a.back'), /1일차/); // 일정에서 연 상세는 그대로
   await page.context().close();
 });
 
-test('식단이 없는 여행에는 식단표 버튼이 없고, 식단표 주소로 열어도 일정이 보인다 (2026-12-24)', async () => {
+test('식단이 없는 여행에는 식단표 탭이 없고, 식단표 주소로 열어도 일정이 보인다 (2026-12-24)', async () => {
   const page = await openAt('2030-01-01T09:30');
   await page.goto(`${base}#settings`);
   await page.setInputFiles('input[type=file]:not([data-test])', { name: 'w.md', mimeType: 'text/markdown', buffer: Buffer.from(STUB_TRIP) });
   await page.locator('[data-test=saved]').waitFor();
   await page.evaluate(() => { location.hash = '#meals'; });
   await page.locator('[data-test=timeline]').waitFor();
-  assert.equal(await page.locator('[data-test=plan-switch]').count(), 0);
+  assert.equal(await page.locator('.meal-tab').count(), 0);
   await page.context().close();
 });
