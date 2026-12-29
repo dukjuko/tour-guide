@@ -945,6 +945,26 @@ test('걷는 중의 홈: 남은 거리, 여유, 고도 그림이 보이고 구�
   await page.context().close();
 });
 
+test('걷는 중의 홈: 오늘 위치 기록이 없거나 30분 넘었으면 도착 예상과 여유를 말하지 않는다 (2026-12-29)', async () => {
+  const page = await openWalk('09:20', 37.01);
+  await page.locator('[data-test=location-status]', { hasText: '받음' }).waitFor();
+  // 권한을 끄고 시각만 40분 뒤로: 앞서 받은 위치가 언제 것인지 적는다
+  await page.context().clearPermissions();
+  await page.clock.setFixedTime(new Date((await page.evaluate(() => Date.now())) + 40 * 60000));
+  await page.goto(`${base}?old#home`);
+  await page.locator('[data-test=walk-home]').waitFor();
+  assert.match(await text(page, '[data-test=walk-home]'), /남은 거리 \(09:2\d 위치\)/);
+  assert.equal(await page.locator('[data-test=walk-eta], [data-test=walk-dark]').count(), 0);
+  assert.equal(await page.locator('[data-test=walk-limit]').getAttribute('data-status'), 'unknown');
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.includes('walk') || k.includes('log')) localStorage.removeItem(k); });
+  await page.goto(`${base}?none#home`);
+  await page.locator('[data-test=walk-home]', { hasText: '오늘 걷는 거리' }).waitFor();
+  assert.match(await text(page, '[data-test=walk-distance]'), /^5\.4\s*km$/);
+  assert.match(await text(page, '[data-test=walk-limit]'), /12:00까지 날머리[\s\S]*위치를 받아야 알 수 있어요/);
+  assert.equal(await page.locator('[data-test=walk-eta]').count(), 0);
+  await page.context().close();
+});
+
 test('걷는 중의 홈: 늦어서 다음 일정 시각이 지나도 산속이면 도착 한계까지 걷는 단계를 보인다 (2026-12-22)', async () => {
   const page = await openWalk('11:20', 37.03);
   await page.locator('[data-test=walk-home]').waitFor();

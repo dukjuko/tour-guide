@@ -33,6 +33,16 @@ export function leftText(info) {
   return `${((total - Math.min(total, Math.round(info.walked / 100))) / 10).toFixed(1)}km`;
 }
 
+/** 걸은·남은 거리 한 줄. 위치를 모르면 전체만, 오래된 위치면 언제 위치인지 함께 적는다 (2026-12-29). */
+export function distanceText(info, tz) {
+  if (!info.pos) return `오늘 걷는 거리 ${km(info.total)}`;
+  return `${distanceLine(info)}${info.fresh ? '' : ` (${localParts(info.pos.t, tz).time} 위치)`}`;
+}
+
+/** 위치를 모를 때 도착 한계 대신 적는 말 */
+export const UNKNOWN_LIMIT = '맞출 수 있는지는 위치를 받아야 알 수 있어요';
+export const noLimitText = (info) => (!info.fresh && info.hasLimits ? '도착 한계 시각은 모두 지났어요' : '남은 도착 한계가 없어요');
+
 function speedLine(info) {
   const { actual, plan } = info.speed;
   if (actual) return `속도 ${kmh(actual.kmh)} (오늘 ${km(actual.meters)}·${formatMinutes(Math.round(actual.minutes))} 걸은 평균, 쉰 시간 포함)`;
@@ -47,15 +57,19 @@ export function etaRange(fast, slow, tz) {
 }
 
 function limitBlock(info, tz) {
-  const l = info.limit;
-  if (!l) return el('div', { class: 'muted', 'data-test': 'walk-limit' }, '남은 도착 한계가 없어요.');
+  const l = info.fresh ? info.limit : info.limitByTime;
+  if (!l) return el('div', { class: 'muted', 'data-test': 'walk-limit' }, `${noLimitText(info)}.`);
+  if (!info.fresh) {
+    return el('div', { class: 'walk-limit', 'data-test': 'walk-limit', 'data-status': 'unknown' },
+      el('div', { class: 'walk-limit-head' }, `${l.time}까지 ${arrowText(l.step.title)}`),
+      el('div', { class: 'muted' }, l.label),
+      el('div', {}, `${UNKNOWN_LIMIT}.`));
+  }
   const st = STATUS[l.status];
   return el('div', { class: `walk-limit ${st.cls}`, 'data-test': 'walk-limit', 'data-status': l.status },
     el('div', { class: 'walk-limit-head' }, `${l.time}까지 ${arrowText(l.step.title)}`),
     el('div', { class: 'muted' }, l.label),
     el('div', { class: 'walk-status' }, st.text(l, info)),
-    // 위치 기록이 없으면 출발점에서 계산한 값이라는 것을 결과 바로 아래에 적는다 (자세히를 펼치지 않아도 보이게)
-    !info.pos && l.status !== 'passed' ? noFixLine() : null,
     l.status !== 'passed' ? el('div', {}, `남은 ${Math.abs(l.remaining - info.toEnd) < 50 ? leftText(info) : km(l.remaining)} · 도착 예상 ${etaRange(l.etaFast, l.etaSlow, tz)}`) : null,
     l.fallback && l.status !== 'ok' ? el('div', { class: 'walk-fallback' }, `못 맞추면: ${l.fallback}`) : null);
 }
@@ -65,13 +79,13 @@ function sunBlock(info, tz) {
   if (s.sunset === null) return null;
   return el('div', { class: 'walk-sun', 'data-test': 'walk-sun' },
     el('div', {}, `해 지는 시각 ${hm(s.sunset, tz)} · 어두워짐 ${s.civilDusk !== null ? hm(s.civilDusk, tz) : '-'} (트랙 끝 지점)`),
-    s.leftAtSunset > 30 ? el('div', { class: 'muted' }, `느린 속도면 해 질 때 ${km(s.leftAtSunset)} 남아요`) : null);
+    info.fresh && s.leftAtSunset > 30 ? el('div', { class: 'muted' }, `느린 속도면 해 질 때 ${km(s.leftAtSunset)} 남아요`) : null);
 }
 
 // 어두워진 뒤 도착하게 되면 접지 않고 카드에 바로 보인다
 export function darkWarning(info, tz) {
   const s = info.sun;
-  if (s.sunset === null || !s.darkAtEnd) return null;
+  if (s.sunset === null || !s.darkAtEnd || !info.fresh) return null;
   return el('div', { class: 'warn walk-sun', 'data-test': 'walk-dark' }, `느린 속도면 어두워진 뒤(${hm(s.endSlow, tz)}) 끝 지점에 닿아요`);
 }
 
@@ -83,7 +97,8 @@ export function detailsBlock(ctx, info, tz) {
   const l = info.limit;
   return el('details', { class: 'walk-details', 'data-test': 'walk-details', open: detailsOpen, ontoggle: (ev) => { detailsOpen = ev.target.open; } },
     el('summary', { class: 'muted small' }, '자세히 (속도, 해 지는 시각, 위치 기록)'),
-    l?.status === 'ok' ? el('div', { class: 'muted' }, `느린 속도로도 ${hm(l.leaveBy, tz)}까지 걷기 시작하면 맞춰요`) : null,
+    // 기록이 없을 때의 이 시각은 출발점에서 걷기 시작하는 시각이라 맞다. 오래된 위치에서는 맞지 않아 뺀다
+    l?.status === 'ok' && (info.fresh || !info.pos) ? el('div', { class: 'muted' }, `느린 속도로도 ${hm(l.leaveBy, tz)}까지 걷기 시작하면 맞춰요`) : null,
     el('div', { class: 'muted small' }, speedLine(info)),
     sunBlock(info, tz),
     positionLine(ctx, info, tz));
@@ -98,15 +113,12 @@ export function rejectedText(last) {
 
 function positionLine(ctx, info, tz) {
   const lines = [];
-  // 위치 기록이 없다는 말은 카드에 바로 보이는 noFixLine이 한다
   if (info.pos) lines.push(`트랙 위 위치 ${hm(info.pos.t, tz)}에 기록 (오늘 ${ctx.walk.fixCount}번)`);
   const rejected = rejectedText(info.last);
   if (rejected) lines.push(rejected);
   if (!lines.length) return null;
   return el('div', { class: 'muted small', 'data-test': 'walk-position' }, lines.join(' '));
 }
-
-const noFixLine = () => el('div', { class: 'muted small', 'data-test': 'walk-no-fix' }, '오늘 위치 기록이 없어 출발점에서 계산했어요.');
 
 /** 홈 화면 걷기 카드. 걷기 여행이 아니거나 오늘 GPX가 없는 날이면 null. */
 export function walkCard(ctx) {
@@ -131,9 +143,9 @@ export function walkCard(ctx) {
   }
   return el('section', { class: 'card walk-card', 'data-test': 'walk' },
     el('div', { class: 'card-label' }, '걷기'),
-    el('div', { class: 'walk-distance', 'data-test': 'walk-distance' }, distanceLine(info)),
+    el('div', { class: 'walk-distance', 'data-test': 'walk-distance' }, distanceText(info, tz)),
     limitBlock(info, tz),
-    !info.pos && !info.limit ? noFixLine() : null,
+    info.pos ? null : el('div', { class: 'muted small', 'data-test': 'walk-no-fix' }, '오늘 위치 기록이 없어 남은 거리를 몰라요.'),
     darkWarning(info, tz),
     detailsBlock(ctx, info, tz));
 }

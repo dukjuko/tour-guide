@@ -3,7 +3,7 @@
 import { el } from './dom.js';
 import { daysBetween, judgeRange, formatMinutes, localParts } from './progress.js';
 import { distanceMeters } from './geo.js';
-import { dayLabel, stepTime, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem, bookingBrief, arrowText } from './screen-parts.js';
+import { dayLabel, stepTime, stepTimes, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem, bookingBrief, arrowText } from './screen-parts.js';
 import { walkCard } from './screen-walk.js';
 import { onFoot, walkHome, rescueButton } from './screen-walk-home.js';
 import { tripCard, dayProgress } from './screen-trip-card.js';
@@ -46,7 +46,7 @@ function cardBody(step, label, { judgement, location, deadlines }) {
   return [
     judgementBadge(judgement, location, step),
     el('div', { class: 'card-label' }, label),
-    el('div', { class: 'step-time' }, step.time ?? `시각 미정 · ${step.timing?.text ?? ''}`),
+    el('div', { class: 'step-time' }, step.time ? stepTimes(step) : `시각 미정 · ${step.timing?.text ?? ''}`),
     el('div', { class: 'step-title' }, arrowText(step.title)),
     step.place && step.place !== step.title ? el('div', { class: 'muted' }, step.place) : null,
     step.placeCandidates.length ? el('div', { class: 'muted' }, `장소 후보 ${step.placeCandidates.length}곳`) : null,

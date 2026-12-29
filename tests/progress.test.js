@@ -167,6 +167,12 @@ test('걷기: 도착 한계 판정과 해 지는 시각', () => {
   assert.equal(info('10:45', []).limit.status, 'miss');
   assert.equal(info('12:01', []).limit.status, 'passed');
   assert.equal(info('11:00', [{ t: at('10:00'), d: 3000 }]).limit.remaining, 3000);
+  // 위치 기록이 없거나 30분 넘었으면 판정하지 않고, 아직 지나지 않은 다음 한계의 시각만 준다 (2026-12-29)
+  assert.equal(info('09:00', []).fresh, false);
+  assert.equal(info('09:00', []).limitByTime.time, '12:00');
+  assert.equal(info('12:01', []).limitByTime, null);
+  assert.equal(info('10:30', [{ t: at('10:00'), d: 3000 }]).fresh, true);
+  assert.equal(info('10:31', [{ t: at('10:00'), d: 3000 }]).fresh, false);
   assert.deepEqual(walkInfo({ day, track: null, fixes: [], last: null, now: at('09:00'), tz }), { day, missing: 'a.gpx' });
   // 해 지는 시각: 도쿄 근처(35°N 139°E) 1월 1일 일몰은 16시 30분대
   const sunset = localParts(sunTimes('2030-01-01', 35, 139).sunset, tz).time;

@@ -3,7 +3,7 @@
 // - 나머지 단계는 앞 카드 내용 그대로에, 단계 상세로 들어가지 않아도 되게 길찾기 버튼을 붙인다.
 // 카드 전체가 링크면 그 안에 길찾기 링크를 넣을 수 없어서, 내용은 .card-link(단계 상세), 버튼은 그 아래에 둔다.
 import { el } from './dom.js';
-import { stepTime, dateTimeLabel, kindKey, modeKey, directionsTo, stationBadge, signRow, todoBox, arrowText } from './screen-parts.js';
+import { stepTimes, dateTimeLabel, kindKey, modeKey, directionsTo, stationBadge, signRow, todoBox, arrowText } from './screen-parts.js';
 
 const isMove = (step) => Boolean(step.kind?.includes('이동'));
 
@@ -58,7 +58,7 @@ function ticketBody(step, label, { badge, deadlines, date }) {
         end(from),
         el('div', { class: 'ticket-mid' }, el('span', { class: 'ticket-line', 'aria-hidden': 'true', style: lineStyle(step) }), rest.map(transfer)),
         end(to)),
-      el('div', { class: 'ticket-when' }, el('span', { class: 'ticket-date' }, dateTimeLabel(date)), ' ', el('span', { class: 'step-time' }, stepTime(step)), badge)),
+      el('div', { class: 'ticket-when' }, el('span', { class: 'ticket-date' }, dateTimeLabel(date)), ' ', el('span', { class: 'step-time' }, stepTimes(step)), badge)),
     el('div', { class: 'ticket-stub' },
       signRow(step), // 역에서 바로 찾아야 하는 안내판을 긴 설명보다 먼저
       step.means ? el('div', { class: 'muted means' }, step.means) : null,

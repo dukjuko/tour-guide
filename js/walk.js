@@ -130,6 +130,7 @@ export function walkInfo({ day, track, fixes, last, now, tz }) {
   const gaps = walk.gaps;
   const total = walkedBetween(0, track.length, gaps);
   const pos = fixes.length ? fixes[fixes.length - 1] : null;
+  const fresh = Boolean(pos) && now - pos.t <= FIX_FRESH_MS;
   const at = pos ? pos.d : 0; // 위치를 모르면 출발점 기준으로 계산한다
   const actual = actualSpeed(fixes, gaps);
   const fast = actual ? actual.kmh : walk.speed.fast;
@@ -139,6 +140,9 @@ export function walkInfo({ day, track, fixes, last, now, tz }) {
   const limits = day.steps.filter((s) => s.walk?.limit && positions.has(s.id))
     .map((s) => ({ step: s, d: positions.get(s.id), time: s.walk.limit.time, label: s.walk.limit.label, epoch: zonedEpoch(day.date, s.walk.limit.time, tz), fallback: s.walk.fallback }));
   const nextLimit = limits.find((l) => l.d > at + 30) ?? null;
+  // 위치를 모르면(기록이 없거나 30분 넘음) 맞출 수 있는지 말하지 않고 다음 한계의 시각과 장소만 알린다 (2026-12-29:
+  // 저녁에 숙소에서 열면 출발점에서 계산한 "전체 거리 남음, 한계 시각이 지났어요"가 나왔다)
+  const limitByTime = limits.find((l) => l.d > at + 30 && l.epoch >= now) ?? null;
   let limit = null;
   if (nextLimit) {
     const remaining = walkedBetween(at, nextLimit.d, gaps);
@@ -153,7 +157,7 @@ export function walkInfo({ day, track, fixes, last, now, tz }) {
   const toEnd = walkedBetween(at, track.length, gaps);
   const endSlow = after(now, toEnd, slow);
   return {
-    day, total, pos, at, walked: walkedBetween(0, at, gaps), toEnd,
+    day, total, pos, fresh, limitByTime, hasLimits: limits.length > 0, at, walked: walkedBetween(0, at, gaps), toEnd,
     arrived: Boolean(pos) && toEnd <= ARRIVED_M,
     speed: { actual, plan: walk.speed, slow, fast },
     limit,

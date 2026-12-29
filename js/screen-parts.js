@@ -46,6 +46,9 @@ export const dayLabel = (day) => `${day.number}일차 · ${shortDate(day.date)} 
 
 export const stepTime = (step) => step.time ?? '시각 미정';
 
+/** 출발과 도착 시각: "10:00 → 11:30" (2026-12-29). `도착 시각` 줄이 있는 단계만. 줄이 바뀌면 화살표가 도착 시각과 함께 넘어간다 */
+export const stepTimes = (step) => (step.time && step.arrive ? arrowText(`${step.time} → ${step.arrive.time}${step.arrive.about ? '경' : ''}`) : stepTime(step));
+
 /** 제목의 화살표가 줄 끝에 홀로 남지 않고 다음 이름과 함께 넘어가게 한다: "우에노" / "→ 아사쿠사" */
 export const arrowText = (text) => text.replaceAll('→ ', '→\u00a0');
 
