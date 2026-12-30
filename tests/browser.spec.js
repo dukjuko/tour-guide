@@ -1209,3 +1209,32 @@ test('식단이 없는 여행에는 식단표 탭이 없고, 식단표 주소로
   assert.equal(await page.locator('.meal-tab').count(), 0);
   await page.context().close();
 });
+
+test('글자를 크게 써서 폭이 320px보다 좁아져도 메뉴와 날짜 탭이 가려지거나 넘치지 않는다 (2026-12-30)', async () => {
+  const page = await openAt('2030-01-01T09:30');
+  await page.goto(`${base}#settings`);
+  await page.setInputFiles('input[type=file]', SAMPLE);
+  await page.locator('[data-test=saved]').waitFor();
+  for (const width of [277, 240]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const hash of ['#home', '#timeline/1', '#map/1', '#info', '#settings']) {
+      await page.goto(`${base}?w=${width}${hash}`);
+      await page.locator(`.tabs a.active.icon-${hash.slice(1).split('/')[0]}`).waitFor(); // 앞 화면을 재지 않게
+      if (/timeline|map/.test(hash)) await page.locator('.day-tabs').waitFor();
+      const r = await page.evaluate(() => {
+        const nav = document.querySelector('.day-tabs');
+        // 예시 파일의 날짜 수와 상관없이 나흘로 맞춰 잰다
+        while (nav && nav.querySelectorAll('a:not(.meal-tab)').length < 4) nav.prepend(nav.querySelector('a:not(.meal-tab)').cloneNode(true));
+        return {
+          over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          menu: Math.max(...[...document.querySelectorAll('.tabs a')].map((a) => a.getBoundingClientRect().right)),
+          days: nav ? nav.scrollWidth - nav.clientWidth : 0,
+        };
+      });
+      assert.equal(r.over, 0, `${width} ${hash} 가로 넘침`);
+      assert.ok(r.menu <= width + 0.5, `${width} ${hash} 아래 메뉴`);
+      assert.ok(r.days <= 0, `${width} ${hash} 날짜 탭`);
+    }
+  }
+  await page.context().close();
+});

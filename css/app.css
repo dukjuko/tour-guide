@@ -721,3 +721,22 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .tel-row:active { filter: brightness(1.2); }
 /* 예약 주소: 글자는 그대로 두고 누르는 범위만 48px로 (2026-12-25) */
 .booking-list a.ext-link { display: inline-flex; align-items: center; min-height: 48px; margin-block: -10px; }
+
+/* 글자를 크게 쓰는 폰 (2026-12-30): 크롬이 화면을 확대해 폭이 320px보다 좁아진다. 320px 이상에서는 아무것도 바뀌지 않는다. */
+@media (max-width: 319px) {
+  .tabs a { min-width: 0; }
+  .tabs a::before { width: min(52px, 18vw); }
+  .tabs a.active::after { width: min(52px, 18vw); left: calc(50% - min(26px, 9vw)); }
+  .day-tabs { gap: 3px; }
+  .day-tabs a, .day-tabs.with-meals a { padding-inline: 1px; font-size: clamp(12px, 5vw, 16px); }
+  .day-tabs a.meal-tab { font-size: clamp(12px, 5vw, 15px); }
+  .wh-top { flex-wrap: wrap; }
+  .wh-eta { flex: 1 0 100%; text-align: left; }
+  dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  dd { margin-bottom: 6px; }
+  dd .nowrap { white-space: normal; }
+  .ticket-head { min-height: 78px; align-content: flex-start; }
+  .ticket.step-card .step-title, .card.current.ticket .step-title { padding-right: 0; }
+  .station-badges { flex-wrap: wrap; }
+  .station-name { overflow-wrap: anywhere; }
+}
