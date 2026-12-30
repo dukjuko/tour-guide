@@ -720,6 +720,7 @@ test('GPX만 받지 못했으면 "GPX 받기"로 다시 받는다 (2026-12-22)',
   await again.click();
   await page.locator('[data-test=set-walk]', { hasText: 'GPX 1일 모두 받음' }).waitFor();
   assert.match(await text(page, '[data-test=set-status]'), /새 버전 없음 \(버전 1\)/);
+  assert.match(await text(page, '[data-test=remote-message]'), /시험 버전 1과 GPX 1개를/);
   assert.equal(await page.locator('[data-test=remote-update]').count(), 0);
   await page.goto(`${base}#info`); // 한국 경찰 112도 누르면 전화 (2026-12-23)
   assert.deepEqual(await page.locator('[data-test=tel]').evaluateAll((as) => as.map((a) => a.getAttribute('href'))), ['tel:119', 'tel:112']);
@@ -1286,6 +1287,7 @@ test('설정 첫 화면: 처음엔 QR, 연결하면 목록, 받으면 지금 여
   await page.evaluate(() => { location.hash = '#settings'; });
   await page.locator('[data-test=set-now] [data-test=remote-update]').click();
   await page.locator('.set-status.ok', { hasText: '버전\u00a02' }).waitFor();
+  assert.match(await text(page, '[data-test=remote-message]'), /시험 버전 2와 GPX 1개를/);
   await page.context().close();
 });
 

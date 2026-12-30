@@ -4,6 +4,8 @@ import { el } from './dom.js';
 import { LOCATION_MODES } from './inspect.js';
 import { daysBetween } from './progress.js';
 
+// 숫자 뒤에 붙는 말: 0·1·3·6·7·8은 받침이 있다
+export const josa = (n, withFinal, without) => (n && '013678'.includes(String(n).at(-1)) ? withFinal : without);
 export const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 
 const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토'];

@@ -2,7 +2,7 @@
 // ctx.remote: {link, remote, newer, ui} (js/remote-app.js context()), ctx.actions.remote: 컨트롤러
 import { el } from './dom.js';
 import { localParts } from './progress.js';
-import { dateTimeLabel, shortDate } from './screen-parts.js';
+import { dateTimeLabel, shortDate, josa } from './screen-parts.js';
 import { linkUrl } from './remote.js';
 import { makeQr } from '../lib/qrcode/qrcode.js';
 
@@ -148,9 +148,6 @@ export function tripStatus(ctx) {
       checking ? '확인 중…' : ui.busy === 'pick' ? '받는 중…' : '다시 확인');
   return [status, messageLine(ctx), el('div', { class: 'set-two' }, main, el('a', { class: 'button secondary', href: '#settings/trips', 'data-test': 'set-trips' }, '여행 바꾸기'))];
 }
-
-// 숫자 뒤에 붙는 말: 0·1·3·6·7·8은 받침이 있다
-const josa = (n, withFinal, without) => (n && '013678'.includes(String(n).at(-1)) ? withFinal : without);
 
 const errorLine = (remote) => (ERROR_LINE[remote.error] ?? ERROR_LINE.server) + (remote.errorMessage ? ` (${remote.errorMessage})` : '');
 

@@ -3,6 +3,7 @@
 import { parseLink, loadLink, saveLink, forgetLink, loadRemote, saveRemote, fetchTrips, fetchFile, newerTrip, checkDue, gpxStamp, relatedGpx, errorText, loadCopy, keepCopies } from './remote.js';
 import { driveIdsBeforeEle } from './walk-store.js';
 import { isWalkTrip } from './walk.js';
+import { josa } from './screen-parts.js';
 
 /**
  * 주소의 #link=…를 읽어 지운다 (열쇠가 방문 기록에 남지 않게 #settings로 바꿈).
@@ -168,7 +169,7 @@ export function remoteController(deps) {
     saveRemote(latest);
     // 결과 한 줄: 무엇을 받았는지 (몇 판, GPX 몇 개), 폰에 있던 것을 그대로 썼으면 그것도
     const total = saved + kept.length;
-    const what = total ? `${t.title} 버전 ${t.file.edition}과 GPX ${total}개를` : `${t.title} 버전 ${t.file.edition}을`;
+    const what = total ? `${t.title} 버전 ${t.file.edition}${josa(t.file.edition, '과', '와')} GPX ${total}개를` : `${t.title} 버전 ${t.file.edition}${josa(t.file.edition, '을', '를')}`;
     const fetched = !copy || need.length > 0;
     const reused = [copy ? '진행용 파일' : null, kept.length ? `GPX ${kept.length}개` : null].filter(Boolean);
     let head = `${what} 받았어요.`;
