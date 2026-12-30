@@ -532,7 +532,7 @@ test('마감까지 남은 시간과 고정 일정까지 여유 시간 (B5, D2, E
   assert.equal(await page.locator('[data-test=slack]').count(), 0); // E1: 61분 남음
   await page.clock.setFixedTime(new Date('2030-01-01T12:40+09:00'));
   await page.clock.runFor(30000);
-  assert.match(await text(page, '[data-test=slack]'), /13:30 스카이트리 전망대까지 50분/);
+  assert.match(await text(page, '.day-head [data-test=slack]'), /고정 일정[\s\S]*13:30 스카이트리 전망대\s*50분\s*남음/);
   await page.context().close();
 });
 
@@ -569,7 +569,7 @@ test('오늘 일정 안내 멈춤: 그날만 멈추고, 다시 시작, 다음 �
 
   await page.goto(`${base}#home`); // G1
   await page.locator('[data-test=paused]').waitFor();
-  for (const sel of ['current', 'next', 'judgement', 'deadline', 'slack', 'next-arrived']) {
+  for (const sel of ['current', 'next', 'judgement', 'deadline', 'slack', 'head-next', 'progress', 'next-arrived']) {
     assert.equal(await page.locator(`[data-test=${sel}]`).count(), 0, sel);
   }
 
@@ -581,7 +581,7 @@ test('오늘 일정 안내 멈춤: 그날만 멈추고, 다시 시작, 다음 �
 
   await page.locator('[data-test=resume]').click(); // G3: D2와 같은 화면
   await page.locator('[data-test=next-arrived]').waitFor();
-  assert.match(await text(page, '[data-test=slack]'), /까지 50분/);
+  assert.match(await text(page, '[data-test=slack]'), /50분\s*남음/);
 
   page.once('dialog', (d) => d.accept()); // G4: 1일차에 다시 멈춘 채로 날짜가 넘어감
   await page.goto(`${base}#timeline`);
@@ -833,6 +833,9 @@ test('전철 이동은 승차권으로 보이고, 길찾기는 카드에서 바�
   assert.match(await next.locator('.ticket-line').evaluate((e) => getComputedStyle(e).backgroundImage), /rgb\(255, 149, 0\)/);
   assert.equal(await next.evaluate((c) => { const [m, s, f] = ['main', 'stub', 'foot'].map((k) => c.querySelector(`.ticket-${k}`).getBoundingClientRect()); return s.top <= m.bottom && f.top <= s.bottom; }), true);
   assert.match(await text(page, '[data-test=progress]'), /오늘 1 \/ \d+/);
+  // 날짜 칸의 "다음"은 아래 다음 카드와 같은 단계다 (2026-12-30)
+  assert.equal(await page.locator('[data-test=head-next] b').innerText().then((t) => /우에노/.test(t)), true);
+  assert.equal(await page.locator('[data-test=head-next]').getAttribute('href'), await next.locator('a').first().getAttribute('href'));
   assert.equal(await page.locator('a a').count(), 0); // 링크 안에 링크가 없다
   // 버튼이 카드 밖으로 나가지 않고, 홈의 길찾기는 단계 상세의 길찾기와 같은 주소다
   assert.equal(await page.evaluate(() => [...document.querySelectorAll('.trip-card')].every((c) => [...c.querySelectorAll('.button')].every((b) => b.getBoundingClientRect().right <= c.getBoundingClientRect().right && b.getBoundingClientRect().left >= c.getBoundingClientRect().left))), true);
@@ -894,7 +897,7 @@ test('걷기 여행의 홈과 일정은 승차권 디자인으로 바뀌지 않�
   await page.locator('[data-test=saved]').waitFor();
   await page.evaluate(() => { location.hash = '#home'; });
   await page.locator('[data-test=current]').waitFor();
-  assert.equal(await page.locator('.trip-card, .day-progress, .day-head.slim, [data-test=day-notes]').count(), 0);
+  assert.equal(await page.locator('.trip-card, [data-test=progress]').count(), 0);
   await page.evaluate(() => { location.hash = '#timeline'; });
   assert.equal(await page.locator('.plan-head').count(), 0); // 걷기 여행의 날짜 탭은 위에 붙지 않는다
   // 단계가 많은 날에도 지금 단계가 첫 화면에 보이게 연다 (2026-12-25)
@@ -1023,6 +1026,30 @@ test('걷기 여행의 버스 단계와 도착한 뒤에는 전처럼 단계 카
     assert.equal(await page.locator('[data-test=rescue-open]').count(), 1);
     await page.context().close();
   }
+});
+
+test('걷기 여행 홈의 날짜 칸: 오늘의 걷기 숫자와 다음 단계를 보이고, 걷기 카드는 급할 때만 지금 카드 바로 아래에 있다 (2026-12-30)', async () => {
+  const order = (page) => page.evaluate(() => [...document.querySelector('#app').children].map((e) => e.dataset.test ?? e.className.split(' ')[0]));
+  const before = await openWalk('08:20', 36.9); // 버스 단계
+  await before.locator('[data-test=current]').waitFor();
+  assert.match(await text(before, '[data-test=day-facts]'), /걷는 거리\s*5\.4km\s*도착 한계\s*12:00\s*해 지는 시각\s*\d\d:\d\d/);
+  assert.match(await text(before, '[data-test=head-next]'), /다음\s*\d\d:\d\d/);
+  assert.deepEqual((await order(before)).slice(0, 4), ['day-head', 'current', 'next', 'walk']);
+  await before.locator('[data-test=head-next]').click(); // 누르면 다음 단계의 상세
+  await before.locator('[data-test=step]').waitFor();
+  await before.context().close();
+
+  const late = await openWalk('12:05', 37.03); // 도착 한계가 지났는데 아직 산속
+  await late.locator('[data-test=walk-limit][data-status=passed]').waitFor();
+  assert.deepEqual((await order(late)).slice(0, 3), ['day-head', 'current', 'walk']);
+  assert.equal(await late.locator('[data-test=walk]').count(), 1);
+  assert.equal(await late.locator('[data-test=day-facts] .late').count(), 1);
+  await late.context().close();
+
+  const done = await openWalk('10:50', 37.049); // 도착한 뒤
+  await done.locator('[data-test=walk][data-arrived]').waitFor();
+  assert.doesNotMatch(await text(done, '[data-test=day-facts]'), /도착 한계/);
+  await done.context().close();
 });
 
 test('구조 요청: 새 위치를 받아 119 전화, 좌표, 말할 내용을 보인다. 받지 못하면 앞 위치를 쓴다 (2026-12-22)', async () => {

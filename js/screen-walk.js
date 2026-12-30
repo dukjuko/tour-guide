@@ -120,6 +120,26 @@ function positionLine(ctx, info, tz) {
   return el('div', { class: 'muted small', 'data-test': 'walk-position' }, lines.join(' '));
 }
 
+/** 걷기 카드를 "다음" 위로 올려야 하는지: GPX가 없거나, 한계를 맞추기 어렵거나, 어두워진 뒤 닿을 때 (2026-12-30) */
+export function walkUrgent(ctx) {
+  const info = ctx.walk?.enabled ? ctx.walk.info : null;
+  if (!info || info.arrived) return false;
+  return Boolean(info.missing) || (info.fresh && ((info.limit && info.limit.status !== 'ok') || info.sun.darkAtEnd));
+}
+
+/** 홈 날짜 칸에 나란히 두는 오늘의 걷기 숫자 셋 (2026-12-30 덕주 결정). 걷기 여행이 아니거나 GPX가 없으면 null. */
+export function walkFacts(ctx) {
+  const info = ctx.walk?.enabled ? ctx.walk.info : null;
+  if (!info || info.missing) return null;
+  const limit = info.arrived ? null : (info.fresh ? info.limit : info.limitByTime);
+  const late = info.fresh && limit && limit.status !== 'ok';
+  const fact = (label, value, cls = null) => el('div', { class: cls }, el('span', {}, label), el('b', {}, value));
+  return el('div', { class: 'day-facts', 'data-test': 'day-facts' },
+    fact('걷는 거리', km(info.total)),
+    limit ? fact('도착 한계', limit.time, late ? 'late' : null) : null,
+    info.sun.sunset === null ? null : fact('해 지는 시각', hm(info.sun.sunset, ctx.tz)));
+}
+
 /** 홈 화면 걷기 카드. 걷기 여행이 아니거나 오늘 GPX가 없는 날이면 null. */
 export function walkCard(ctx) {
   const info = ctx.walk?.enabled ? ctx.walk.info : null;

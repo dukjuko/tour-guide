@@ -4,7 +4,7 @@ import { el } from './dom.js';
 import { daysBetween, judgeRange, formatMinutes, localParts } from './progress.js';
 import { distanceMeters } from './geo.js';
 import { dayLabel, shortDate, shortName, stepTime, stepTimes, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem, bookingBrief, arrowText } from './screen-parts.js';
-import { walkCard } from './screen-walk.js';
+import { walkCard, walkFacts, walkUrgent } from './screen-walk.js';
 import { onFoot, walkHome, rescueButton } from './screen-walk-home.js';
 import { tripCard, dayProgress } from './screen-trip-card.js';
 import { isWalkTrip } from './walk.js';
@@ -101,13 +101,42 @@ function locationBar(ctx) {
     simulated ? null : el('button', { type: 'button', class: 'small', 'data-test': 'refresh-location', onclick: ctx.actions.refreshLocation, disabled: ctx.locating }, '위치 새로 고침'));
 }
 
-// 다음 고정 일정까지 여유 시간 (기능 7). 60분 안일 때만 timeInfo가 돌려준다.
+// 걷는 중의 홈에 두는 다음 고정 일정까지 여유 시간 (기능 7). 60분 안일 때만 timeInfo가 돌려준다. 보통 홈은 날짜 칸 안에 둔다.
 function slackCard(slack) {
   if (!slack) return null;
   return el('a', { class: 'card slack', href: `#step/${slack.step.id}`, 'data-test': 'slack' },
     el('div', { class: 'card-label' }, '고정 일정'),
     el('div', { class: 'slack-text' }, `${slack.step.time} ${arrowText(slack.step.title)}까지 ${formatMinutes(slack.minutes)}`),
     slack.step.fixed.reason ? el('div', { class: 'muted' }, slack.step.fixed.reason) : null);
+}
+
+// 날짜 칸 안의 한 줄: 다음 단계나 다가온 고정 일정. 누르면 그 단계의 상세로 간다.
+function headRow(step, label, { slack = null } = {}) {
+  return el('a', { class: 'head-row', href: `#step/${step.id}`, 'data-test': slack ? 'slack' : 'head-next' },
+    el('span', { class: 'head-row-text' },
+      el('span', { class: 'head-row-label' }, label),
+      el('b', {}, step.time ? `${step.time} ` : null, arrowText(step.title))),
+    slack ? el('span', { class: 'head-row-left' }, formatMinutes(slack.minutes), el('small', {}, '남음')) : null);
+}
+
+// 여행 중 홈의 날짜 칸 (2026-12-30 덕주 결정): 날짜·진행·걷기 숫자·다음 일정·고정 일정까지 남은 시간을 한 칸에 모은다.
+// 따로 떨어져 있을 때는 "지금" 카드를 화면 밖으로 밀었다. 멈춘 날에는 날짜와 메모만 둔다.
+function dayHead(ctx, { next, notes }) {
+  const { trip, pos } = ctx;
+  const { day, current } = pos;
+  const walk = isWalkTrip(trip);
+  const { paused, slack } = ctx.time;
+  const progress = paused || walk ? null : dayProgress(day, current);
+  const fixedLabel = slack?.step.fixed.reason ? `고정 일정 (${slack.step.fixed.reason})` : '고정 일정';
+  const same = Boolean(slack) && slack.step === next;
+  return el('section', { class: 'day-head board' },
+    el('div', { class: 'muted day-line' }, el('span', {}, dayLabel(day)), progress?.count),
+    el('h2', {}, arrowText(day.title)),
+    progress?.bar,
+    paused ? null : walkFacts(ctx),
+    !paused && next && !same ? headRow(next, '다음') : null,
+    slack ? headRow(slack.step, same ? `다음 · ${fixedLabel}` : fixedLabel, { slack }) : null,
+    notes);
 }
 
 // 다가오는 예약 (2026-12-14 덕주 요청): 여행 전에만, 보기만 한다(체크 없음). 지난 항목은 숨기고 가까운 3개만.
@@ -199,12 +228,9 @@ export function homeScreen(ctx) {
   const { day, current, next } = pos;
   const { judgement, nextArrived } = ctx.judged;
   const notes = day.notes.length ? el('ul', { class: 'notes' }, day.notes.map((n) => el('li', {}, n))) : null;
-  // 일반 여행: 날짜 메모는 첫 단계까지만 맨 위에 둔다. 그 뒤에는 긴 메모가 지금 할 일을 화면 밖으로 밀지 않게 카드 아래로 (2026-12-22)
-  const notesBelow = Boolean(notes) && !isWalkTrip(trip) && !ctx.time.paused && Boolean(current) && current !== day.steps[0];
-  const head = el('section', { class: `day-head${isWalkTrip(trip) ? '' : ' slim'}` },
-    el('div', { class: 'muted' }, dayLabel(day)),
-    el('h2', {}, arrowText(day.title)),
-    notesBelow ? null : notes);
+  // 긴 날짜 메모가 지금 할 일을 화면 밖으로 밀지 않게 카드 아래로 내린다. 일반 여행은 첫 단계 뒤부터 (2026-12-22), 걷기 여행은 첫 단계부터 (2026-12-30)
+  const notesBelow = Boolean(notes) && !ctx.time.paused && Boolean(current) && (isWalkTrip(trip) || current !== day.steps[0]);
+  const head = dayHead(ctx, { next: next === nextArrived ? null : next, notes: notesBelow ? null : notes });
   if (ctx.time.paused) return [head, shark, pausedCard(ctx), tomorrowCard(ctx.time.tomorrow)];
   // 걷기 여행에서 트랙 위를 걷는 단계면 걷기 홈 (2026-12-22 덕주 결정). 버스·식사 단계와 출발 전, 도착 뒤는 아래 화면 그대로다
   if (onFoot(ctx)) {
@@ -222,16 +248,15 @@ export function homeScreen(ctx) {
   } : tripCards(ctx, current, next, judgement);
   return [
     head,
-    isWalkTrip(trip) ? null : dayProgress(day, current),
-    walkCard(ctx), // 걷기 여행 파일에서만 (일반 여행이면 null)
-    slackCard(ctx.time.slack),
     shark,
     current
       ? cards.now
       : el('section', { class: 'card', 'data-test': 'current' }, el('div', { class: 'card-label' }, '지금'), el('p', {}, '오늘 첫 단계 전이에요.')),
+    walkUrgent(ctx) ? walkCard(ctx) : null,
     nextArrived ? nextArrivedCard(nextArrived) : null,
     next && next !== nextArrived ? cards.next : null,
     !next ? el('section', { class: 'card muted', 'data-test': 'next' }, '오늘 남은 단계가 없어요.') : null,
+    walkUrgent(ctx) ? null : walkCard(ctx), // 걷기 여행 파일에서만 (일반 여행이면 null)
     notesBelow ? el('section', { class: 'card', 'data-test': 'day-notes' }, el('div', { class: 'card-label' }, '오늘 메모'), notes) : null,
     tomorrowCard(ctx.time.tomorrow),
     locationBar(ctx),

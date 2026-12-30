@@ -89,7 +89,8 @@ export function tripCard(step, label, body, { date, current = false, badge = nul
 export function dayProgress(day, current) {
   const total = day.steps.length;
   const at = current ? day.steps.indexOf(current) + 1 : 0;
-  return el('div', { class: 'day-progress', 'data-test': 'progress' },
-    el('span', {}, `오늘 ${at} / ${total}`),
-    el('span', { class: 'day-progress-bar', 'aria-hidden': 'true' }, el('span', { style: `width: ${Math.round((at / total) * 100)}%` })));
+  return {
+    count: el('span', { class: 'day-count', 'data-test': 'progress' }, `오늘 ${at} / ${total}`),
+    bar: el('div', { class: 'day-progress-bar', 'aria-hidden': 'true' }, el('span', { style: `width: ${Math.round((at / total) * 100)}%` })),
+  };
 }
