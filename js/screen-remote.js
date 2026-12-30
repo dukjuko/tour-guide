@@ -126,7 +126,8 @@ export function tripStatus(ctx) {
   if (!link) return [line('muted', '드라이브에 연결하지 않아 새 일정 버전은 알 수 없어요.'), messageLine(ctx), scanButton(ctx, true)];
   if (!remote.follow) {
     if (remote.lost) return el('p', { class: 'set-status warn', 'data-test': 'remote-lost-line' }, `따라가던 진행용 파일(${remote.lost.name})이 드라이브 목록에서 빠져 새 일정 버전을 알려 줄 수 없어요. 파일 이름이 "진행용-이름-N판.md" 규칙에 맞는지 보고, 아래 목록에서 다시 골라 주세요.`);
-    return line('muted', '직접 고른 파일이에요. 새 일정 버전을 알려 주지 않아요.');
+    // 직접 고른 파일이거나, 드라이브에서 받았지만 폰을 다시 연결한 경우
+    return line('muted', '이 여행은 새 일정 버전을 알려 주지 않는 상태예요. 아래 목록에서 고르면 알려 줘요.');
   }
   const busy = Boolean(ui.busy);
   const t = remote.trips?.find((x) => x.id === remote.follow.tripId);
@@ -164,6 +165,7 @@ export function tripList(ctx) {
       : trips.length ? el('ul', { class: 'remote-trips' }, trips.map((t) => tripRow(ctx, t, trips.filter((x) => x.folder === t.folder).length > 1)))
         : el('p', { class: 'muted' }, '드라이브에 받을 수 있는 진행용 파일이 없어요.'),
     trips?.length ? el('p', { class: 'muted small' }, '고른 여행의 최신 버전을 받아요. 걷기 여행은 GPX도 함께 받아요.') : null,
+    remote.follow ? el('p', { class: 'muted small' }, '보는 여행의 새 일정 버전은 앱을 열 때 5분이 지났으면, 열어 둔 동안에는 30분마다 확인해요.') : null,
     el('button', { type: 'button', class: 'small', disabled: Boolean(ui.busy), 'data-test': 'remote-check', onclick: () => ctx.actions.remote.check() }, checking ? '확인 중…' : '목록 다시 받기'));
 }
 
@@ -191,13 +193,13 @@ export function linkSection(ctx) {
     // 되돌리려면 연결 QR을 다시 찍어야 해서 묻고 지운다. QR 버튼과 붙어 있지 않게 따로 둔다 (2026-12-16 다듬기 점검)
     el('section', { class: 'card' },
       el('h2', {}, '이 폰의 연결'),
-      el('p', { class: 'muted' }, '새 일정 버전은 앱을 열 때 5분이 지났으면, 열어 둔 동안에는 30분마다 확인해요.'),
+      el('p', { class: 'muted' }, '드라이브에 연결되어 있어요. 연결을 지우면 새 일정 버전을 받을 수 없어요. 받아 둔 여행은 그대로 남고, 다시 연결하려면 QR을 다시 찍어야 해요.'),
       el('button', { type: 'button', class: 'small', 'data-test': 'remote-forget',
         onclick: () => {
           if (!confirm('이 폰의 드라이브 연결을 지울까요? 받아 둔 진행용 파일은 그대로 있어요. 다시 받으려면 연결 QR을 다시 찍어야 해요.')) return;
           ctx.actions.remote.forget();
           toMain();
-        } }, '이 폰의 연결 지우기')),
+        } }, '연결 지우기')),
   ];
 }
 

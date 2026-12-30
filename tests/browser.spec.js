@@ -1339,7 +1339,10 @@ test('설정: 연결 QR은 눌러야 보이고 화면을 떠나면 닫힌다. �
   await page.locator('[data-test=remote-connect]').click();
   await page.locator('[data-test=remote-pick]').waitFor();
   assert.equal(await page.evaluate(() => location.hash), '#settings');
+  assert.match(await text(page, '[data-test=set-status]'), /아래 목록에서 고르면 알려 줘요/); // 받은 여행을 직접 고른 파일이라 하지 않는다
   await page.locator('[data-test=set-link]').click();
+  await page.locator('[data-test=remote-forget]').waitFor();
+  assert.match(await text(page, 'main'), /연결을 지우면 새 일정 버전을 받을 수 없어요[\s\S]*연결 지우기/); // 문구와 버튼이 같은 이야기 (2026-12-30)
   await page.locator('[data-test=remote-forget]').click();
   await page.locator('[data-test=set-status]', { hasText: '연결하지 않아' }).waitFor();
   assert.match(await text(page, '[data-test=set-now]'), /시험 산행/);
