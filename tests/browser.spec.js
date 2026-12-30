@@ -356,7 +356,7 @@ test('지도: 여행 중인 날은 지금과 다음에 이름표를 달고 가�
   assert.equal(await pressed(), '가까이');
   // 지금 단계가 없는 날은 하루 전체로 연다
   await page.getByRole('link', { name: '2일차' }).click();
-  await page.waitForFunction(() => /^#map\/2/.test(location.hash) && document.querySelector('[data-test=map-card]'));
+  await page.locator('.day-tabs a.active', { hasText: '2일차' }).waitFor(); // 주소가 먼저 바뀌고 화면은 그다음에 그려진다
   assert.equal(await pressed(), '하루 전체');
   assert.doesNotMatch(await text(page, '[data-test=map-card]'), /지금|다음 \d/);
   await page.context().close();

@@ -121,9 +121,9 @@ export function mapScreen(ctx, dayNumber, stepId = null) {
 
 // 지도 아래 장소 카드: 앞뒤 장소로 넘기고, 직선거리를 보고, 길찾기와 단계 상세를 연다.
 function placeCard({ day, step, number, role, prev, after, far }) {
-  const move = (to, sign, label) => el('button', { type: 'button', class: 'mc-move', 'aria-label': label, disabled: !to, onclick: () => pick(day, to) }, sign);
+  const move = (to, side, label) => el('button', { type: 'button', class: `mc-move ${side}`, 'aria-label': label, disabled: !to, onclick: () => pick(day, to) }, el('i'));
   return el('section', { class: 'map-card', 'data-test': 'map-card', 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step) },
-    move(prev, '‹', '앞 장소'),
+    move(prev, 'prev', '앞 장소'),
     el('div', { class: 'mc-body' },
       el('div', { class: 'mc-top' },
         el('span', { class: 'num' }, String(number)), role ? el('b', {}, role) : null, el('span', {}, stepTime(step)),
@@ -132,7 +132,7 @@ function placeCard({ day, step, number, role, prev, after, far }) {
       el('div', { class: 'mc-buttons' },
         el('a', { class: 'button', href: directionsTo(placeOf(step)), target: '_blank', rel: 'noopener', 'data-test': 'map-go' }, '여기로 길찾기'),
         el('a', { class: 'button secondary', href: `#step/${step.id}`, 'data-test': 'map-detail' }, '자세히'))),
-    move(after, '›', '다음 장소'));
+    move(after, 'next', '다음 장소'));
 }
 
 // "가까이": 보고 있는 곳과 그다음 갈 곳, 가까이 있는 내 위치. 다른 단계를 골라 볼 때는 앞 장소도 (어디서 와서 어디로 가는지).
