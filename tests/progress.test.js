@@ -61,6 +61,9 @@ test('다가오는 예약: 홈에는 제목과 주소만, 메모가 있으면 �
     { title: '전망대 예매 (열리자마자)', urls: ['https://www.example.com/ticket/'], more: false });
   assert.deepEqual(bookingBrief('전망대 (2일차) · 14일 전부터. 실패하면 다른 곳 · 예약: https://www.example.com/ticket/'),
     { title: '전망대 (2일차)', urls: ['https://www.example.com/ticket/'], more: true });
+  // `안내:`는 버튼이 되므로 메모로 치지 않는다 (2026-12-30)
+  assert.deepEqual(bookingBrief('열차 예매 (2일차) · 안내: 열차 예매 · 예약: https://www.example.com/ticket/'),
+    { title: '열차 예매 (2일차)', urls: ['https://www.example.com/ticket/'], more: false });
   assert.deepEqual(bookingBrief('숙소 무료 취소 마감'), { title: '숙소 무료 취소 마감', urls: [], more: false });
 });
 

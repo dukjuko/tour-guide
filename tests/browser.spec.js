@@ -1263,6 +1263,26 @@ test('일정 탭의 메모는 접혀 있고 펼치면 다시 그려도 유지되
   await page.context().close();
 });
 
+test('정보: 하위 목록이 "칸 | 칸"이면 표로 보이고, 예약의 안내 버튼이 그 칸을 연다 (2026-12-30)', async () => {
+  const page = await openAt('2029-12-01T09:30');
+  await page.goto(`${base}#settings/file`);
+  const file = (await readFile(SAMPLE, 'utf8'))
+    .replace('## 예약 일정\n', '## 열차 예매\n\n- 살 표\n  - 구분 | 갈 때 | 올 때\n  - 열차 | 1호 | 2호\n- 순서\n  - ① 자리를 골라요\n- 메모\n  - 가격 | 이 줄은 칸 수가 달라요\n  - 보통 줄\n\n## 예약 일정\n')
+    .replace('- 2029-12-01: 스카이트리 입장 시간 예약', '- 2029-12-02: 열차 지정석 · 안내: 열차 예매');
+  await page.setInputFiles('input[type=file]', { name: 'table.md', mimeType: 'text/markdown', buffer: Buffer.from(file) });
+  await page.locator('[data-test=saved]').waitFor();
+  await page.goto(`${base}#home`);
+  const guide = page.locator('[data-test=booking-guide]');
+  assert.equal(await guide.innerText(), '열차 예매 방법 보기');
+  await guide.click();
+  const table = page.locator('[data-test=info-table]');
+  await table.waitFor();
+  assert.equal(await table.count(), 1); // 칸 수가 다른 목록은 표로 만들지 않는다
+  assert.deepEqual(await table.locator('th[scope=col]').allInnerTexts(), ['구분', '갈 때', '올 때']);
+  assert.deepEqual(await table.locator('tbody td').allInnerTexts(), ['1호', '2호']);
+  await page.context().close();
+});
+
 test('식단표: 날짜 탭 끝에서 열고, 지난 끼니에 별점을 남기면 다시 열어도 남는다 (2026-12-24)', async () => {
   const page = await openAt('2030-01-01T09:30');
   await loadSample(page);

@@ -24,9 +24,12 @@ export function bookingWhen(b, local) {
   return { left, date: dateTimeLabel(b.date, b.time), state: past ? 'past' : 'upcoming' };
 }
 
+// 예약 줄의 ` · 안내: 제목`은 공통 정보의 그 칸을 여는 버튼이 된다 (2026-12-30: 긴 예매 방법을 칸으로 떼어 표로 보인다)
+const BOOKING_GUIDE = / · 안내: ([^·]+?)(?= · |$)/;
+
 /** 예약 줄을 홈에 보일 만큼으로 줄인다: 첫 " · " 앞이 제목, 주소는 남기고, 나머지 메모가 있으면 more가 참 */
 export function bookingBrief(text) {
-  const [title, ...memo] = text.split(' · ');
+  const [title, ...memo] = text.replace(BOOKING_GUIDE, '').split(' · ');
   const rest = memo.join(' · ');
   const urls = rest.match(URL_RE) ?? [];
   const left = urls.reduce((t, u) => t.replace(u, ''), rest).replace(/예약:/g, '').replace(/[\s·]/g, '');
@@ -37,10 +40,12 @@ export function bookingBrief(text) {
 export function bookingItem(b, local, { brief = false } = {}) {
   const w = bookingWhen(b, local);
   const short = brief ? bookingBrief(b.text) : null;
+  const guide = b.text.match(BOOKING_GUIDE)?.[1];
   return el('li', { 'data-test': 'booking', class: w.state === 'upcoming' ? null : w.state },
     el('span', { class: 'booking-left' }, w.left),
     el('div', {}, el('div', { class: 'booking-date' }, w.date),
-      el('div', {}, withUrlLinks(short ? short.title : b.text)),
+      el('div', {}, withUrlLinks(short ? short.title : b.text.replace(BOOKING_GUIDE, ''))),
+      guide ? el('a', { class: 'button small secondary booking-guide', href: `#info/${encodeURIComponent(guide)}`, 'data-test': 'booking-guide' }, `${guide} 방법 보기`) : null,
       short?.urls.length ? el('div', { class: 'booking-link' }, '예약: ', withUrlLinks(short.urls.join(', '))) : null));
 }
 
