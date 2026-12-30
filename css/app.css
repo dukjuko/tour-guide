@@ -733,7 +733,6 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .set-now > .button { margin: 14px 0 0; }
 .set-two { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .set-two > .button { display: flex; align-items: center; justify-content: center; flex: 1 1 128px; margin: 0; padding: 10px 8px; min-height: 52px; white-space: nowrap; }
-.set-now .button.secondary { background: rgba(255, 236, 214, 0.1); }
 .set-two > .button:disabled { opacity: .55; cursor: default; }
 .card.set-list { list-style: none; padding: 4px 18px; margin-top: 0; }
 .set-list > li + li { border-top: 1px solid var(--line); }
@@ -752,6 +751,20 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .icon-eye.set-icon { --si: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2.500%2012S6%205.500%2012%205.500%2021.500%2012%2021.500%2012%2018%2018.500%2012%2018.500%202.500%2012%202.500%2012z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223%22%2F%3E%3C%2Fsvg%3E"); }
 .icon-file.set-icon { --si: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%203h8l4%204v14H6zM14%203v4h4M9%2012h6M9%2016h6%22%2F%3E%3C%2Fsvg%3E"); }
 .icon-info.set-icon { --si: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M12%2011v5.500M12%207.500v.1%22%2F%3E%3C%2Fsvg%3E"); }
+
+/* 버튼 모양 (2026-12-30 덕주 결정, 시안 C "눌리는 모양"): 보조 버튼이 카드 바탕과 거의 같은 색이라 버튼으로 보이지 않았다.
+   바탕을 밝히고 아래쪽에 두께를 둔다. 가장 중요한 버튼만 살구색. 움직이는 효과와 흐린 그림자는 더하지 않는다. */
+:root { --btn: #5a4738; --btn-edge: #866b55; --btn-side: #3f3024; --btn-text: #fff6ec; }
+#app .button { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #b36a2b; }
+#app button.small, #app .button.secondary, #app .back {
+  background: var(--btn); border: 1px solid var(--btn-edge); color: var(--btn-text); font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 244, 232, 0.18), 0 3px 0 var(--btn-side);
+}
+#app .ticket .button { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 3px 0 #6d150d; }
+#app .ticket .button.secondary { --btn: #e2c596; --btn-edge: #8a6540; --btn-side: #a5835a; --btn-text: #33231a; }
+/* 누르는 동안에는 두께가 눌린다. 누를 수 없는 버튼은 두께가 없다 */
+#app button.small:active, #app .button:active, #app .back:active { box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35); }
+#app button.small:disabled, #app .button:disabled { box-shadow: none; opacity: 0.55; cursor: default; }
 
 /* 글자를 크게 쓰는 폰 (2026-12-30): 크롬이 화면을 확대해 폭이 320px보다 좁아진다. 320px 이상에서는 아무것도 바뀌지 않는다. */
 @media (max-width: 319px) {
