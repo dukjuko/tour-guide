@@ -1268,7 +1268,7 @@ test('정보: 하위 목록이 "칸 | 칸"이면 표로 보이고, 예약의 안
   await page.goto(`${base}#settings/file`);
   const file = (await readFile(SAMPLE, 'utf8'))
     .replace('## 예약 일정\n', '## 열차 예매\n\n- 살 표\n  - 구분 | 갈 때 | 올 때\n  - 열차 | 1호 | 2호\n- 순서\n  - ① 자리를 골라요\n- 메모\n  - 가격 | 이 줄은 칸 수가 달라요\n  - 보통 줄\n\n## 예약 일정\n')
-    .replace('- 2029-12-01: 스카이트리 입장 시간 예약', '- 2029-12-02: 열차 지정석 · 안내: 열차 예매');
+    .replace('- 2029-12-01: 스카이트리 입장 시간 예약', '- 2029-12-02: 열차 지정석 · 안내: 열차 예매 · 창가부터');
   await page.setInputFiles('input[type=file]', { name: 'table.md', mimeType: 'text/markdown', buffer: Buffer.from(file) });
   await page.locator('[data-test=saved]').waitFor();
   await page.goto(`${base}#home`);
@@ -1280,6 +1280,15 @@ test('정보: 하위 목록이 "칸 | 칸"이면 표로 보이고, 예약의 안
   assert.equal(await table.count(), 1); // 칸 수가 다른 목록은 표로 만들지 않는다
   assert.deepEqual(await table.locator('th[scope=col]').allInnerTexts(), ['구분', '갈 때', '올 때']);
   assert.deepEqual(await table.locator('tbody td').allInnerTexts(), ['1호', '2호']);
+  await page.evaluate(() => { location.hash = '#info/bookings'; });
+  // 메모는 접어 두고 "자세히"로 펼친다. 다시 그려도 펼친 채로 있다 (2026-12-30)
+  const memo = page.locator('[data-test=booking-memo]').first();
+  assert.equal(await memo.locator('div').isVisible(), false);
+  assert.doesNotMatch(await text(page, '[data-test=booking] .booking-date + div'), /창가/);
+  await memo.locator('summary').click();
+  assert.equal(await memo.locator('div').isVisible(), true);
+  await page.clock.runFor('00:01:00');
+  assert.equal(await page.locator('[data-test=booking-memo]').first().locator('div').isVisible(), true);
   await page.context().close();
 });
 

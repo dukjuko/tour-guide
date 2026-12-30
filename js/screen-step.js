@@ -1,7 +1,7 @@
 // 단계 상세 화면.
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
-import { dayLabel, stepTimes, allSteps, directionsTo, mapSearchUrl, mapPlaceUrl, streetViewUrl, kindKey, modeKey, kindText, todoBox, stationRow, signRow, arrowText } from './screen-parts.js';
+import { dayLabel, stepTimes, allSteps, directionsTo, mapSearchUrl, mapPlaceUrl, streetViewUrl, kindKey, modeKey, kindText, todoBox, stationRow, signRow, arrowText, lineClass } from './screen-parts.js';
 import { stepWalkBox } from './screen-walk.js';
 import { homeScreen } from './screen-home.js';
 import { withTelLinks, GUIDE_PHONE } from './screen-info.js';
@@ -12,7 +12,7 @@ function section(title, ...children) {
   return el('section', { class: 'card' }, el('h3', {}, title), body);
 }
 
-const list = (items) => (items.length ? el('ul', {}, items.map((t) => el('li', {}, t))) : null);
+const list = (items) => (items.length ? el('ul', {}, items.map((t) => el('li', { class: lineClass(Array.isArray(t) ? String(t[0] ?? '') : String(t)) }, t))) : null);
 
 // 사진이 없는 장소 (2026-12-16 덕주 요청, 일반·걷기 여행 모두): 사진 자리에 구글맵 링크를 둬 구글맵에서 사진을 보게 한다.
 // 구글맵 사진은 앱에 가져오지 않는다 (2026-12-11 사진 출처 결정). 덕주가 고른 순서 (2026-12-16 "1번과 2번 섞기"):

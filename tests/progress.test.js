@@ -56,7 +56,7 @@ test('다가오는 예약: 지난 것은 빼고 날짜 순서, 같은 날이면 
 });
 
 test('다가오는 예약: 홈에는 제목과 주소만, 메모가 있으면 알려 준다 (2026-12-24)', async () => {
-  const { bookingBrief } = await import('../js/screen-parts.js');
+  const { bookingBrief, bookingMemo } = await import('../js/screen-parts.js');
   assert.deepEqual(bookingBrief('전망대 예매 (열리자마자) · 예약: https://www.example.com/ticket/'),
     { title: '전망대 예매 (열리자마자)', urls: ['https://www.example.com/ticket/'], more: false });
   assert.deepEqual(bookingBrief('전망대 (2일차) · 14일 전부터. 실패하면 다른 곳 · 예약: https://www.example.com/ticket/'),
@@ -64,6 +64,13 @@ test('다가오는 예약: 홈에는 제목과 주소만, 메모가 있으면 �
   // `안내:`는 버튼이 되므로 메모로 치지 않는다 (2026-12-30)
   assert.deepEqual(bookingBrief('열차 예매 (2일차) · 안내: 열차 예매 · 예약: https://www.example.com/ticket/'),
     { title: '열차 예매 (2일차)', urls: ['https://www.example.com/ticket/'], more: false });
+  // 예약할 곳이 아닌 비교용 주소는 메모에 남기고, 주소에 설명이 붙은 예약 조각은 메모에서도 보인다 (2026-12-30)
+  assert.deepEqual(bookingBrief('열차 (1일차) · 여행사에서 삼 · 공식 표 (비교용): https://www.example.com/a/'),
+    { title: '열차 (1일차)', urls: [], more: true });
+  assert.equal(bookingMemo('열차 (1일차) · 여행사에서 삼 · 공식 표 (비교용): https://www.example.com/a/'), '여행사에서 삼 · 공식 표 (비교용): https://www.example.com/a/');
+  assert.equal(bookingMemo('식당 (1일차) · 금연석 · 예약: https://www.example.com/a/ (가), https://www.example.com/b/ (나)'),
+    '금연석 · 예약: https://www.example.com/a/ (가), https://www.example.com/b/ (나)');
+  assert.equal(bookingMemo('식당 (1일차) · 금연석 · 예약: https://www.example.com/a/'), '금연석');
   assert.deepEqual(bookingBrief('숙소 무료 취소 마감'), { title: '숙소 무료 취소 마감', urls: [], more: false });
 });
 
