@@ -1461,3 +1461,79 @@ test('설정: 연결 QR은 눌러야 보이고 화면을 떠나면 닫힌다. �
   assert.equal(await page.evaluate(() => localStorage.getItem('tour-guide.link')), null);
   await page.context().close();
 });
+
+test('미리 보기: 열차 안에서 열어 넘겨 읽고, 단계 상세에 다녀온다 (2026-12-30)', async () => {
+  const page = await openAt('2030-01-01T10:05'); // 우에노 → 아사쿠사 전철
+  await loadSample(page);
+  const shown = (count) => page.locator('[data-test=preview-count]', { hasText: count }).waitFor(); // 화면이 그 장으로 바뀔 때까지
+  await page.goto(`${base}#home`);
+  const open = page.locator('[data-test=current] [data-test=preview-open]');
+  assert.match(await open.getAttribute('class'), /secondary/); // 채운 버튼은 길찾기 하나
+  await open.click();
+  await shown('1일차 · 1 / 2');
+  assert.match(await text(page, '[data-test=preview]'), /1일차 · 1 \/ 2[\s\S]*아사쿠사[\s\S]*오늘 10:30[\s\S]*3\.9m[\s\S]*큰 등 앞에서/);
+  assert.equal(await page.locator('[data-test=preview-prev]').count(), 0); // 첫 장
+  assert.doesNotMatch(await text(page, '[data-test=preview]'), /첫 번째 좌표/); // 실용 가이드는 단계 상세에만
+  await page.locator('[data-test=preview-photo]').waitFor({ state: 'detached' }); // 사진을 못 받으면 자리도 없앤다
+  // 지도·길찾기는 단계 상세에서, 돌아가기는 읽던 장으로 (지도까지 갔다 와도)
+  await page.locator('[data-test=preview-step]').click();
+  await page.locator('[data-test=step]').waitFor();
+  assert.match(await text(page, 'main'), /여기로 길찾기/);
+  await page.locator('[data-test=step-map]').click();
+  await page.locator('.map').waitFor();
+  await page.goBack();
+  await page.locator('[data-test=step]').waitFor();
+  assert.equal(await text(page, '.back'), '미리 보기');
+  await page.locator('.back').click();
+  await shown('1일차 · 1 / 2');
+  // 다음 장, 다음 날, 끝
+  await page.locator('[data-test=preview-next]').click();
+  await shown('1일차 · 2 / 2');
+  assert.match(await text(page, '[data-test=preview]'), /1일차 · 2 \/ 2[\s\S]*스카이트리/);
+  assert.match(await text(page, '[data-test=preview-next]'), /2일차 보기/);
+  // 옆으로 밀기: 왼쪽은 다음, 오른쪽은 이전, 위아래로 읽는 움직임은 그대로
+  const drag = (dx, dy) => page.evaluate(([x, y]) => {
+    const n = document.querySelector('[data-test=preview]');
+    const touch = (cx, cy) => new Touch({ identifier: 1, target: n, clientX: cx, clientY: cy });
+    n.dispatchEvent(new TouchEvent('touchstart', { touches: [touch(200, 300)], changedTouches: [touch(200, 300)] }));
+    n.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [touch(200 + x, 300 + y)] }));
+  }, [dx, dy]);
+  await drag(-80, 200);
+  assert.match(page.url(), /#preview\/1-5$/);
+  await drag(-120, 10);
+  await shown('2일차 · 1 / 1');
+  assert.match(await text(page, '[data-test=preview]'), /2일차 · 1 \/ 1[\s\S]*2일차 · 1\/2 \(수\) 09:00/);
+  await drag(120, 10);
+  await shown('1일차 · 2 / 2');
+  await page.locator('[data-test=preview-next]').click();
+  await shown('2일차 · 1 / 1');
+  await page.locator('[data-test=preview-end]').click();
+  await page.locator('[data-test=current]').waitFor(); // 홈
+  // 체류 단계에는 버튼이 없고, 없는 단계 주소는 홈
+  await page.clock.runFor('00:30:00');
+  assert.equal(await page.locator('[data-test=preview-open]').count(), 0);
+  await page.goto(`${base}#preview/9-9`);
+  await page.locator('[data-test=current]').waitFor();
+  await page.context().close();
+});
+
+test('미리 보기: 좁은 폭에서도 넘치지 않고, 끝까지 내리면 마지막 줄이 넘기는 버튼에 가리지 않는다', async () => {
+  const page = await openAt('2030-01-01T10:05');
+  await loadSample(page);
+  for (const width of [280, 320, 360, 412]) {
+    await page.setViewportSize({ width, height: 640 });
+    for (const id of ['1-3', '1-5', '2-2']) {
+      await page.goto(`${base}#preview/${id}`);
+      await page.locator('[data-test=preview]').waitFor();
+      const r = await page.evaluate(() => {
+        window.scrollTo(0, document.body.scrollHeight);
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        return { over: document.documentElement.scrollWidth - window.innerWidth, gap: box('.preview-nav').top - box('.preview-step').bottom, tabs: box('.tabs').top - box('.preview-nav').bottom };
+      });
+      assert.ok(r.over <= 0, `${width} ${id} 넘침 ${r.over}`);
+      assert.ok(r.gap >= 0, `${width} ${id} 가림 ${r.gap}`);
+      assert.ok(Math.abs(r.tabs) <= 1, `${width} ${id} 아래 탭과의 틈 ${r.tabs}`);
+    }
+  }
+  await page.context().close();
+});

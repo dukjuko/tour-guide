@@ -11,6 +11,7 @@ import { mealsScreen } from './screen-meals.js';
 import { mealDays } from './meals.js';
 import { stampsScreen } from './screen-stamps.js';
 import { stampDays } from './stamps.js';
+import { previewScreen, storySteps } from './screen-preview.js';
 import { stepScreen } from './screen-step.js';
 import { settingsScreen } from './screen-settings.js';
 import { mapScreen } from './screen-map.js';
@@ -205,6 +206,8 @@ function parseRoute() {
   // 식단이 없는 여행이면 일정 탭을 보인다 (앞 여행의 식단표를 열어 둔 채 다른 여행을 받은 경우)
   if (name === 'meals') return state.saved?.trip && mealDays(state.saved.trip).length ? { name } : { name: 'timeline', day: null };
   if (name === 'stamps' && stampDays(state.saved?.trip).length) return { name }; // 도장이 없는 여행이면 홈
+  // 이야기가 있는 단계만 (일반 여행). 새 판에서 그 단계가 없어졌으면 홈
+  if (name === 'preview' && storySteps(state.saved?.trip).some((s) => s.id === arg)) return { name, id: arg };
   if (name === 'info') return { name, part: decodeStep(arg) }; // #info/<칸 제목>, #info/bookings (js/screen-info.js)
   if (name === 'step') return { name, id: arg };
   if (name === 'settings') return { name, part: settingsPart(arg) };
@@ -249,6 +252,7 @@ function render() {
   const screen = route.name === 'timeline' ? timelineScreen(ctx, route.day)
     : route.name === 'meals' ? mealsScreen(ctx)
     : route.name === 'stamps' ? stampsScreen(ctx)
+    : route.name === 'preview' ? previewScreen(ctx, route.id)
     : route.name === 'map' ? mapScreen(ctx, route.day, route.step)
     : route.name === 'info' ? infoScreen(ctx, route.part)
     : route.name === 'step' ? stepScreen(ctx, route.id)
@@ -272,8 +276,8 @@ function render() {
   document.documentElement.style.setProperty('--bars-h', `${document.querySelector('.top-bars')?.offsetHeight ?? 0}px`);
 }
 
-// 단계 상세를 어디서 열었는지: 'meals' | 'stamps' | null(일정)
-const cameFrom = (name) => (name === 'meals' || name === 'stamps' ? name : null);
+// 단계 상세를 어디서 열었는지: 'meals' | 'stamps' | 'preview' | null(일정)
+const cameFrom = (name) => (['meals', 'stamps', 'preview'].includes(name) ? name : null);
 let from = cameFrom(parseRoute().name);
 window.addEventListener('hashchange', () => {
   if (openIncomingLink()) return; // 앱이 이미 열려 있을 때 연결 주소로 들어온 경우 (2026-12-22)

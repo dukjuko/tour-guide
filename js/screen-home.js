@@ -9,6 +9,7 @@ import { onFoot, walkHome, rescueButton } from './screen-walk-home.js';
 import { tripCard, dayProgress } from './screen-trip-card.js';
 import { isWalkTrip } from './walk.js';
 import { sharkRow } from './screen-stamps.js';
+import { previewFrom, previewButton } from './screen-preview.js';
 import { firstCard } from './screen-remote.js';
 
 const JUDGEMENT_TEXT = {
@@ -73,9 +74,10 @@ function tripCards(ctx, current, next, judgement) {
   const { location } = ctx;
   const { deadlines } = ctx.time;
   const { date } = ctx.pos.day; // 다음 카드도 같은 날 단계다
+  const preview = current && previewFrom(ctx.trip, current); // 비행기·열차에서 읽을 다음 이야기
   return {
     now: current ? tripCard(current, '지금', cardBody(current, '지금', { judgement, location, deadlines }),
-      { date, current: true, badge: judgementBadge(judgement, location, current), deadlines: deadlineLines(deadlines), go: judgement !== 'arrived', primary: moving }) : null,
+      { date, current: true, badge: judgementBadge(judgement, location, current), deadlines: deadlineLines(deadlines), go: judgement !== 'arrived', primary: moving, extra: preview && ((secondary) => previewButton(preview, secondary)) }) : null,
     next: next ? tripCard(next, '다음', cardBody(next, '다음', { judgement: null, location, deadlines: [] }), { date, primary: !moving }) : null,
   };
 }

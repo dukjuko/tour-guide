@@ -14,7 +14,7 @@ const STEP_KEYS = {
   '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '구글맵 검색': { multi: true }, '구글맵 장소': { multi: true }, '할 일': {}, '도착 시각': {},
   '가이드': { list: true }, '확인 필요': { list: true }, '사진': { multi: true }, '역': { multi: true },
   '개찰구': { multi: true }, '출구': { multi: true }, '탈것': {},
-  '식단': {}, '간식': { multi: true }, '식당 예약': {}, '한마디': {}, '도장': {},
+  '식단': {}, '간식': { multi: true }, '식당 예약': {}, '한마디': {}, '도장': {}, '이야기': { list: true },
 };
 
 // 걷기 모드 키 (2026-12-16 덕주 결정, docs/format.md "걷기 여행"). 머리말에 "모드: 걷기"가 있을 때만 읽는다.
@@ -270,7 +270,7 @@ function makeStep(line, n, day, err) {
     kind: null, timing: null, deadlines: [], fixed: null,
     place: null, placeCandidates: [], means: null, via: null, from: null, to: null,
     coords: [], judgeCoord: null, arrivalRadius: null, stayRange: null,
-    directions: [], mapSearches: [], mapPlaces: [], stations: [], signs: [], modes: [], todo: null, meal: null, snacks: [], reservation: null, sharkLine: null, stamp: null, guide: [], checks: [], photos: [], photoNote: null,
+    directions: [], mapSearches: [], mapPlaces: [], stations: [], signs: [], modes: [], todo: null, meal: null, snacks: [], reservation: null, sharkLine: null, stamp: null, story: [], guide: [], checks: [], photos: [], photoNote: null,
     seen: {},
   };
 }
@@ -452,8 +452,9 @@ function readStepItem(line, n, step, err, warn, walking = false) {
     }
     case '장소 후보':
     case '가이드':
+    case '이야기': // 미리 보기 화면의 읽을거리. 하위 목록 한 줄이 문단 하나 (js/screen-preview.js)
     case '확인 필요': {
-      const target = key === '장소 후보' ? step.placeCandidates : key === '가이드' ? step.guide : step.checks;
+      const target = { '장소 후보': step.placeCandidates, '가이드': step.guide, '이야기': step.story, '확인 필요': step.checks }[key];
       if (value) target.push(value);
       return target;
     }

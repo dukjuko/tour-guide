@@ -78,11 +78,14 @@ function goButtons(step, primary) {
  * @param body 승차권이 아닐 때 보일 내용 (홈의 앞 카드 내용)
  * @param opts {date: 그 단계의 날짜, current, badge, deadlines: 화면 요소들, go: 길찾기 버튼을 보일지, primary: 버튼을 강조색으로 채울지}
  */
-export function tripCard(step, label, body, { date, current = false, badge = null, deadlines = [], go = true, primary = true } = {}) {
+export function tripCard(step, label, body, { date, current = false, badge = null, deadlines = [], go = true, primary = true, extra = null } = {}) {
   const ticket = isTicket(step);
+  const buttons = go ? goButtons(step, primary) : [];
+  // extra: 길찾기 아래에 더하는 버튼 (이동 중의 미리 보기). 길찾기가 없으면 이 버튼이 채운 버튼이 된다
+  if (extra) buttons.push(extra(buttons.length > 0));
   return el('section', { class: `card step-card trip-card${ticket ? ' ticket' : ''}${current ? ' current' : ''}`, 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step), 'data-test': current ? 'current' : 'next' },
     el('a', { class: 'card-link', href: `#step/${step.id}` }, ticket ? ticketBody(step, label, { badge, deadlines, date }) : body),
-    ticket ? el('div', { class: 'ticket-foot' }, go ? goButtons(step, primary) : null) : go ? goButtons(step, primary) : null);
+    ticket ? el('div', { class: 'ticket-foot' }, buttons) : buttons);
 }
 
 /** 오늘 몇 번째 단계인지 (첫 단계 전이면 0) */
