@@ -64,6 +64,23 @@ function goLodging(lodging) {
   return el('a', { class: 'button', href: `${directionsTo(lodging)}&travelmode=transit`, target: '_blank', rel: 'noopener', 'data-test': 'go-lodging' }, '숙소로 돌아가기 (현재 위치에서)');
 }
 
+// 하위 목록이 모두 "칸 | 칸 | 칸"이면 표로 그린다. 첫 줄이 머리, 첫 칸이 줄 이름 (2026-12-30).
+// 마크다운 표로 적지 않는 까닭: 표를 모르는 앞 버전의 앱도 파일을 오류 없이 읽어야 한다
+export function subTable(sub) {
+  const rows = sub.map((t) => t.split(' | ').map((c) => c.trim()));
+  return rows.length > 1 && rows[0].length > 1 && rows.every((r) => r.length === rows[0].length) ? rows : null;
+}
+
+function subList(sub) {
+  const rows = subTable(sub);
+  const text = (t) => withUrlLinks(withTelLinks(t, GUIDE_PHONE));
+  // ①②③으로 시작하는 줄은 번호가 있으니 점을 찍지 않는다
+  if (!rows) return el('ul', { class: sub.every((t) => /^[①-⑳]/.test(t)) ? 'numbered' : null }, sub.map((t) => el('li', {}, text(t))));
+  return el('div', { class: 'info-table-box' }, el('table', { class: 'info-table', 'data-test': 'info-table' },
+    el('thead', {}, el('tr', {}, rows[0].map((c) => el('th', { scope: 'col' }, c)))),
+    el('tbody', {}, rows.slice(1).map(([name, ...cells]) => el('tr', {}, el('th', { scope: 'row' }, name), cells.map((c) => el('td', {}, text(c))))))));
+}
+
 function partCard(ctx, part, lodging) {
   // 예약 일정은 홈의 "다가오는 예약"과 같은 표기로, 지난 것과 날짜 미정까지 모두 (2026-12-16)
   if (part.title === BOOKINGS && ctx.trip.bookings.length) {
@@ -78,7 +95,7 @@ function partCard(ctx, part, lodging) {
     el('h2', {}, part.title),
     lodgingPart && lodging ? goLodging(lodging) : null,
     items.length ? el('ul', { class: contacts ? 'contacts' : null }, items.map((it) => el('li', {}, (contacts ? telItem(it.text) : null) ?? withUrlLinks(withTelLinks(it.text, GUIDE_PHONE)),
-      it.sub.length ? el('ul', {}, it.sub.map((t) => el('li', {}, withUrlLinks(withTelLinks(t, GUIDE_PHONE))))) : null))) : null);
+      it.sub.length ? subList(it.sub) : null))) : null);
 }
 
 // 끝의 괄호 설명은 옅게: "길 상황 (12/9 확인)"

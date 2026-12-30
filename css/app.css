@@ -259,6 +259,16 @@ a[href^="tel:"] { white-space: nowrap; }
 .booking-list li:first-child { border-top: 0; }
 /* 띄어쓰기 없는 긴 일본어 주소나 이름이 폭 360px 화면을 넘지 않게 (2026-12-22) */
 .booking-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.booking-guide { margin: 8px 0 2px; }
+/* 정보 탭의 표: 목록 안에 있어 왼쪽 여백만큼 당겨 카드 폭을 다 쓴다. 글자를 아주 크게 쓰는 폰에서는 표만 옆으로 민다 */
+.info-table-box { margin: 8px 0 14px -20px; overflow-x: auto; }
+.card .numbered { list-style: none; padding-left: 0; }
+li.numbered-line { list-style: none; margin-left: -20px; }
+.info-table { width: 100%; min-width: 248px; border-collapse: collapse; table-layout: fixed; font-size: 15px; line-height: 1.4; }
+.info-table th, .info-table td { padding: 9px 6px; text-align: left; vertical-align: top; border-top: 1px solid var(--line); overflow-wrap: anywhere; word-break: keep-all; }
+.info-table thead th { border-top: 0; background: rgba(255, 176, 102, 0.16); color: var(--accent); }
+.info-table th:first-child { width: 3.4em; padding-left: 8px; }
+.info-table tbody th { color: var(--muted); font-weight: 600; }
 .row > span { min-width: 0; overflow-wrap: anywhere; }
 h1, h2, h3, .step-title { overflow-wrap: anywhere; }
 .booking-left { flex: none; min-width: 52px; padding: 3px 8px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; }

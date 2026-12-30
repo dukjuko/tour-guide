@@ -3,7 +3,7 @@
 import { el } from './dom.js';
 import { daysBetween, judgeRange, formatMinutes, localParts } from './progress.js';
 import { distanceMeters } from './geo.js';
-import { dayLabel, shortDate, shortName, stepTime, stepTimes, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem, bookingBrief, arrowText } from './screen-parts.js';
+import { dayLabel, shortDate, shortName, stepTime, stepTimes, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem, bookingBrief, lineClass, arrowText } from './screen-parts.js';
 import { walkCard, walkFacts, walkUrgent } from './screen-walk.js';
 import { onFoot, walkHome, rescueButton } from './screen-walk-home.js';
 import { tripCard, dayProgress } from './screen-trip-card.js';
@@ -33,7 +33,7 @@ function arrivalDetails(step) {
   const rest = step.guide.length - GUIDE_PREVIEW;
   const more = [rest > 0 ? `가이드 ${rest}줄 더` : null, step.photos.length ? `사진 ${step.photos.length}장` : null].filter(Boolean);
   return [
-    step.guide.length ? el('ul', { class: 'guide' }, step.guide.slice(0, GUIDE_PREVIEW).map((g) => el('li', {}, g))) : null,
+    step.guide.length ? el('ul', { class: 'guide' }, step.guide.slice(0, GUIDE_PREVIEW).map((g) => el('li', { class: lineClass(g) }, g))) : null,
     more.length ? el('div', { class: 'more', 'data-test': 'more' }, `${more.join(', ')} · 눌러서 보기`) : null,
   ];
 }

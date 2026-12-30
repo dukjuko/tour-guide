@@ -24,24 +24,44 @@ export function bookingWhen(b, local) {
   return { left, date: dateTimeLabel(b.date, b.time), state: past ? 'past' : 'upcoming' };
 }
 
-/** 예약 줄을 홈에 보일 만큼으로 줄인다: 첫 " · " 앞이 제목, 주소는 남기고, 나머지 메모가 있으면 more가 참 */
+// 예약 줄의 ` · 안내: 제목`은 공통 정보의 그 칸을 여는 버튼이 된다 (2026-12-30: 긴 예매 방법을 칸으로 떼어 표로 보인다)
+const BOOKING_GUIDE = / · 안내: ([^·]+?)(?= · |$)/;
+
+const bookingParts = (text) => text.replace(BOOKING_GUIDE, '').split(' · ');
+
+/** 예약 줄의 메모: 제목과, 주소만 적은 `예약:` 조각을 뺀 나머지. 비교용처럼 `예약:`이 아닌 주소는 메모에 남는다 */
+export const bookingMemo = (text) => bookingParts(text).slice(1)
+  .filter((p) => !p.startsWith('예약:') || p.replace(URL_RE, '').replace(/예약:|[\s,]/g, '')).join(' · ');
+
+/** 예약 줄을 짧게 줄인다: 첫 " · " 앞이 제목, `예약:`에 적은 주소는 남기고, 나머지 메모가 있으면 more가 참 */
 export function bookingBrief(text) {
-  const [title, ...memo] = text.split(' · ');
-  const rest = memo.join(' · ');
-  const urls = rest.match(URL_RE) ?? [];
-  const left = urls.reduce((t, u) => t.replace(u, ''), rest).replace(/예약:/g, '').replace(/[\s·]/g, '');
-  return { title, urls, more: left !== '' };
+  const [title, ...memo] = bookingParts(text);
+  const urls = memo.filter((p) => p.startsWith('예약:')).flatMap((p) => p.match(URL_RE) ?? []);
+  return { title, urls, more: bookingMemo(text) !== '' };
 }
 
-/** brief: 홈에서는 날짜·제목·예약 주소만 (2026-12-24 덕주 결정). 메모까지는 정보 탭에서 본다 */
+// 펼쳐 둔 메모. 화면을 다시 그려도 그대로 둔다
+const openMemos = new Set();
+
+function memoBlock(text) {
+  const memo = bookingMemo(text);
+  if (!memo) return null;
+  return el('details', { class: 'walk-details', 'data-test': 'booking-memo', open: openMemos.has(text) ? '' : null, ontoggle: (e) => { if (e.target.open) openMemos.add(text); else openMemos.delete(text); } },
+    el('summary', {}, '자세히'), el('div', { class: 'muted' }, withUrlLinks(memo)));
+}
+
+/** 날짜·제목·예약 주소만 보인다. 홈(brief)에는 메모가 없고 (2026-12-24 덕주 결정), 정보 탭에서는 "자세히"로 펼친다 (2026-12-30 덕주 결정) */
 export function bookingItem(b, local, { brief = false } = {}) {
   const w = bookingWhen(b, local);
-  const short = brief ? bookingBrief(b.text) : null;
+  const short = bookingBrief(b.text);
+  const guide = b.text.match(BOOKING_GUIDE)?.[1];
   return el('li', { 'data-test': 'booking', class: w.state === 'upcoming' ? null : w.state },
     el('span', { class: 'booking-left' }, w.left),
     el('div', {}, el('div', { class: 'booking-date' }, w.date),
-      el('div', {}, withUrlLinks(short ? short.title : b.text)),
-      short?.urls.length ? el('div', { class: 'booking-link' }, '예약: ', withUrlLinks(short.urls.join(', '))) : null));
+      el('div', {}, withUrlLinks(short.title)),
+      guide ? el('a', { class: 'button small secondary booking-guide', href: `#info/${encodeURIComponent(guide)}`, 'data-test': 'booking-guide' }, `${guide} 방법 보기`) : null,
+      short.urls.length ? el('div', { class: 'booking-link' }, '예약: ', withUrlLinks(short.urls.join(', '))) : null,
+      brief ? null : memoBlock(b.text)));
 }
 
 // 설정 첫 화면과 여행 전 홈에 쓰는 짧은 여행 이름: 끝의 괄호 설명을 뺀다. 전체 이름은 "일정 파일"에 있다
@@ -56,6 +76,9 @@ export const stepTimes = (step) => (step.time && step.arrive ? arrowText(`${step
 
 /** 제목의 화살표가 줄 끝에 홀로 남지 않고 다음 이름과 함께 넘어가게 한다: "우에노" / "→ 아사쿠사" */
 export const arrowText = (text) => text.replaceAll('→ ', '→\u00a0');
+
+// ①②③으로 시작하는 줄은 번호가 있으니 점을 찍지 않는다 (2026-12-30)
+export const lineClass = (text) => (/^[①-⑳]/.test(text) ? 'numbered-line' : null);
 
 export const allSteps = (trip) => trip.days.flatMap((d) => d.steps);
 
