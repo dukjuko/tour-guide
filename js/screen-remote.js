@@ -115,6 +115,21 @@ export function connectCard(ctx) {
     messageLine(ctx), scanButton(ctx));
 }
 
+/** 받은 여행이 없는 폰의 홈·일정·지도·정보. 설정을 거치지 않고 바로 QR을 찍는다 (2026-12-30 덕주 결정) */
+export function firstCard(ctx) {
+  if (ctx.remote.link) {
+    return el('section', { class: 'card', 'data-test': 'no-trip' },
+      el('h2', {}, '볼 여행을 골라 주세요'),
+      el('p', { class: 'muted' }, '연결은 끝났어요. 이제 여행을 고르면 돼요.'),
+      el('a', { class: 'button', href: '#settings' }, '여행 고르기'));
+  }
+  return el('section', { class: 'card', 'data-test': 'no-trip' },
+    el('h2', {}, '아직 받은 여행이 없어요'),
+    el('p', { class: 'muted' }, '먼저 쓰던 가족 폰의 설정 → 드라이브 연결에 있는 QR을 찍으면 여행을 받을 수 있어요.'),
+    messageLine(ctx), scanButton(ctx),
+    el('a', { class: 'button secondary', href: '#settings', 'data-test': 'no-trip-other' }, '다른 방법으로 받기'));
+}
+
 /**
  * "지금 여행" 카드의 아래쪽: 새 일정 버전이 있는지와 버튼.
  * 확인하지 못했을 때는 최신이라고 말하지 않는다 (2026-12-30 시안 검토).

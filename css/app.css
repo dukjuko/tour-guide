@@ -122,6 +122,10 @@ select { width: 100%; margin-bottom: 8px; }
 .mark.todo-mark { border-color: var(--warn); color: var(--text); }
 .location-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 4px 0; font-size: 15px; }
 .location-bar button.small { margin: 0; }
+.location-off { font-size: 15px; }
+.location-off strong { color: var(--warn); }
+.location-off ol { margin: 6px 0 12px; padding-left: 22px; }
+.location-off li { margin-block: 4px; }
 
 /* 지도 */
 .map { height: calc(100vh - 340px); min-height: 300px; border-radius: 14px; overflow: hidden; background: var(--card); margin-bottom: 10px; }

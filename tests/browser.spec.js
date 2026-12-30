@@ -59,9 +59,15 @@ async function loadSample(page) {
   await page.locator('[data-test=saved]').waitFor();
 }
 
-test('파일이 없으면 홈에서 불러오기를 안내한다', async () => {
+test('받은 여행이 없으면 홈에서 바로 QR을 찍거나 다른 방법을 고른다', async () => {
   const page = await openAt('2030-01-01T09:30');
-  assert.match(await text(page, 'main'), /진행용 파일이 없어요/);
+  assert.match(await text(page, '[data-test=no-trip]'), /아직 받은 여행이 없어요/);
+  // QR을 못 찍는 폰이면 까닭을 그 자리에서 말한다
+  await page.evaluate(() => { globalThis.BarcodeDetector = undefined; });
+  await page.locator('[data-test=remote-scan]').click();
+  assert.match(await text(page, '[data-test=no-trip] [data-test=remote-message]'), /QR을 못 찍어요/);
+  await page.locator('[data-test=no-trip-other]').click();
+  await page.locator('[data-test=remote]').waitFor();
   await page.context().close();
 });
 
@@ -287,12 +293,22 @@ test('다음 단계 장소에 도착함 (B3, D4)', async () => {
   await page.context().close();
 });
 
-test('위치 권한이 없으면 "위치 권한 없음", 지금 단계는 그대로 (C6)', async () => {
+test('위치 권한이 없으면 켜는 방법을 한 번만 알리고, 지금 단계는 그대로 (C6)', async () => {
   const page = await openAt('2030-01-01T10:45');
   await loadSample(page);
   await page.goto(`${base}#home`);
-  await page.locator('[data-test=judgement][data-judgement=denied]').waitFor();
+  await page.locator('[data-test=location-off]').waitFor();
+  assert.equal(await page.locator('[data-test=judgement]').count(), 0);
+  assert.equal(((await text(page, 'main')).match(/위치 꺼짐/g) ?? []).length, 1);
+  await page.locator('[data-test=location-off] summary').click();
+  assert.match(await text(page, '[data-test=location-off]'), /사이트 설정/);
   assert.match(await text(page, '[data-test=current]'), /아사쿠사/);
+  // 허용하고 돌아와 새로 고치면 보통 위치 줄로 돌아온다
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({ latitude: 35.7148, longitude: 139.7967, accuracy: 10 });
+  await page.locator('[data-test=refresh-location]').click();
+  await page.locator('[data-test=location-status]', { hasText: '받음' }).waitFor();
+  assert.equal(await page.locator('[data-test=location-off]').count(), 0);
   await page.context().close();
 });
 

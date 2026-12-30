@@ -9,6 +9,7 @@ import { onFoot, walkHome, rescueButton } from './screen-walk-home.js';
 import { tripCard, dayProgress } from './screen-trip-card.js';
 import { isWalkTrip } from './walk.js';
 import { sharkRow } from './screen-stamps.js';
+import { firstCard } from './screen-remote.js';
 
 const JUDGEMENT_TEXT = {
   arrived: '도착함', notYet: '아직', lowAccuracy: '위치 정확도 낮음', noCompare: '위치 비교 안 함',
@@ -17,7 +18,8 @@ const JUDGEMENT_TEXT = {
 };
 
 function judgementBadge(judgement, location, step) {
-  if (!judgement) return null;
+  // 위치가 꺼져 있다는 말은 아래 위치 줄에서 켜는 방법과 함께 한 번만 한다 (2026-12-30 덕주 결정)
+  if (!judgement || judgement === 'denied') return null;
   let text = JUDGEMENT_TEXT[judgement];
   if (judgement === 'lowAccuracy') text += ` (오차 ${Math.round(location.accuracy)}m, 거리 ${Math.round(distanceMeters(step.judgeCoord, location))}m, 기준 ${judgeRange(step)}m)`;
   return el('div', { class: `badge ${judgement}`, 'data-test': 'judgement', 'data-judgement': judgement }, text);
@@ -86,9 +88,22 @@ function nextArrivedCard(step) {
     arrivalDetails(step));
 }
 
+let helpOpen = false; // 화면을 새로 그려도 펼친 채로 둔다
+
 function locationBar(ctx) {
   const loc = ctx.location;
   const simulated = ctx.inspect.enabled && ctx.inspect.location.mode !== 'real';
+  const refresh = simulated ? null : el('button', { type: 'button', class: 'small', 'data-test': 'refresh-location', onclick: ctx.actions.refreshLocation, disabled: ctx.locating }, '위치 새로 고침');
+  if (loc?.error === 'denied' && !ctx.locating) {
+    return el('section', { class: 'card location-off', 'data-test': 'location-off' },
+      el('div', {}, el('strong', {}, `위치 꺼짐${simulated ? ' (점검 모드 흉내 위치)' : ''}`), el('div', { class: 'muted' }, '지금과 다음은 시각으로 안내해요.')),
+      el('details', { class: 'walk-details', open: helpOpen, ontoggle: (ev) => { helpOpen = ev.target.open; } }, el('summary', {}, '위치 켜는 방법'),
+        el('ol', {},
+          el('li', {}, '폰의 위치(GPS)가 켜져 있는지 봐요.'),
+          el('li', {}, `Chrome 앱의 ⋮ → 설정 → 사이트 설정 → 위치에서 ${location.host}를 허용해요.`),
+          el('li', {}, '여기로 돌아와 "위치 새로 고침"을 눌러요.')),
+        refresh));
+  }
   let status = ctx.locationNeeded ? '위치를 아직 받지 못했어요' : '지금은 위치로 판정할 단계가 없어 위치를 받지 않아요';
   if (simulated) status = '점검 모드 흉내 위치';
   else if (ctx.locating) status = '위치 확인 중…';
@@ -98,7 +113,7 @@ function locationBar(ctx) {
   else if (loc?.error) status = JUDGEMENT_TEXT[loc.error];
   return el('div', { class: 'location-bar' },
     el('span', { class: 'muted', 'data-test': 'location-status' }, status),
-    simulated ? null : el('button', { type: 'button', class: 'small', 'data-test': 'refresh-location', onclick: ctx.actions.refreshLocation, disabled: ctx.locating }, '위치 새로 고침'));
+    refresh);
 }
 
 // 걷는 중의 홈에 두는 다음 고정 일정까지 여유 시간 (기능 7). 60분 안일 때만 timeInfo가 돌려준다. 보통 홈은 날짜 칸 안에 둔다.
@@ -189,12 +204,10 @@ function pausedCard(ctx) {
 export function homeScreen(ctx) {
   if (!ctx.trip) {
     // 저장된 파일이 이 앱 버전에서 형식 오류가 나면 "없어요" 대신 이유를 보여준다 (2026-12-16)
-    const broken = ctx.rejected?.stored;
-    return el('section', { class: 'card', 'data-test': broken ? 'saved-broken' : null },
-      el('h2', {}, broken ? '저장된 진행용 파일을 읽을 수 없어요' : '진행용 파일이 없어요'),
-      el('p', { class: 'muted' }, broken
-        ? `"${ctx.rejected.name}"에 이 앱 버전에서 형식 오류 ${ctx.rejected.trip.errors.length}개가 있어요. 설정에서 오류를 보고, 진행용 파일의 새 일정 버전을 불러오세요.`
-        : '설정에서 연결 QR을 찍어 여행을 받거나, 진행용 파일을 불러오세요.'),
+    if (!ctx.rejected?.stored) return firstCard(ctx);
+    return el('section', { class: 'card', 'data-test': 'saved-broken' },
+      el('h2', {}, '저장된 진행용 파일을 읽을 수 없어요'),
+      el('p', { class: 'muted' }, `"${ctx.rejected.name}"에 이 앱 버전에서 형식 오류 ${ctx.rejected.trip.errors.length}개가 있어요. 설정에서 오류를 보고, 진행용 파일의 새 일정 버전을 불러오세요.`),
       el('a', { class: 'button', href: '#settings' }, '설정으로'));
   }
   const { pos, trip, local } = ctx;
