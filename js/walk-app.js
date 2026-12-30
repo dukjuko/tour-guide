@@ -215,6 +215,7 @@ export function walkActions(get, ui, done) {
         try {
           // 진행용 파일의 GPX 이름으로 저장한다 (그날 트랙을 그 이름으로 찾음)
           store.saveGpx(m.name, points, new Date().toISOString(), file.src ?? null, ele);
+          result.quiet = Boolean(file.src) && m.how === 'exact'; // 드라이브에서 이름 그대로 받은 GPX는 목록의 "받음"으로 충분하다
           result.message = m.how === 'exact' ? `불러옴 (${size})` : `이름이 조금 달라 ${dayText(m.name)} GPX "${m.name}"로 불러옴 (${size})`;
         } catch {
           Object.assign(result, { ok: false, full: true, message: '폰 저장 공간이 모자라 저장하지 못했어요.' });

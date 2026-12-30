@@ -126,7 +126,7 @@ export function walkCard(ctx) {
   if (!info) return null;
   if (info.missing) {
     // 파일 이름이 길어 문장 안에 넣지 않고 따로 적는다 (좁은 화면에서는 아무 데서나 줄을 바꿈)
-    return el('a', { class: 'card walk-card', href: '#settings', 'data-test': 'walk' },
+    return el('a', { class: 'card walk-card', href: '#settings/walk', 'data-test': 'walk' },
       el('div', { class: 'card-label' }, '걷기'),
       el('p', {}, '오늘 걸을 GPX를 아직 불러오지 않았어요.'),
       el('p', { class: 'muted small walk-gpx-name' }, `파일 이름: ${info.missing}`),
@@ -157,7 +157,23 @@ export function stepWalkBox(step) {
     step.walk.fallback ? el('div', { class: 'muted' }, `못 맞추면: ${step.walk.fallback}`) : null);
 }
 
-/** 설정 화면의 걷기 여행 칸. 걷기 여행 파일이 아니면 null. */
+const gpxResults = (results) => (results.length ? el('section', { class: 'card', 'data-test': 'gpx-result' },
+  el('h2', {}, 'GPX 불러오기 결과'),
+  el('ul', {}, results.map((r) => el('li', { class: r.ok ? '' : 'warn' }, `${r.name}: ${r.message}`)))) : null);
+
+/** 설정 첫 화면의 걷기 여행 알림: 막 불러왔는데 GPX가 빠졌을 때와 저장하지 못한 GPX. 알릴 것이 없으면 null들 */
+export function walkAlerts(ctx) {
+  const w = ctx.walk;
+  if (!w || ctx.remote?.ui.busy === 'pick') return null; // GPX를 받는 동안에는 아직 없다고 말하지 않는다
+  return [
+    w.justLoaded && w.enabled && w.days.some((d) => d.length === null) ? el('section', { class: 'card walk-notice', 'data-test': 'walk-notice' },
+      el('h2', {}, '걷기 여행 파일이에요'),
+      el('p', {}, '날짜별 GPX가 있어야 남은 거리와 도착 한계를 계산해요. 아래 "걷기 여행"에서 불러오세요.')) : null,
+    gpxResults((w.gpxResult ?? []).filter((r) => !r.ok)),
+  ];
+}
+
+/** "걷기 여행" 화면. 걷기 여행 파일이 아니면 null. */
 export function walkSettings(ctx) {
   const w = ctx.walk;
   if (!w) return null;
@@ -167,24 +183,26 @@ export function walkSettings(ctx) {
     if (files.length) actions.walk.loadGpx(files);
   } });
   return [
-    w.justLoaded ? el('section', { class: 'card walk-notice', 'data-test': 'walk-notice' },
-      el('h2', {}, '걷기 여행 파일이에요'),
-      el('p', {}, '홈 화면에 걷기 카드(남은 거리, 도착 한계, 해 지는 시각)가 보여요. 아래에서 날짜별 GPX를 불러오세요.'),
-      el('p', { class: 'muted' }, '이 폰에서만 일반 화면으로 보려면 아래 "일반 화면으로 보기"를 누르세요.')) : null,
-    w.gpxResult ? el('section', { class: 'card', 'data-test': 'gpx-result' },
-      el('h2', {}, 'GPX 불러오기 결과'),
-      el('ul', {}, w.gpxResult.map((r) => el('li', { class: r.ok ? '' : 'warn' }, `${r.name}: ${r.message}`)))) : null,
+    gpxResults((w.gpxResult ?? []).filter((r) => !r.quiet)),
     el('section', { class: 'card', 'data-test': 'walk-settings' },
-      el('h2', {}, '걷기 여행'),
-      el('p', {}, w.enabled ? '이 폰은 걷기 화면으로 보고 있어요.' : '이 폰은 일반 화면으로 보고 있어요 (진행용 파일은 걷기 여행).'),
+      el('h2', {}, '날짜별 GPX'),
+      // 파일 이름은 길어서 아직 없는 날만 적는다 (직접 고를 때 필요)
+      el('ul', { class: 'gpx-list', 'data-test': 'gpx-list' }, w.days.map((d) => el('li', {},
+        el('div', { class: 'gpx-day' },
+          el('span', {}, `${d.number}일차${d.length === null ? '' : ` · ${km(d.length)}`}`),
+          d.length === null ? el('span', { class: 'warn' }, '없음') : el('span', { class: 'gpx-ok' }, `✓ 받음${d.ele ? '' : ' (고도 없음)'}`)),
+        d.length === null ? el('div', { class: 'muted small' }, d.gpx) : null))),
+      el('p', { class: 'muted small' }, '드라이브에서 이 여행을 받으면 이름이 맞는 GPX도 함께 받아요. 직접 고를 때는 GPX를 폰에 내려받은 뒤 고르세요. 여러 개를 한 번에 골라도 돼요.'),
+      el('details', {}, el('summary', { class: 'muted small' }, '파일 이름이 조금 다를 때'),
+        el('p', { class: 'muted small' }, '파일 이름이 진행용 파일의 "GPX"와 조금 달라도(기호, 띄어쓰기, 끝에 붙은 (1), 덧붙인 글자) 맞춰 써요. "기본"과 "선택"처럼 글자가 바뀐 이름은 쓰지 않아요.')),
+      el('label', { class: 'button secondary' }, 'GPX 직접 불러오기', input)),
+    el('section', { class: 'card' },
+      el('h2', {}, '이 폰의 화면'),
+      el('p', { class: 'muted' }, w.enabled ? '걷기 화면으로 보고 있어요.' : '일반 화면으로 보고 있어요 (진행용 파일은 걷기 여행).'),
       el('button', { type: 'button', class: 'small', 'data-test': 'walk-mode-toggle', onclick: () => actions.walk.setMode(w.enabled ? '일반' : null) },
-        w.enabled ? '일반 화면으로 보기' : '걷기 화면으로 보기'),
-      el('h3', {}, '날짜별 GPX'),
-      el('ul', { 'data-test': 'gpx-list' }, w.days.map((d) => el('li', { class: d.length === null ? 'warn' : '' },
-        `${d.number}일차 ${d.gpx}: ${d.length === null ? '아직 안 불러옴' : `불러옴 (${km(d.length)}${d.ele ? ', 고도 있음' : ', 고도 없음'})`}`))),
-      el('label', { class: 'button' }, 'GPX 불러오기 (여러 개 가능)', input),
-      el('p', { class: 'muted small' }, '설정의 "드라이브에서 받기"로 이 여행을 받으면 이름이 맞는 GPX도 함께 받아요. 직접 고를 때는 구글 드라이브의 GPX를 폰에 내려받은 뒤 고르세요. 파일 이름이 진행용 파일의 "GPX"와 조금 달라도(기호, 띄어쓰기, 끝에 붙은 (1), 덧붙인 글자) 맞춰 써요. "기본"과 "선택"처럼 글자가 바뀐 이름은 쓰지 않아요.'),
-      el('h3', {}, '오늘 위치 기록'),
+        w.enabled ? '일반 화면으로 보기' : '걷기 화면으로 보기')),
+    el('section', { class: 'card' },
+      el('h2', {}, '오늘 위치 기록'),
       el('p', { class: 'muted' }, `${w.inspectLog ? '점검 모드 기록' : '기록'} ${w.fixCount}개. 앱을 열 때 받은 위치만 남아요 (계속 추적하지 않음). 날짜가 바뀌면 새로 시작해요.`),
       // 지우면 되돌릴 수 없어 묻고 지운다 (2026-12-16 다듬기 점검)
       el('button', { type: 'button', class: 'small', 'data-test': 'walk-clear-log',

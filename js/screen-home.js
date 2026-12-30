@@ -165,7 +165,7 @@ export function homeScreen(ctx) {
       el('h2', {}, broken ? '저장된 진행용 파일을 읽을 수 없어요' : '진행용 파일이 없어요'),
       el('p', { class: 'muted' }, broken
         ? `"${ctx.rejected.name}"에 이 앱 버전에서 형식 오류 ${ctx.rejected.trip.errors.length}개가 있어요. 설정에서 오류를 보고, 진행용 파일의 새 일정 버전을 불러오세요.`
-        : '설정에서 진행용 파일을 불러오세요.'),
+        : '설정에서 연결 QR을 찍어 여행을 받거나, 진행용 파일을 불러오세요.'),
       el('a', { class: 'button', href: '#settings' }, '설정으로'));
   }
   const { pos, trip, local } = ctx;

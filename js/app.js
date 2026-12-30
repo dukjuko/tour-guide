@@ -177,7 +177,7 @@ const remote = remoteController({
   splitGpx: (files) => actions.walk.splitGpx(files),
   storageFull: () => Boolean(state.rejected?.full),
   render: () => render(),
-  settingsOpen: () => parseRoute().name === 'settings',
+  typing: () => ['link', 'inspect'].includes(parseRoute().part) && parseRoute().name === 'settings',
 });
 actions.remote = remote;
 
@@ -190,6 +190,13 @@ function decodeStep(text) {
   }
 }
 
+// 설정 안의 화면 이름. 지금 열 수 없는 화면(연결 없는 여행 목록, 일반 여행의 걷기)이면 null = 설정 첫 화면
+function settingsPart(part) {
+  if (part === 'walk') return state.saved && isWalkTrip(state.saved.trip) ? part : null;
+  if (part === 'trips') return remote.context().link ? part : null;
+  return ['link', 'inspect', 'file', 'about'].includes(part) ? part : null;
+}
+
 function parseRoute() {
   const [name, arg, arg2] = location.hash.replace(/^#/, '').split('/');
   if (name === 'timeline') return { name, day: arg ? Number(arg) : null };
@@ -200,7 +207,7 @@ function parseRoute() {
   if (name === 'stamps' && stampDays(state.saved?.trip).length) return { name }; // 도장이 없는 여행이면 홈
   if (name === 'info') return { name, part: arg ?? null }; // #info/bookings: 홈의 예약 목록에서 정보 탭의 예약 일정으로 바로
   if (name === 'step') return { name, id: arg };
-  if (name === 'settings') return { name };
+  if (name === 'settings') return { name, part: settingsPart(arg) };
   if (name === 'rescue' && state.saved?.trip && isWalkTrip(state.saved.trip)) return { name };
   return { name: 'home' };
 }
@@ -245,15 +252,17 @@ function render() {
     : route.name === 'map' ? mapScreen(ctx, route.day, route.step)
     : route.name === 'info' ? infoScreen(ctx)
     : route.name === 'step' ? stepScreen(ctx, route.id)
-      : route.name === 'settings' ? settingsScreen(ctx)
+      : route.name === 'settings' ? settingsScreen(ctx, route.part)
       : route.name === 'rescue' ? rescueScreen(ctx)
         : homeScreen(ctx);
   // 위쪽 띠들은 한 묶음으로 위에 붙인다. 따로 붙이면 서로 겹쳐 하나만 보였다 (2026-12-16 다듬기).
   // 띠를 눌러 받은 결과 한 줄은 지금처럼 붙이지 않아 위로 밀려 올라간다.
-  const bars = [updateBanner(ctx), remoteBanner(ctx), inspectBanner(ctx)].filter(Boolean);
+  // 설정 첫 화면과 여행 목록에는 새 버전과 받기 결과가 화면 안에 있어 띠로 되풀이하지 않는다 (2026-12-30).
+  const tellsTrip = route.name === 'settings' && (!route.part || route.part === 'trips');
+  const bars = [updateBanner(ctx), tellsTrip ? null : remoteBanner(ctx), inspectBanner(ctx)].filter(Boolean);
   document.body.replaceChildren(...[
     bars.length ? el('div', { class: 'top-bars' }, ...bars) : null,
-    route.name !== 'settings' ? remoteBannerNote(ctx) : null,
+    tellsTrip ? null : remoteBannerNote(ctx),
     el('header', {}, el('h1', {}, '상어투어'), el('span', { class: 'muted clock', 'data-test': 'clock' }, `${local.date.slice(5).replace('-', '/')} ${local.time}`)),
     el('main', { id: 'app' }, screen),
     tabBar(route),
@@ -268,8 +277,9 @@ const cameFrom = (name) => (name === 'meals' || name === 'stamps' ? name : null)
 let from = cameFrom(parseRoute().name);
 window.addEventListener('hashchange', () => {
   if (openIncomingLink()) return; // 앱이 이미 열려 있을 때 연결 주소로 들어온 경우 (2026-12-22)
-  const { name } = parseRoute();
+  const { name, part } = parseRoute();
   if (name !== 'settings') closeScanner();
+  remote.left({ name, part });
   // 식단표나 도장판에서 연 단계 상세의 돌아가기는 그 화면으로 (2026-12-24). 상세와 지도 사이를 오가는 동안은 그대로 둔다
   if (name !== 'step' && name !== 'map') from = cameFrom(name);
   render();

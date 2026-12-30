@@ -31,7 +31,7 @@
 
 - 자동 시험: `npm test` (`node --test`, 외부 패키지 없음. 진행용 파일 해석, 형식 오류, 시나리오 표의 지금 단계, 점검 모드 계산)
 - 화면 시험: `npm install` 한 번 뒤 `npm run test:browser` (Playwright가 맥에 설치된 Chrome을 헤드리스로 띄움. 시각·위치는 Playwright로 흉내 내고, 지도 타일과 사진 같은 바깥 주소는 막는다)
-- 화면: `python3 -m http.server 8000` 뒤 브라우저에서 `http://localhost:8000/` 를 열고, 설정 탭에서 `examples/sample-trip.md`를 불러온다. 점검 모드도 설정 탭에 있다. ES 모듈을 쓰므로 `index.html`을 파일로 직접 열면 동작하지 않는다.
+- 화면: `python3 -m http.server 8000` 뒤 브라우저에서 `http://localhost:8000/` 를 열고, 설정 탭 → "파일로 불러오기"에서 `examples/sample-trip.md`를 불러온다. 점검 모드도 설정 탭에 있다. ES 모듈을 쓰므로 `index.html`을 파일로 직접 열면 동작하지 않는다.
 - 배포: 앱 파일(`js/version.js`의 `APP_FILES`)을 고쳤으면 `node scripts/update-version.mjs`로 앱 버전을 다시 계산한다 (`npm test`가 맞는지 확인한다. 버전이 바뀌어야 폰의 앱이 새 버전을 받는다). 그다음은 아래 "공개 저장소 배포" 순서대로 한다.
 - 폰: Android Chrome으로 https://dukjuko.github.io/tour-guide/ 를 열고 (삼성 인터넷으로 열리면 Chrome으로 다시 연다) 메뉴의 "홈 화면에 추가"(또는 "앱 설치")로 설치한다. 새 버전이 나오면 앱 맨 위의 "앱 업데이트가 있어요 · 눌러서 적용"을 누른다. 설정 탭 "앱"에서 버전을 본다.
 - 아이콘: `icons/icon.svg`를 고친 뒤 `node scripts/make-icons.mjs`로 PNG를 다시 만든다.

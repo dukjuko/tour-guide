@@ -54,7 +54,7 @@ async function openAt(isoTokyo, where = null) {
 const text = async (page, sel) => (await page.locator(sel).first().innerText()).replaceAll('\u00a0', ' ');
 
 async function loadSample(page) {
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/file`);
   await page.setInputFiles('input[type=file]', SAMPLE);
   await page.locator('[data-test=saved]').waitFor();
 }
@@ -166,6 +166,7 @@ test('점검 모드: 날짜·시각 미리보기, 빠르게 보내기, 위치 �
   const page = await openAt('2030-01-01T09:30');
   await loadSample(page);
   assert.equal(await page.locator('[data-test=inspect-banner]').count(), 0);
+  await page.goto(`${base}#settings/inspect`);
   await page.locator('[data-test=inspect-toggle]').check();
   await page.locator('[data-test=inspect-banner]').waitFor();
 
@@ -176,7 +177,7 @@ test('점검 모드: 날짜·시각 미리보기, 빠르게 보내기, 위치 �
   await page.goto(`${base}#home`);
   assert.match(await text(page, '[data-test=current]'), /도쿄역 구경/);
 
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/inspect`);
   await page.getByRole('button', { name: '+1시간' }).click();
   assert.match(await text(page, '[data-test=inspect-banner]'), /2030-01-02 10:10/);
 
@@ -191,7 +192,7 @@ test('점검 모드: 날짜·시각 미리보기, 빠르게 보내기, 위치 �
   await page.goto(`${base}#home`);
   assert.match(await text(page, '[data-test=current]'), /열차 출발/);
 
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/inspect`);
   await page.locator('[data-test=inspect-toggle]').uncheck();
   assert.equal(await page.locator('[data-test=inspect-banner]').count(), 0);
   assert.match(await text(page, '[data-test=clock]'), /01\/01 09:30/);
@@ -220,6 +221,7 @@ test('폰에 저장된 파일이 이 앱 버전에서 형식 오류가 나면 "�
   assert.match(await text(page, '[data-test=errors]'), /폰에 저장된 "old\.md"을 이 앱 버전에서 읽을 수 없어요[\s\S]*47번째 줄/);
   assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('tour-guide.trip'))).name, 'old.md'); // 저장된 글은 지우지 않는다
   // 새 파일을 불러오면 오류 안내가 사라지고 그 파일을 쓴다
+  await page.goto(`${base}#settings/file`);
   await page.setInputFiles('input[type=file]', SAMPLE);
   await page.locator('[data-test=saved]').waitFor();
   assert.equal(await page.locator('[data-test=errors]').count(), 0);
@@ -298,6 +300,7 @@ test('위치 권한이 없으면 "위치 권한 없음", 지금 단계는 그대
 test('점검 모드 흉내 위치로 판정한다 (D1)', async () => {
   const page = await openAt('2030-01-01T09:40');
   await loadSample(page);
+  await page.goto(`${base}#settings/inspect`);
   await page.locator('[data-test=inspect-toggle]').check();
   await page.locator('[data-test=inspect-location-mode]').selectOption('step');
   await page.locator('[data-test=inspect-location-step]').selectOption('1-2');
@@ -306,7 +309,7 @@ test('점검 모드 흉내 위치로 판정한다 (D1)', async () => {
   assert.match(await text(page, '[data-test=next-arrived]'), /우에노 → 아사쿠사/);
   assert.equal(await judgement(page), 'notYet');
   assert.match(await text(page, '[data-test=location-status]'), /흉내 위치/);
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/inspect`);
   await page.locator('[data-test=inspect-location-mode]').selectOption('unavailable');
   await page.goto(`${base}#home`);
   assert.equal(await judgement(page), 'unavailable');
@@ -480,6 +483,7 @@ test('지도 점의 팝업에서 상세와 길찾기', async () => {
 test('점검 모드: 지도에서 고른 위치로 판정한다', async () => {
   const page = await openAt('2030-01-01T09:30');
   await loadSample(page);
+  await page.goto(`${base}#settings/inspect`);
   await page.locator('[data-test=inspect-toggle]').check();
   await page.locator('[data-test=inspect-location-mode]').selectOption('pick');
   assert.match(await text(page, '[data-test=inspect-banner]'), /지도 탭에서 위치를 고르세요/);
@@ -624,6 +628,7 @@ test('새 버전을 배포하면 받아 두고, 맨 위 줄을 눌러 적용한�
   const page = await openAt('2030-01-01T10:45');
   await loadSample(page);
   await waitForServiceWorker(page);
+  await page.goto(`${base}#settings`);
   const before = await text(page, '[data-test=app-version]');
   assert.equal(await page.locator('[data-test=update]').count(), 0);
 
@@ -637,6 +642,7 @@ test('새 버전을 배포하면 받아 두고, 맨 위 줄을 눌러 적용한�
     await page.goto(`${base}#settings`);
     await page.locator('[data-test=app-version]', { hasText: '2099-01-01.0123abcd' }).waitFor();
     assert.equal(await page.locator('[data-test=update]').count(), 0);
+    await page.goto(`${base}#settings/file`);
     assert.match(await text(page, '[data-test=saved]'), /sample-trip\.md/); // 불러온 진행용 파일은 그대로
   } finally {
     overrides.delete('js/version.js');
@@ -679,12 +685,15 @@ async function openWithDrive(state = {}) {
   await page.route('https://script.google.com/**', (r) => {
     const f = new URL(r.request().url()).searchParams.get('file');
     const send = (o) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
-    if (!f) return send({ ok: true, trips: [{ id: 'F/시험', folder: '시험', title: '시험', file: { id: 'md1', name: '진행용-시험-1판.md', edition: 1, updated: 'u1', size: 1 }, gpx: [{ id: 'g1', name: 'day-one.gpx', updated: 'gu1', size: 1 }] }] });
-    if (f === 'md1') return send({ ok: true, id: f, name: '진행용-시험-1판.md', updated: 'u1', text: state.trip ?? STUB_TRIP });
+    if (state.offline) return r.abort();
+    if (state.badKey) return send({ ok: false, error: 'key' });
+    if (!f) return send({ ok: true, trips: state.trips ?? [{ id: 'F/시험', folder: '시험', title: '시험', file: { id: 'md1', name: '진행용-시험-1판.md', edition: 1, updated: 'u1', size: 1 }, gpx: [{ id: 'g1', name: 'day-one.gpx', updated: 'gu1', size: 1 }] }] });
+    if (f.startsWith('md')) return send({ ok: true, id: f, name: `진행용-시험-${f.slice(2)}판.md`, updated: `u${f.slice(2)}`, text: state.trip ?? STUB_TRIP });
     return state.gpxFail ? r.abort() : send({ ok: true, id: f, name: 'day-one.gpx', updated: 'gu1', text: STUB_GPX });
   });
   return page;
 }
+const stubTrip = (n, extra = {}) => ({ id: 'F/시험', folder: '시험', title: '시험', file: { id: `md${n}`, name: `진행용-시험-${n}판.md`, edition: n, updated: `u${n}`, size: 1 }, gpx: [{ id: 'g1', name: 'day-one.gpx', updated: 'gu1', size: 1 }], ...extra });
 const openLink = (page) => page.evaluate((l) => { location.hash = `#link=${l}`; }, STUB_LINK);
 
 test('앱이 이미 열려 있을 때 연결 주소로 들어와도 연결하고, 열쇠를 주소에 남기지 않는다 (2026-12-22)', async () => {
@@ -696,19 +705,21 @@ test('앱이 이미 열려 있을 때 연결 주소로 들어와도 연결하고
   await page.context().close();
 });
 
-test('GPX만 받지 못했으면 "새로 받기"로 다시 받는다 (2026-12-22)', async () => {
+test('GPX만 받지 못했으면 "GPX 받기"로 다시 받는다 (2026-12-22)', async () => {
   const state = { gpxFail: true, trip: STUB_TRIP.replace('# 1일차', '## 비상 연락처\n\n- 119(구조·구급), 112(경찰)\n\n# 1일차') };
   const page = await openWithDrive(state);
   await openLink(page);
   const pick = page.locator('[data-test=remote-pick]');
   await pick.click();
   await page.getByText('GPX 1개 중 1개는 받지 못했어요').waitFor();
-  assert.equal(await pick.innerText(), '새로 받기');
-  assert.equal(await page.locator('[data-test=remote-update]').count(), 1);
+  const again = page.locator('[data-test=remote-update]');
+  assert.equal(await again.count(), 1); // 화면 안의 버튼 하나만 (띠로 되풀이하지 않는다)
+  assert.equal(await again.innerText(), 'GPX 받기');
+  assert.match(await text(page, '[data-test=set-walk]'), /GPX 1일 중 1일 없음/);
   state.gpxFail = false;
-  await pick.click();
-  await page.locator('[data-test=gpx-list]', { hasText: '불러옴 (' }).waitFor();
-  assert.equal(await pick.innerText(), '받음');
+  await again.click();
+  await page.locator('[data-test=set-walk]', { hasText: 'GPX 1일 모두 받음' }).waitFor();
+  assert.match(await text(page, '[data-test=set-status]'), /새 버전 없음 \(버전 1\)/);
   assert.equal(await page.locator('[data-test=remote-update]').count(), 0);
   await page.goto(`${base}#info`); // 한국 경찰 112도 누르면 전화 (2026-12-23)
   assert.deepEqual(await page.locator('[data-test=tel]').evaluateAll((as) => as.map((a) => a.getAttribute('href'))), ['tel:119', 'tel:112']);
@@ -721,6 +732,8 @@ test('폰 저장 공간이 모자라면 까닭을 알리고, 앞 파일과 버�
   await openLink(page);
   const pick = page.locator('[data-test=remote-pick]');
   await pick.waitFor();
+  await page.evaluate(() => { location.hash = '#settings/file'; });
+  await page.locator('[data-test=saved]').waitFor();
   await page.evaluate(() => { let n = 1 << 20; let i = 0; while (n > 0) { try { localStorage.setItem(`fill${i}`, 'x'.repeat(n)); i += 1; } catch { n >>= 1; } } });
   await page.setInputFiles('input[type=file]:not([data-test])', { name: 'big.md', mimeType: 'text/markdown', buffer: Buffer.from(STUB_TRIP + '\n'.repeat(200000)) });
   await page.locator('[data-test=storage-full]').waitFor();
@@ -729,19 +742,19 @@ test('폰 저장 공간이 모자라면 까닭을 알리고, 앞 파일과 버�
   await page.context().close();
 });
 
-test('GPX만 저장 공간이 모자라 저장하지 못했으면, 공간을 비운 뒤 "새로 받기"로 다시 받는다 (2026-12-23)', async () => {
+test('GPX만 저장 공간이 모자라 저장하지 못했으면, 공간을 비운 뒤 "GPX 받기"로 다시 받는다 (2026-12-23)', async () => {
   const page = await openWithDrive();
   await openLink(page);
   const pick = page.locator('[data-test=remote-pick]');
   await pick.waitFor();
   await page.evaluate(() => { const set = Storage.prototype.setItem; window.freeSpace = () => { Storage.prototype.setItem = set; }; Storage.prototype.setItem = function f(k, v) { if (k === 'tour-guide.gpx') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });
   await pick.click();
-  await page.getByText('폰 저장 공간을 비운 뒤 "새로 받기"를 누르면').waitFor();
-  assert.equal(await pick.innerText(), '새로 받기');
+  await page.getByText('폰 저장 공간을 비운 뒤 설정에서 "GPX 받기"를 누르면').waitFor();
+  assert.match(await text(page, '[data-test=gpx-result]'), /저장 공간이 모자라/);
   await page.evaluate(() => window.freeSpace());
-  await pick.click();
-  await page.locator('[data-test=gpx-list]', { hasText: '불러옴 (' }).waitFor();
-  assert.equal(await pick.innerText(), '받음');
+  await page.locator('[data-test=remote-update]').click();
+  await page.locator('[data-test=set-walk]', { hasText: 'GPX 1일 모두 받음' }).waitFor();
+  assert.equal(await page.locator('[data-test=remote-update], [data-test=gpx-result]').count(), 0);
   await page.context().close();
 });
 
@@ -753,7 +766,7 @@ test('저장 공간이 가득 차도 안내 멈춤이 되고, 잘못된 주소�
   await loadSample(page);
   await page.goto(`${base}#map/1/%`);
   await page.locator('[data-test=map]').waitFor();
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/inspect`);
   await page.locator('[data-test=inspect-toggle]').check();
   await page.locator('[data-test=inspect-date]').fill('');
   await page.locator('[data-test=inspect-apply]').click();
@@ -774,7 +787,7 @@ test('폭 360px 화면에서 긴 일본어 이름·주소가 옆으로 넘치지
   const trip = STUB_TRIP.replace('모드: 걷기\n', '').replace(/- GPX.*\n- 걷는.*\n/, '').replace('## 09:00 출발', `## 09:00 점심: 견본 식당 (${long})`)
     .replace('- 도착 반경: 80m', `- 도착 반경: 80m\n- 장소: 가게 (${long})`)
     .replace('# 1일차', `## 예약 일정\n\n- 2030-01-05: 전망대 예매 https://www.shibuya-scramble-square.com/${'a'.repeat(30)}/\n\n# 1일차`);
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/file`);
   await page.setInputFiles('input[type=file]:not([data-test])', { name: 'a.md', mimeType: 'text/markdown', buffer: Buffer.from(trip) });
   await page.locator('[data-test=saved]').waitFor();
   for (const [hash, sel] of [['#home', '[data-test=current]'], ['#step/1-1', '.step-head'], ['#info', '.booking-list']]) {
@@ -854,7 +867,7 @@ test('일정 탭은 지금 단계부터 열리고, 상세에서 돌아오면 보
 
 test('걷기 여행의 홈과 일정은 승차권 디자인으로 바뀌지 않는다', async () => {
   const page = await openAt('2030-01-01T09:30');
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/file`);
   await page.setInputFiles('input[type=file]:not([data-test])', { name: 'w.md', mimeType: 'text/markdown', buffer: Buffer.from(STUB_TRIP) });
   await page.locator('[data-test=saved]').waitFor();
   await page.evaluate(() => { location.hash = '#home'; });
@@ -865,7 +878,7 @@ test('걷기 여행의 홈과 일정은 승차권 디자인으로 바뀌지 않�
   // 단계가 많은 날에도 지금 단계가 첫 화면에 보이게 연다 (2026-12-25)
   await page.setViewportSize({ width: 412, height: 480 });
   const many = STUB_TRIP + Array.from({ length: 9 }, (_, i) => `\n## 09:${i + 15} 견본 단계 ${i + 1}\n\n- 종류: 체류\n- 시각: 정확\n- 장소: 견본 ${i + 1}\n`).join('');
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/file`);
   await page.setInputFiles('input[type=file]:not([data-test])', { name: 'w2.md', mimeType: 'text/markdown', buffer: Buffer.from(many) });
   await page.locator('[data-test=saved]').waitFor();
   await page.evaluate(() => { location.hash = '#timeline'; });
@@ -919,9 +932,10 @@ async function openWalk(time, lat, { ele = true, accuracy = 10, offset = 0 } = {
   const page = await context.newPage();
   await page.route(/^https:\/\//, (r) => r.abort());
   await page.clock.install({ time: new Date(`2030-01-01T${time}+09:00`) });
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/file`);
   await page.setInputFiles('input[type=file]:not([data-test])', { name: 'w.md', mimeType: 'text/markdown', buffer: Buffer.from(HILL_TRIP) });
   await page.locator('[data-test=saved]').waitFor();
+  await page.goto(`${base}#settings/walk`);
   await page.setInputFiles('[data-test=gpx-input]', { name: 'day-one.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(hillGpx(ele)) });
   await page.locator('[data-test=gpx-result]').waitFor();
   await page.goto(`${base}?r#home`);
@@ -1022,9 +1036,9 @@ test('고도를 읽지 않던 앱에서 받은 GPX는 맨 위 띠로 한 번 다
   await openLink(page);
   const pick = page.locator('[data-test=remote-pick]');
   await pick.click();
-  await page.locator('[data-test=gpx-list]', { hasText: '불러옴 (' }).waitFor();
+  await page.locator('[data-test=set-walk]', { hasText: 'GPX 1일 모두 받음' }).waitFor();
   await page.reload();
-  await page.locator('[data-test=remote-pick]').waitFor();
+  await page.locator('[data-test=set-status]').waitFor();
   assert.equal(await page.locator('[data-test=remote-update]').count(), 0); // 고도가 없는 GPX라도 새 앱에서 받았으면 다시 묻지 않는다
   await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('tour-guide.gpx')); for (const k in g) delete g[k].ele; localStorage.setItem('tour-guide.gpx', JSON.stringify(g)); });
   await page.reload();
@@ -1042,10 +1056,10 @@ test('배치: 좁은 폰(폭 320)에서도 옆으로 넘치지 않고, 날짜 �
   const at = lines.findIndex((l) => /^## .*우에노 공원 산책/.test(l));
   assert.ok(at > 0);
   lines[at] = lines[at].replace('우에노 공원 산책', '우에노 공원 산책 (見本町展望台ビューレストラン見本店)');
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/file`);
   await page.setInputFiles('input[type=file]', { name: 'long.md', mimeType: 'text/markdown', buffer: Buffer.from(lines.join('\n')) });
   await page.locator('[data-test=saved]').waitFor();
-  for (const hash of ['#home', '#timeline/1', '#map/1', '#info', '#settings', '#step/1-1']) {
+  for (const hash of ['#home', '#timeline/1', '#map/1', '#info', '#settings', '#settings/file', '#settings/inspect', '#settings/link', '#settings/about', '#step/1-1']) {
     await page.goto(`${base}${hash}`);
     await page.locator('.tabs a.active').waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, hash);
@@ -1114,7 +1128,7 @@ test('일정 탭의 메모는 접혀 있고 펼치면 다시 그려도 유지되
   const trip = STUB_TRIP.replace('## 숙소\n', '## 숙소\n\n- 견본 펜션: 견본길 31-1, 010-0000-1234 (늦으면 전화)\n')
     .replace('# 1일차', `## 비상 연락처\n\n- 구급차 119\n\n## 화장실 (2030-01-01 확인)\n\n${'- 견본 공원 화장실\n'.repeat(40)}\n# 1일차`)
     .replace('- GPX: day-one.gpx', '- 아침에 추워요.\n- 장갑을 챙겨요.\n- GPX: day-one.gpx');
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/file`);
   await page.setInputFiles('input[type=file]:not([data-test])', { name: 'n.md', mimeType: 'text/markdown', buffer: Buffer.from(trip) });
   await page.locator('[data-test=saved]').waitFor();
   await page.goto(`${base}#timeline`);
@@ -1201,7 +1215,7 @@ test('상어의 한마디를 누르면 도장판이 열리고, 찍은 도장은 
 
 test('식단이 없는 여행에는 식단표 탭이 없고, 식단표 주소로 열어도 일정이 보인다 (2026-12-24)', async () => {
   const page = await openAt('2030-01-01T09:30');
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/file`);
   await page.setInputFiles('input[type=file]:not([data-test])', { name: 'w.md', mimeType: 'text/markdown', buffer: Buffer.from(STUB_TRIP) });
   await page.locator('[data-test=saved]').waitFor();
   await page.evaluate(() => { location.hash = '#meals'; });
@@ -1212,12 +1226,12 @@ test('식단이 없는 여행에는 식단표 탭이 없고, 식단표 주소로
 
 test('글자를 크게 써서 폭이 320px보다 좁아져도 메뉴와 날짜 탭이 가려지거나 넘치지 않는다 (2026-12-30)', async () => {
   const page = await openAt('2030-01-01T09:30');
-  await page.goto(`${base}#settings`);
+  await page.goto(`${base}#settings/file`);
   await page.setInputFiles('input[type=file]', SAMPLE);
   await page.locator('[data-test=saved]').waitFor();
   for (const width of [277, 240]) {
     await page.setViewportSize({ width, height: 700 });
-    for (const hash of ['#home', '#timeline/1', '#map/1', '#info', '#settings']) {
+    for (const hash of ['#home', '#timeline/1', '#map/1', '#info', '#settings', '#settings/file', '#settings/inspect', '#settings/link', '#settings/about']) {
       await page.goto(`${base}?w=${width}${hash}`);
       await page.locator(`.tabs a.active.icon-${hash.slice(1).split('/')[0]}`).waitFor(); // 앞 화면을 재지 않게
       if (/timeline|map/.test(hash)) await page.locator('.day-tabs').waitFor();
@@ -1236,5 +1250,97 @@ test('글자를 크게 써서 폭이 320px보다 좁아져도 메뉴와 날짜 �
       assert.ok(r.days <= 0, `${width} ${hash} 날짜 탭`);
     }
   }
+  await page.context().close();
+});
+
+test('설정 첫 화면: 처음엔 QR, 연결하면 목록, 받으면 지금 여행. 끊기면 최신이라 하지 않고, 새 버전은 큰 버튼 하나 (2026-12-30)', async () => {
+  const state = {};
+  const page = await openWithDrive(state);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`${base}#settings`);
+  assert.match(await text(page, '[data-test=remote]'), /연결 QR을 찍어 주세요/);
+  assert.equal(await page.locator('[data-test=set-inspect], [data-test=set-now]').count(), 0);
+  await openLink(page);
+  await page.locator('[data-test=remote-pick]').click();
+  await page.locator('.set-status.ok').waitFor();
+  assert.match(await text(page, '[data-test=set-now]'), /지금 여행[\s\S]*시험 산행[\s\S]*1\/1 \(화\), 하루/);
+  // 떠났다 오면 받은 결과 한 줄이 지워지고 한 화면에 들어온다
+  await page.evaluate(() => { location.hash = '#home'; });
+  await page.evaluate(() => { location.hash = '#settings'; });
+  await page.locator('[data-test=remote-message]').waitFor({ state: 'detached' });
+  assert.ok(await page.evaluate(() => document.querySelector('.set-list').getBoundingClientRect().bottom <= document.querySelector('.tabs').getBoundingClientRect().top));
+  state.offline = true;
+  await page.locator('[data-test=remote-check]').click();
+  await page.locator('.set-status.warn').waitFor();
+  assert.doesNotMatch(await text(page, 'main'), /새 버전 없음/);
+  await page.reload();
+  await page.locator('.set-status.warn').waitFor();
+  state.offline = false;
+  state.trips = [stubTrip(2)];
+  await page.locator('[data-test=remote-check]').click();
+  await page.locator('[data-test=remote-update]').waitFor();
+  assert.equal(await page.locator('[data-test=remote-update]').innerText(), '버전 2 받기');
+  assert.equal(await page.locator('.top-bars').count(), 0); // 같은 말을 띠로 되풀이하지 않는다
+  await page.evaluate(() => { location.hash = '#settings/walk'; });
+  await page.locator('.top-bars [data-test=remote-update]').waitFor(); // 다른 화면에서는 띠로 알린다
+  await page.evaluate(() => { location.hash = '#settings'; });
+  await page.locator('[data-test=set-now] [data-test=remote-update]').click();
+  await page.locator('.set-status.ok', { hasText: '버전\u00a02' }).waitFor();
+  await page.context().close();
+});
+
+test('설정: 여행을 바꾸면 첫 화면으로 오고, 끊겨도 받아 둔 여행으로 바꾸며, 목록에서 빠지면 첫 화면에서 다시 고른다 (2026-12-30)', async () => {
+  const second = stubTrip(3, { id: 'F/둘째', folder: '둘째', title: '둘째' });
+  const state = { trips: [stubTrip(1), second] };
+  const page = await openWithDrive(state);
+  await openLink(page);
+  const row = (name) => page.locator('[data-test=remote-trip]', { hasText: name });
+  await row('시험').locator('button').click();
+  await page.locator('.set-status.ok').waitFor();
+  await page.locator('[data-test=set-trips]').click();
+  await row('시험').locator('[data-test=remote-now]').waitFor();
+  await row('둘째').locator('button').click();
+  await page.locator('.set-status.ok', { hasText: '버전\u00a03' }).waitFor();
+  assert.equal(await page.evaluate(() => location.hash), '#settings');
+  state.offline = true;
+  await page.locator('[data-test=set-trips]').click();
+  await row('시험').locator('button').click();
+  await page.locator('[data-test=remote-message]', { hasText: '폰에 있던 것으로' }).waitFor();
+  state.offline = false;
+  state.trips = [second];
+  await page.locator('[data-test=remote-check]').click();
+  await page.locator('[data-test=remote-lost-line]').waitFor();
+  assert.equal(await page.locator('[data-test=remote-pick]').count(), 1);
+  await page.context().close();
+});
+
+test('설정: 연결 QR은 눌러야 보이고 화면을 떠나면 닫힌다. 열쇠가 바뀌면 다시 연결할 수 있고, 연결을 지워도 여행은 남는다 (2026-12-30)', async () => {
+  const state = {};
+  const page = await openWithDrive(state);
+  page.on('dialog', (d) => d.accept());
+  await openLink(page);
+  await page.locator('[data-test=remote-pick]').click();
+  await page.locator('.set-status.ok').waitFor();
+  await page.locator('[data-test=set-link]').click();
+  await page.locator('[data-test=remote-qr-toggle]').click();
+  await page.locator('[data-test=remote-qr]').waitFor();
+  await page.locator('.back').click();
+  await page.locator('[data-test=set-link]').click();
+  await page.locator('[data-test=remote-qr-toggle]').waitFor();
+  assert.equal(await page.locator('[data-test=remote-qr], [data-test=remote-paste]').count(), 0);
+  await page.locator('.back').click();
+  state.badKey = true;
+  await page.locator('[data-test=remote-check]').click();
+  await page.locator('[data-test=set-link]', { hasText: '다시 연결해야 해요' }).click();
+  await page.locator('[data-test=remote-paste]').fill(`${base}#link=${STUB_LINK}`);
+  state.badKey = false;
+  await page.locator('[data-test=remote-connect]').click();
+  await page.locator('[data-test=remote-pick]').waitFor();
+  assert.equal(await page.evaluate(() => location.hash), '#settings');
+  await page.locator('[data-test=set-link]').click();
+  await page.locator('[data-test=remote-forget]').click();
+  await page.locator('[data-test=set-status]', { hasText: '연결하지 않아' }).waitFor();
+  assert.match(await text(page, '[data-test=set-now]'), /시험 산행/);
+  assert.equal(await page.evaluate(() => localStorage.getItem('tour-guide.link')), null);
   await page.context().close();
 });

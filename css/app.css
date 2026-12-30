@@ -407,7 +407,6 @@ a[href^="tel:"] { color: #6fd3c0; font-weight: 600; }
 
 /* 드라이브에서 받기 (docs/drive-fetch.md): 여행 목록, 연결 QR, QR 찍기 화면 */
 .remote-banner:disabled { opacity: .7; cursor: default; }
-.remote-forget-row { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
 /* 맨 위 띠를 눌러 받은 결과 한 줄 (누르면 닫힘). 띠와 달리 붙어 있지 않아 위로 밀려 올라간다 */
 .remote-note { display: block; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: var(--card); font: inherit; padding: 10px 16px; text-align: left; cursor: pointer; }
 /* .card ul의 안쪽 여백(20px)보다 앞서게 두 이름으로 적는다. 목록만 오른쪽으로 밀려 있었다 */
@@ -432,7 +431,7 @@ a[href^="tel:"] { color: #6fd3c0; font-weight: 600; }
 
 /* 좁은 화면에서 긴 여행·GPX 이름이 옆으로 넘치지 않게 (2026-12-16 다듬기) */
 .remote-trip > div:first-child { min-width: 0; }
-.remote-trip > button { flex-shrink: 0; }
+.remote-trip > button.small { flex-shrink: 0; margin: 0; }
 .remote-trip-name, [data-test=gpx-list] li { overflow-wrap: anywhere; }
 .file-more { margin-top: 8px; }
 
@@ -721,6 +720,38 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .tel-row:active { filter: brightness(1.2); }
 /* 예약 주소: 글자는 그대로 두고 누르는 범위만 48px로 (2026-12-25) */
 .booking-list a.ext-link { display: inline-flex; align-items: center; min-height: 48px; margin-block: -10px; }
+
+/* 설정 첫 화면 (2026-12-30 덕주 결정): 지금 여행 카드와 목록. 나머지는 줄을 눌러 따로 연다 */
+#app > .set-now > h2 { color: var(--text); font-size: 22px; line-height: 1.3; margin: 2px 0 4px; }
+.set-now > .muted { margin: 0; }
+.set-now > .set-status { margin: 14px 0 0; font-weight: 700; }
+.set-status.muted { font-weight: 400; }
+.set-status.ok { color: var(--ok); }
+.set-status.ok::before { content: '✓ '; }
+.set-status.new { color: var(--accent); }
+.set-now > [data-test=remote-message] { margin: 10px 0 0; }
+.set-now > .button { margin: 14px 0 0; }
+.set-two { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.set-two > .button { display: flex; align-items: center; justify-content: center; flex: 1 1 128px; margin: 0; padding: 10px 8px; min-height: 52px; white-space: nowrap; }
+.set-now .button.secondary { background: rgba(255, 236, 214, 0.1); }
+.set-two > .button:disabled { opacity: .55; cursor: default; }
+.card.set-list { list-style: none; padding: 4px 18px; margin-top: 0; }
+.set-list > li + li { border-top: 1px solid var(--line); }
+.set-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 7px 0; color: inherit; text-decoration: none; }
+.set-row::after { content: ''; flex: none; width: 18px; height: 18px; background: var(--muted); -webkit-mask: var(--chev) center / contain no-repeat; mask: var(--chev) center / contain no-repeat; }
+.set-icon { flex: none; width: 26px; height: 26px; background: var(--accent); -webkit-mask: var(--si) center / contain no-repeat; mask: var(--si) center / contain no-repeat; }
+.set-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.set-text > b { display: block; font-weight: 600; line-height: 1.35; }
+.set-value { display: block; font-size: 15px; line-height: 1.4; color: var(--muted); }
+.set-value.warn { color: var(--warn); }
+.remote-now, .gpx-ok { flex: none; color: var(--ok); font-weight: 600; }
+.card .gpx-list { list-style: none; padding: 0; }
+.gpx-day { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.icon-walk.set-icon { --si: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212.5%22%20cy%3D%224.6%22%20r%3D%221.8%22%2F%3E%3Cpath%20d%3D%22M12%209l-2.500%205%203%202.500V21M9.500%2014%207%2020M12%209l3%203h3%22%2F%3E%3C%2Fsvg%3E"); }
+.icon-phone.set-icon { --si: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%227%22%20y%3D%222.500%22%20width%3D%2210%22%20height%3D%2219%22%20rx%3D%222.500%22%2F%3E%3Cpath%20d%3D%22M11%2018.500h2%22%2F%3E%3C%2Fsvg%3E"); }
+.icon-eye.set-icon { --si: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2.500%2012S6%205.500%2012%205.500%2021.500%2012%2021.500%2012%2018%2018.500%2012%2018.500%202.500%2012%202.500%2012z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223%22%2F%3E%3C%2Fsvg%3E"); }
+.icon-file.set-icon { --si: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%203h8l4%204v14H6zM14%203v4h4M9%2012h6M9%2016h6%22%2F%3E%3C%2Fsvg%3E"); }
+.icon-info.set-icon { --si: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M12%2011v5.500M12%207.500v.1%22%2F%3E%3C%2Fsvg%3E"); }
 
 /* 글자를 크게 쓰는 폰 (2026-12-30): 크롬이 화면을 확대해 폭이 320px보다 좁아진다. 320px 이상에서는 아무것도 바뀌지 않는다. */
 @media (max-width: 319px) {

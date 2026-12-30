@@ -1,22 +1,18 @@
-// 설정 화면: 진행용 파일 불러오기(형식 오류·건너뛴 줄), 드라이브에서 받기, 점검 모드, 앱 버전.
+// 설정 화면: 첫 화면(지금 여행과 목록)과 #settings/<이름>으로 여는 화면들 (여행 바꾸기, 드라이브 연결, 걷기 여행, 점검 모드, 일정 파일, 앱 정보).
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
 import { zonedEpoch, localParts } from './progress.js';
 import { LOCATION_MODES, simulatedLocation } from './inspect.js';
-import { allSteps, dateTimeLabel } from './screen-parts.js';
-import { walkSettings, walkInspectControls } from './screen-walk.js';
-import { remoteSection } from './screen-remote.js';
+import { allSteps, dateTimeLabel, shortDate } from './screen-parts.js';
+import { walkSettings, walkAlerts, walkInspectControls } from './screen-walk.js';
+import { tripStatus, connectCard, tripList, linkSection } from './screen-remote.js';
 
 // 걷기 여행 파일에서만 점검 모드 위치 흉내에 "걷기 트랙 위 지점"을 더한다
 const WALK_LOCATION_MODE = { track: '걷기 트랙 위 지점' };
 
-function fileSection(ctx) {
-  const { saved, rejected, actions, tz } = ctx;
-  const loaded = saved ? localParts(Date.parse(saved.loadedAt), tz) : null;
-  const input = el('input', { type: 'file', accept: '.md,.txt,text/markdown,text/plain', onchange: (ev) => {
-    const file = ev.target.files[0];
-    if (file) actions.loadFile(file);
-  } });
+// 알려야 할 일 (저장 공간 부족, 형식 오류, 건너뛴 줄). 접지 않고 설정 첫 화면과 여행·일정 파일 화면의 맨 위에 둔다
+function alerts(ctx) {
+  const { saved, rejected } = ctx;
   return [
     rejected?.full ? el('section', { class: 'card', 'data-test': 'storage-full' },
       el('h2', { class: 'error' }, '폰 저장 공간이 모자라요'),
@@ -32,8 +28,20 @@ function fileSection(ctx) {
       el('h2', { class: 'warn' }, `건너뛴 줄 ${saved.trip.warnings.length}개`),
       el('p', { class: 'muted' }, `"${saved.name}"을 불러왔지만 아래 줄은 화면에 보이지 않아요. 앱을 새 버전으로 바꾸거나 진행용 파일을 고치면 보여요.`),
       el('ol', { class: 'errors warnings' }, saved.trip.warnings.map((e) => el('li', {}, el('span', { class: 'line' }, `${e.line}번째 줄`), e.message)))) : null,
+  ];
+}
+
+// "일정 파일" 화면: 불러온 파일의 자세한 내용과 직접 불러오기
+function fileSection(ctx) {
+  const { saved, actions, tz } = ctx;
+  const loaded = saved ? localParts(Date.parse(saved.loadedAt), tz) : null;
+  const input = el('input', { type: 'file', accept: '.md,.txt,text/markdown,text/plain', onchange: (ev) => {
+    const file = ev.target.files[0];
+    if (file) actions.loadFile(file);
+  } });
+  return [
     saved ? el('section', { class: 'card', 'data-test': 'saved' },
-      el('h2', {}, '진행용 파일'),
+      el('h2', {}, '일정 파일'),
       el('dl', {},
         el('dt', {}, '여행'), el('dd', {}, saved.trip.meta['여행']),
         el('dt', {}, '가공'), processedLine(saved.trip.meta['가공']),
@@ -45,8 +53,13 @@ function fileSection(ctx) {
         el('dl', {},
           el('dt', {}, '형식'), el('dd', { 'data-test': 'format' }, saved.trip.meta['형식']),
           el('dt', {}, '원본'), el('dd', {}, saved.trip.meta['원본'] ?? '없음'))))
-      : el('section', { class: 'card' }, el('h2', {}, '진행용 파일'), el('p', { class: 'muted' }, '아직 불러온 파일이 없어요.')),
-    el('label', { class: 'button' }, '진행용 파일 불러오기', input),
+      : el('section', { class: 'card' }, el('h2', {}, '일정 파일'), el('p', { class: 'muted' }, '아직 불러온 파일이 없어요.')),
+    el('section', { class: 'card' },
+      el('h2', {}, '파일로 불러오기'),
+      el('p', { class: 'muted' }, ctx.remote?.link
+        ? '폰에 내려받은 진행용 파일(.md)을 직접 골라요. 직접 고른 파일을 쓰는 동안에는 새 일정 버전을 알려 주지 않아요.'
+        : '폰에 내려받은 진행용 파일(.md)을 직접 골라요.'),
+      el('label', { class: 'button secondary' }, '진행용 파일 불러오기', input)),
   ];
 }
 
@@ -96,10 +109,10 @@ function inspectSection(ctx) {
 
 function aboutSection(ctx) {
   return el('section', { class: 'card' },
-    el('h2', {}, '앱'),
+    el('h2', {}, '앱 정보'),
     el('dl', {},
       el('dt', {}, '버전'), el('dd', { 'data-test': 'app-version' }, ctx.appVersion)),
-    el('p', { class: 'muted small' }, '가족 폰끼리 버전과 진행용 파일의 가공 시각이 같은지 확인하세요. 지도 © OpenStreetMap contributors, 바탕 지도 OpenFreeMap·OpenMapTiles, Leaflet(BSD-2), MapLibre GL JS(BSD-3).'));
+    el('p', { class: 'muted small' }, '가족 폰끼리 앱 버전과 일정 버전이 같은지 확인하세요. 지도 © OpenStreetMap contributors, 바탕 지도 OpenFreeMap·OpenMapTiles, Leaflet(BSD-2), MapLibre GL JS(BSD-3).'));
 }
 
 // 기간: 같은 해면 끝 날짜의 연도를, 하루짜리면 끝 날짜를 뺀다. "2030-05-01 ~ 05-04"
@@ -127,6 +140,63 @@ function processedLine(text) {
     el('details', { class: 'processed-history' }, el('summary', { class: 'muted small' }, '버전마다 바뀐 내용'), el('p', { class: 'muted small' }, text)));
 }
 
-export function settingsScreen(ctx) {
-  return [fileSection(ctx), remoteSection(ctx), walkSettings(ctx), inspectSection(ctx), aboutSection(ctx)];
+// 설정 첫 화면에 쓰는 짧은 여행 이름: 끝의 괄호 설명을 뺀다. 전체 이름은 "일정 파일"에 있다
+const shortName = (name) => String(name ?? '').replace(/\s*\([^()]*\)\s*$/, '') || String(name ?? '');
+
+const dayRange = (days) => {
+  const [a, b] = [days[0], days.at(-1)].map((d) => `${shortDate(d.date)} (${d.weekday})`);
+  return a === b ? `${a}, 하루` : `${a} ~ ${b}, ${days.length}일`;
+};
+
+const row = (part, icon, title, value, tone = null) => el('li', {},
+  el('a', { class: 'set-row', href: `#settings/${part}`, 'data-test': `set-${part}` },
+    el('span', { class: `set-icon icon-${icon}`, 'aria-hidden': 'true' }),
+    el('span', { class: 'set-text' }, el('b', {}, title), el('span', { class: tone ? `set-value ${tone}` : 'set-value' }, value))));
+
+function rows(ctx) {
+  const { saved, inspect } = ctx;
+  const linked = Boolean(ctx.remote.link);
+  const w = ctx.walk;
+  const missing = w ? w.days.filter((d) => d.length === null).length : 0;
+  return el('ul', { class: 'card set-list' },
+    w ? row('walk', 'walk', '걷기 여행',
+      !w.enabled ? '일반 화면으로 보는 중' : missing ? `GPX ${w.days.length}일 중 ${missing}일 없음` : `GPX ${w.days.length}일 모두 받음`,
+      w.enabled && missing ? 'warn' : null) : null,
+    linked ? row('link', 'phone', '드라이브 연결', ...(ctx.remote.remote.error === 'key' ? ['다시 연결해야 해요', 'warn'] : ['가족 폰에 QR 보이기']))
+      : row('link', 'phone', '연결 주소 붙여넣기', 'QR을 찍을 수 없을 때'),
+    // 켜진 점검 모드는 여행이 없어도 끌 수 있어야 한다
+    saved || inspect.enabled ? row('inspect', 'eye', '점검 모드', inspect.enabled ? '켜짐' : '꺼짐', inspect.enabled ? 'warn' : null) : null,
+    saved ? row('file', 'file', '일정 파일', '바뀐 내용, 파일로 불러오기') : row('file', 'file', '파일로 불러오기', '드라이브 연결 없이 쓸 때'),
+    row('about', 'info', '앱 정보', ['버전 ', el('span', { 'data-test': 'app-version' }, ctx.appVersion)]));
+}
+
+/** 설정 첫 화면 (2026-12-30 덕주 결정): 지금 여행 카드와 목록만 두고 나머지는 #settings/<이름>으로 따로 연다. */
+function mainScreen(ctx) {
+  const { saved } = ctx;
+  const linked = Boolean(ctx.remote.link);
+  return [
+    alerts(ctx), walkAlerts(ctx),
+    saved ? el('section', { class: 'card set-now', 'data-test': 'set-now' },
+      el('div', { class: 'card-label' }, '지금 여행'),
+      el('h2', {}, shortName(saved.trip.meta['여행'])),
+      el('p', { class: 'muted' }, dayRange(saved.trip.days)),
+      tripStatus(ctx)) : null,
+    !linked && !saved ? connectCard(ctx) : null,
+    // 따라가는 여행이 없으면 (막 연결함, 직접 고른 파일, 목록에서 빠짐, 저장된 파일이 깨짐) 여기서 바로 고른다
+    linked && (!saved || !ctx.remote.remote.follow) ? tripList(ctx) : null,
+    rows(ctx),
+  ];
+}
+
+const back = () => el('a', { class: 'back', href: '#settings' }, '설정');
+
+/** part: js/app.js parseRoute가 고른 화면 이름. null이면 첫 화면 */
+export function settingsScreen(ctx, part = null) {
+  if (part === 'trips') return [back(), alerts(ctx), tripList(ctx)];
+  if (part === 'link') return [back(), linkSection(ctx)];
+  if (part === 'walk') return [back(), walkSettings(ctx)];
+  if (part === 'inspect') return [back(), inspectSection(ctx)];
+  if (part === 'file') return [back(), alerts(ctx), fileSection(ctx)];
+  if (part === 'about') return [back(), aboutSection(ctx)];
+  return mainScreen(ctx);
 }
