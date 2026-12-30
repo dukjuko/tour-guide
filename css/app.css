@@ -636,8 +636,6 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .day-notes > .notes { margin-top: 10px; }
 .button-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .button-pair > .button { padding-inline: 6px; }
-.info-jump { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.info-jump button.small { margin: 0; border-radius: 999px; }
 #app > .card { scroll-margin-top: calc(var(--bars-h, 0px) + 8px); }
 
 /* 식단표 (2026-12-24 덕주 결정, 시안 A "식권"). 승차권과 같은 누런 종이. 지난 끼니는 흐리게 하지 않고 종이만 어둡게 해 글씨 대비를 지킨다 */
@@ -762,12 +760,23 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 }
 #app .ticket .button { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 3px 0 #6d150d; }
 #app .ticket .button.secondary { --btn: #e2c596; --btn-edge: #8a6540; --btn-side: #a5835a; --btn-text: #33231a; }
-/* 정보 탭의 바로 가기는 열 개쯤 모여 있어 가볍게: 얇은 테두리만, 두께 없음 (2026-12-30 덕주 결정) */
-#app .info-jump button.small { min-height: 44px; padding: 6px 12px; background: transparent; border-color: #7d6b5b; box-shadow: none; color: var(--text); font-size: 16px; font-weight: 500; }
-#app .info-jump button.small:active { background: var(--btn); }
 /* 누르는 동안에는 두께가 눌린다. 누를 수 없는 버튼은 두께가 없다 */
 #app button.small:active, #app .button:active, #app .back:active { box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35); }
 #app button.small:disabled, #app .button:disabled { box-shadow: none; opacity: 0.55; cursor: default; }
+
+/* 정보 탭의 칸 목록: 이름만 있는 줄이라 설정 목록보다 낮게, 열 개가 한 화면에 들어온다 (2026-12-30) */
+.card.info-list > li { margin: 0; padding: 0; }
+.info-list .set-row { min-height: 50px; padding: 5px 0; font-weight: 600; }
+.info-list .muted { font-size: 15px; font-weight: 400; }
+#app .back { min-height: 44px; }
+/* 여행 전 홈의 남은 날 (2026-12-30) */
+.dday { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.dday > div { flex: 1 1 120px; min-width: 0; }
+.dday-left { flex: none; margin: 0; color: var(--accent); font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dday h2 { margin: 0; color: var(--text); font-size: 18px; }
+.dday .muted { margin: 2px 0 0; font-size: 16px; }
+/* 일정 목록: 제목이 두 줄일 때 아래 표시와 거의 붙던 간격을 한 줄일 때와 같게 (2026-12-30) */
+.timeline li a .step-title { padding-bottom: 4px; }
 
 /* 글자를 크게 쓰는 폰 (2026-12-30): 크롬이 화면을 확대해 폭이 320px보다 좁아진다. 320px 이상에서는 아무것도 바뀌지 않는다. */
 @media (max-width: 319px) {

@@ -3,7 +3,7 @@
 import { el } from './dom.js';
 import { daysBetween, judgeRange, formatMinutes, localParts } from './progress.js';
 import { distanceMeters } from './geo.js';
-import { dayLabel, stepTime, stepTimes, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem, bookingBrief, arrowText } from './screen-parts.js';
+import { dayLabel, shortDate, shortName, stepTime, stepTimes, kindKey, modeKey, todoBox, stationRow, signRow, bookingItem, bookingBrief, arrowText } from './screen-parts.js';
 import { walkCard } from './screen-walk.js';
 import { onFoot, walkHome, rescueButton } from './screen-walk-home.js';
 import { tripCard, dayProgress } from './screen-trip-card.js';
@@ -176,8 +176,10 @@ export function homeScreen(ctx) {
     return [
       shark,
       el('section', { class: 'card', 'data-test': 'phase' },
-        el('h2', {}, '여행 전'),
-        el('p', {}, `${dayLabel(first)} 출발까지 ${n}일 남았어요.`)),
+        // 남은 날을 크게, 어느 여행인지도 함께 (2026-12-30 덕주 결정)
+        el('div', { class: 'dday' },
+          el('p', { class: 'dday-left', 'aria-label': `출발까지 ${n}일` }, n === 1 ? '내일' : `D-${n}`),
+          el('div', {}, el('h2', {}, shortName(trip.meta['여행'])), el('p', { class: 'muted' }, `${shortDate(first.date)} (${first.weekday}) 출발`)))),
       bookingsCard(trip, local),
       tomorrowCard(ctx.time.tomorrow),
       pos.next && !ctx.time.tomorrow ? stepCard(pos.next, '첫 단계') : null,

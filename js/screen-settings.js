@@ -3,7 +3,7 @@
 import { el } from './dom.js';
 import { zonedEpoch, localParts } from './progress.js';
 import { LOCATION_MODES, simulatedLocation } from './inspect.js';
-import { allSteps, dateTimeLabel, shortDate } from './screen-parts.js';
+import { allSteps, dateTimeLabel, shortDate, shortName } from './screen-parts.js';
 import { walkSettings, walkAlerts, walkInspectControls } from './screen-walk.js';
 import { tripStatus, connectCard, tripList, linkSection } from './screen-remote.js';
 
@@ -139,9 +139,6 @@ function processedLine(text) {
   return el('dd', { 'data-test': 'processed' }, short,
     el('details', { class: 'processed-history' }, el('summary', { class: 'muted small' }, '버전마다 바뀐 내용'), el('p', { class: 'muted small' }, text)));
 }
-
-// 설정 첫 화면에 쓰는 짧은 여행 이름: 끝의 괄호 설명을 뺀다. 전체 이름은 "일정 파일"에 있다
-const shortName = (name) => String(name ?? '').replace(/\s*\([^()]*\)\s*$/, '') || String(name ?? '');
 
 const dayRange = (days) => {
   const [a, b] = [days[0], days.at(-1)].map((d) => `${shortDate(d.date)} (${d.weekday})`);

@@ -88,7 +88,7 @@ test('여행 전과 여행 끝', async () => {
   let page = await openAt('2029-12-30T12:00');
   await loadSample(page);
   await page.goto(`${base}#home`);
-  assert.match(await text(page, '[data-test=phase]'), /여행 전[\s\S]*2일 남았어요/);
+  assert.match(await text(page, '[data-test=phase]'), /D-2\s*\S[\s\S]*1\/1 \(화\) 출발/);
   // 다가오는 예약: 지난 것(12/1, 12/29)은 숨기고 가까운 3개, 나머지와 날짜 미정은 정보 탭 안내 (2026-12-14)
   const items = await page.locator('[data-test=booking]').allInnerTexts();
   assert.equal(items.length, 3);
@@ -107,7 +107,6 @@ test('여행 전과 여행 끝', async () => {
   await page.waitForSelector('[data-test=all-bookings]');
   const box = await page.locator('[data-test=all-bookings]').boundingBox();
   assert.ok(box.y >= 0 && box.y < 400, `예약 일정 위치 ${box.y}`);
-  await page.goto(`${base}#info`);
   assert.equal(await page.locator('main [data-test=url], body [data-test=url]').first().getAttribute('href'), 'https://www.example.com/ticket/');
   await page.context().close();
   page = await openAt('2030-01-03T09:00');
@@ -504,13 +503,19 @@ test('정보: 공통 정보와 숙소로 돌아가기, 단계 상세의 여기�
   const page = await openAt('2030-01-01T10:45');
   await loadSample(page);
   await page.goto(`${base}#info`);
+  await page.locator('[data-test=info-list]').waitFor(); // 첫 화면은 숙소로 돌아가기와 칸 목록만 (2026-12-30)
+  const lodgingUrl = /destination=35\.714019%2C139\.773929&travelmode=transit$/;
+  assert.match(await page.locator('[data-test=go-lodging]').getAttribute('href'), lodgingUrl);
+  await page.locator('[data-test=info-list] a', { hasText: '숙소' }).click();
   await page.locator('[data-test=lodging]').waitFor();
-  assert.match(await page.locator('[data-test=go-lodging]').getAttribute('href'), /destination=35\.714019%2C139\.773929&travelmode=transit$/);
-  const body = await text(page, 'main');
-  assert.match(body, /비상 연락처[\s\S]*경찰\s*110/);
+  assert.match(await page.locator('[data-test=go-lodging]').getAttribute('href'), lodgingUrl);
+  assert.doesNotMatch(await text(page, 'main'), /좌표:/); // 숙소 좌표 줄은 길찾기 버튼으로 대신한다
+  await page.locator('.back').click();
+  await page.locator('[data-test=info-list] a', { hasText: '비상 연락처' }).click();
+  await page.locator('[data-test=tel]').first().waitFor();
+  assert.match(await text(page, 'main'), /비상 연락처[\s\S]*경찰\s*110/);
   for (const h of await page.locator('[data-test=tel]').evaluateAll((as) => as.slice(0, 2).map((a) => a.getBoundingClientRect().height))) assert.ok(h >= 48, `전화 칸 높이 ${h}`);
   assert.deepEqual(await page.locator('[data-test=tel]').evaluateAll((as) => as.map((a) => a.getAttribute('href'))).then((h) => h.slice(0, 2)), ['tel:110', 'tel:119']); // 누르면 전화
-  assert.doesNotMatch(body, /좌표:/); // 숙소 좌표 줄은 길찾기 버튼으로 대신한다
   await page.goto(`${base}#step/1-1`); // 길찾기 줄이 없는 단계
   assert.match(await page.locator('[data-test=directions-here]').getAttribute('href'), /destination=35\.714019%2C139\.773929$/);
   await page.context().close();
@@ -781,6 +786,22 @@ test('저장 공간이 가득 차도 안내 멈춤이 되고, 잘못된 주소�
   await page.context().close();
 });
 
+test('여행 전날 홈은 "내일"과 여행 이름을 보이고, 지도는 위치가 없는 단계의 번호를 알린다 (2026-12-30)', async () => {
+  const page = await openAt('2029-12-31T10:00');
+  const trip = `${STUB_TRIP}\n## 12:00 점심\n\n- 종류: 식사\n- 시각: 대략\n\n## 18:00 저녁\n\n- 종류: 식사\n- 시각: 대략\n`;
+  await page.goto(`${base}#settings/file`);
+  await page.setInputFiles('input[type=file]:not([data-test])', { name: 'd.md', mimeType: 'text/markdown', buffer: Buffer.from(trip) });
+  await page.locator('[data-test=saved]').waitFor();
+  await page.goto(`${base}#home`);
+  assert.match(await text(page, '[data-test=phase]'), /^내일\s*시험 산행\s*1\/1 \(화\) 출발$/);
+  await page.goto(`${base}#map/1`);
+  assert.equal(await text(page, '[data-test=map-unplaced]'), '2, 3번은 위치가 없어 지도에 없어요.');
+  await page.goto(`${base}#info`); // 칸이 하나뿐이면 목록 없이 바로 펼친다
+  await page.locator('[data-test=lodging]').waitFor();
+  assert.equal(await page.locator('[data-test=info-list]').count(), 0);
+  await page.context().close();
+});
+
 test('폭 360px 화면에서 긴 일본어 이름·주소가 옆으로 넘치지 않는다 (2026-12-22)', async () => {
   const page = await openAt('2030-01-01T09:30');
   await page.setViewportSize({ width: 360, height: 800 });
@@ -791,7 +812,7 @@ test('폭 360px 화면에서 긴 일본어 이름·주소가 옆으로 넘치지
   await page.goto(`${base}#settings/file`);
   await page.setInputFiles('input[type=file]:not([data-test])', { name: 'a.md', mimeType: 'text/markdown', buffer: Buffer.from(trip) });
   await page.locator('[data-test=saved]').waitFor();
-  for (const [hash, sel] of [['#home', '[data-test=current]'], ['#step/1-1', '.step-head'], ['#info', '.booking-list']]) {
+  for (const [hash, sel] of [['#home', '[data-test=current]'], ['#step/1-1', '.step-head'], ['#info/bookings', '.booking-list']]) {
     await page.evaluate((h) => { location.hash = h; }, hash);
     await page.locator(sel).first().waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 360, `${hash} 가로 넘침`);
@@ -1140,12 +1161,22 @@ test('일정 탭의 메모는 접혀 있고 펼치면 다시 그려도 유지되
   await notes.locator('li').first().waitFor();
   await page.waitForTimeout(50);
   await page.evaluate(() => { location.hash = '#info'; });
-  await page.locator('[data-test=info-jump]').waitFor();
-  assert.deepEqual(await page.locator('[data-test=info-jump] button').allInnerTexts(), ['숙소', '비상 연락처', '화장실']);
+  const list = page.locator('[data-test=info-list] a');
+  await list.first().waitFor();
+  assert.deepEqual(await list.allInnerTexts(), ['숙소', '비상 연락처', '화장실 (2030-01-01 확인)']);
+  await list.first().click();
+  await page.locator('[data-test=lodging]').waitFor();
   assert.equal(await page.locator('[data-test=lodging] [data-test=tel]').getAttribute('href'), 'tel:01000001234'); // 번지(31-1)는 전화가 아니다
   assert.equal(await page.locator('[data-test=lodging] [data-test=tel]').count(), 1);
-  await page.locator('[data-test=info-jump] button', { hasText: '화장실' }).click();
-  await page.waitForFunction(() => Math.abs([...document.querySelectorAll('#app > .card')][2].getBoundingClientRect().top) < 80);
+  await page.locator('.tabs a', { hasText: '정보' }).click(); // 칸 안에서 정보 탭을 누르면 목록으로
+  await list.last().click();
+  await page.locator('h2', { hasText: '화장실' }).waitFor();
+  assert.equal(await page.evaluate(() => scrollY), 0); // 긴 칸도 맨 위부터
+  assert.equal(await page.locator('#app > .card').count(), 1);
+  await page.goBack(); // 폰의 뒤로 가기
+  await list.first().waitFor();
+  await page.evaluate(() => { location.hash = '#info/%EC%97%86%EB%8A%94%20%EC%B9%B8'; }); // 이 여행에 없는 칸이면 목록
+  await list.first().waitFor();
   await page.evaluate(() => { location.hash = '#timeline'; });
   await notes.locator('li').first().waitFor(); // 다시 그려도 펼친 채
   await page.context().close();

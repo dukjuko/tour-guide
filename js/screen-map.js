@@ -36,6 +36,7 @@ export function mapScreen(ctx, dayNumber, stepId = null) {
     listed.push(...g.steps);
   }
   listed.sort((a, b) => order(a) - order(b));
+  const unplaced = day.steps.filter((s) => !s.coords.length).map(order); // 번호가 왜 빠졌는지 알린다 (2026-12-30 덕주 결정)
   const me = location && !location.error ? location : null;
   const today = pos.day === day && current;
   // 이동 순서 선과 고른 단계로 들어오는 선 강조 (routeSegments)
@@ -68,6 +69,7 @@ export function mapScreen(ctx, dayNumber, stepId = null) {
     listed.length ? el('ol', { class: 'map-list', 'data-test': 'map-list' }, listed.map((s) =>
       el('li', { class: [s === current ? 'current' : null, s === selected ? 'selected' : null].filter(Boolean).join(' ') || null },
         el('a', { href: `#step/${s.id}` }, el('span', { class: 'num' }, String(order(s))), el('span', { class: 'step-time' }, s.time ?? '미정'), el('span', {}, arrowText(s.title)))))) : null,
+    listed.length && unplaced.length ? el('p', { class: 'muted small', 'data-test': 'map-unplaced' }, `${unplaced.join(', ')}번은 위치가 없어 지도에 없어요.`) : null,
     el('p', { class: 'muted small' }, points.length
       ? '번호 점: 그날 단계 순서(흰 테두리: 지금 단계), 회색 점: 함께 보는 곳, 초록 점: 내 위치. 점을 누르면 이름, 상세, 길찾기. 화살표 점선은 순서만 보여주는 직선이라 실제 길이 아니에요 (지나온 길은 흐리게).'
       : '이날 단계에는 좌표가 없어요.'),

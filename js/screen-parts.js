@@ -44,6 +44,9 @@ export function bookingItem(b, local, { brief = false } = {}) {
       short?.urls.length ? el('div', { class: 'booking-link' }, '예약: ', withUrlLinks(short.urls.join(', '))) : null));
 }
 
+// 설정 첫 화면과 여행 전 홈에 쓰는 짧은 여행 이름: 끝의 괄호 설명을 뺀다. 전체 이름은 "일정 파일"에 있다
+export const shortName = (name) => String(name ?? '').replace(/\s*\([^()]*\)\s*$/, '') || String(name ?? '');
+
 export const dayLabel = (day) => `${day.number}일차 · ${shortDate(day.date)} (${day.weekday})`;
 
 export const stepTime = (step) => step.time ?? '시각 미정';

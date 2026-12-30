@@ -205,7 +205,7 @@ function parseRoute() {
   // 식단이 없는 여행이면 일정 탭을 보인다 (앞 여행의 식단표를 열어 둔 채 다른 여행을 받은 경우)
   if (name === 'meals') return state.saved?.trip && mealDays(state.saved.trip).length ? { name } : { name: 'timeline', day: null };
   if (name === 'stamps' && stampDays(state.saved?.trip).length) return { name }; // 도장이 없는 여행이면 홈
-  if (name === 'info') return { name, part: arg ?? null }; // #info/bookings: 홈의 예약 목록에서 정보 탭의 예약 일정으로 바로
+  if (name === 'info') return { name, part: decodeStep(arg) }; // #info/<칸 제목>, #info/bookings (js/screen-info.js)
   if (name === 'step') return { name, id: arg };
   if (name === 'settings') return { name, part: settingsPart(arg) };
   if (name === 'rescue' && state.saved?.trip && isWalkTrip(state.saved.trip)) return { name };
@@ -250,7 +250,7 @@ function render() {
     : route.name === 'meals' ? mealsScreen(ctx)
     : route.name === 'stamps' ? stampsScreen(ctx)
     : route.name === 'map' ? mapScreen(ctx, route.day, route.step)
-    : route.name === 'info' ? infoScreen(ctx)
+    : route.name === 'info' ? infoScreen(ctx, route.part)
     : route.name === 'step' ? stepScreen(ctx, route.id)
       : route.name === 'settings' ? settingsScreen(ctx, route.part)
       : route.name === 'rescue' ? rescueScreen(ctx)
@@ -294,10 +294,6 @@ function scrollToStart() {
   const back = lastStep;
   lastStep = route.name === 'step' ? route.id : null;
   let target = null;
-  if (route.name === 'info' && route.part === 'bookings') {
-    const card = document.querySelector('[data-test=all-bookings]');
-    if (card) { card.scrollIntoView(); return; }
-  }
   if (route.name === 'timeline' && state.saved?.trip) {
     const rows = [...document.querySelectorAll('.timeline li')];
     target = rows.find((li) => back && li.dataset.step === back) ?? rows.find((li) => li.classList.contains('current')) ?? null;
