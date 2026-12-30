@@ -1,9 +1,11 @@
 // 지도 (docs/plan.md 기능 5): 그날 단계 위치와 내 위치를 한눈에 본다. 길 안내는 구글맵 길찾기로 넘긴다.
 // Leaflet은 지도 화면을 열 때만 불러온다 (배터리 원칙 2). 타일은 그때그때 받고 저장하지 않는다.
 // 바탕 지도 (2026-12-14 덕주 요청: 가족이 일본어를 못 읽음): OpenFreeMap 벡터 지도(Liberty 스타일)를 MapLibre로 그린다.
-// 이 스타일은 이름을 "로마자 + 일본어"로 함께 쓰고, 한글 이름이 있으면 한글로 바꾼다 (koreanNames, 2026-12-30). API 키가 필요 없다. WebGL이 없거나 MapLibre·스타일을 못 불러오면
+// 이 스타일은 이름을 "로마자 + 일본어"로 함께 쓰고, 한글 이름이 있으면 한글로 바꾼다 (koreanNames, 2026-12-30). 히라가나 읽기만 있으면 한글로 옮긴다 (map-names.js). API 키가 필요 없다. WebGL이 없거나 MapLibre·스타일을 못 불러오면
 // 예전 OpenStreetMap 그림 타일(일본어만)로 돌아간다.
 // 화면은 통째로 다시 그리지만 지도 요소는 하나를 계속 써서, 다시 그릴 때 지도가 새로 만들어지지 않게 한다.
+
+import { koreanTiles } from './map-names.js';
 
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
@@ -86,7 +88,7 @@ async function useVector(L) {
   view.vectorBusy = true;
   try {
     await loadVector();
-    const layer = L.maplibreGL({ style: VECTOR_STYLE, attributionControl: { customAttribution: VECTOR_ATTRIBUTION } });
+    const layer = L.maplibreGL({ style: VECTOR_STYLE, transformRequest: koreanTiles(window.maplibregl), attributionControl: { customAttribution: VECTOR_ATTRIBUTION } });
     setBase(L, 'vector', layer);
     const gl = layer.getMaplibreMap();
     let loaded = false;
