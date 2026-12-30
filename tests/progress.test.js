@@ -6,6 +6,7 @@ import { nowMs, setClock, fastForward, simulatedLocation } from '../js/inspect.j
 import { distanceMeters } from '../js/geo.js';
 import { readFileSync } from 'node:fs';
 import { parseTrip } from '../js/trip-format.js';
+import { nearFit, shortPlace } from '../js/screen-map.js';
 
 const trip = parseTrip(readFileSync(new URL('../examples/sample-trip.md', import.meta.url), 'utf8'));
 
@@ -238,4 +239,15 @@ test('걷기: 남은 오르막·내리막은 5m보다 작은 떨림과 걷지 �
   const part = climbBetween(hill, 3000, hill.length, [{ from: 4000, to: 6000 }]);
   assert.ok(Math.abs(part.up - 100) <= 5 && Math.abs(part.down - 400) <= 5);
   assert.deepEqual(climbBetween(makeTrack(line, line.map((_, i) => (i % 2 ? 3 : 0))), 0, 10000), { up: 0, down: 0 });
+});
+
+test('지도 이름표의 짧은 이름과 "가까이" 범위 (2026-12-30)', () => {
+  for (const [title, name] of [['점심: 가나 식당 (仮名)', '가나 식당'], ['가역 → 나역 → 다역', '다역'], ['숙소로 (가역 → 나역)', '숙소로'], ['가나 공원, 호숫가', '가나 공원'], ['가나다 전망대: 산책, 사진', '가나다 전망대'], ['가나다라마바사아자차카타파하', '가나다라마바사아자차카타…']]) assert.equal(shortPlace(title), name);
+  const at = (id, lat) => ({ id, judgeCoord: { lat, lng: 139 }, coords: [{ lat, lng: 139 }] });
+  const [a, b, c, far] = [at('a', 35), at('b', 35.01), at('c', 35.02), at('far', 36)];
+  const lats = (list) => list.map((p) => p.lat);
+  assert.deepEqual(lats(nearFit([a, b, c], b)), [35.01, 35.02]); // 지금과 다음
+  assert.deepEqual(lats(nearFit([a, b, c], b, { withPrev: true })), [35.01, 35.02, 35]); // 골라 볼 때는 앞 장소도
+  assert.deepEqual(lats(nearFit([a, far], a, { me: { lat: 35.001, lng: 139 } })), [35, 35.001]); // 먼 다음 장소는 빼고 가까운 내 위치는 넣는다
+  assert.deepEqual(lats(nearFit([a, b], a, { me: { lat: 37, lng: 127 } })), [35, 35.01]);
 });

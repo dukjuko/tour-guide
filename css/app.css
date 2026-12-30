@@ -126,7 +126,6 @@ select { width: 100%; margin-bottom: 8px; }
 /* 지도 */
 .map { height: calc(100vh - 340px); min-height: 300px; border-radius: 14px; overflow: hidden; background: var(--card); margin-bottom: 10px; }
 .map.picking { outline: 3px dashed var(--warn); cursor: crosshair; }
-.map-current { margin: 0 4px 8px; }
 .popup { font-size: 15px; line-height: 1.6; }
 .banner-inline { background: var(--warn); color: #2b2000; padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; font-size: 15px; }
 .small { font-size: 15px; }
@@ -158,10 +157,45 @@ a[href^="tel:"] { white-space: nowrap; }
 .tabs a.icon-info { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%203h10.5A1.5%201.5%200%200%201%2019%204.5v15a1.5%201.5%200%200%201-1.5%201.5H7a2%202%200%200%201-2-2V5a2%202%200%200%201%202-2z%22%20fill%3D%22black%22%20fill-opacity%3D%22.2%22%20stroke%3D%22none%22%2F%3E%3Cpath%20d%3D%22M7%203h10.5A1.5%201.5%200%200%201%2019%204.5v15a1.5%201.5%200%200%201-1.5%201.5H7a2%202%200%200%201-2-2V5a2%202%200%200%201%202-2z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2210%22%20r%3D%223.700%22%2F%3E%3Cpath%20d%3D%22M8.3%2010h7.4M12%206.3c-2%202.2-2%205.2%200%207.4%202-2.2%202-5.2%200-7.4M9.3%2017.4h5.4%22%2F%3E%3C%2Fsvg%3E"); }
 .tabs a.icon-settings { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10.31%205.21L10.68%202.69L13.32%202.69L13.69%205.21A7%207%200%200%201%2015.61%206L15.61%206L17.64%204.48L19.52%206.36L18%208.39A7%207%200%200%201%2018.79%2010.31L18.79%2010.31L21.31%2010.68L21.31%2013.32L18.79%2013.69A7%207%200%200%201%2018%2015.61L18%2015.61L19.52%2017.64L17.64%2019.52L15.61%2018A7%207%200%200%201%2013.69%2018.79L13.69%2018.79L13.32%2021.31L10.68%2021.31L10.31%2018.79A7%207%200%200%201%208.39%2018L8.39%2018L6.36%2019.52L4.48%2017.64L6%2015.61A7%207%200%200%201%205.21%2013.69L5.21%2013.69L2.69%2013.32L2.69%2010.68L5.21%2010.31A7%207%200%200%201%206%208.39L6%208.39L4.48%206.36L6.36%204.48L8.39%206A7%207%200%200%201%2010.31%205.21Z%22%20fill%3D%22black%22%20fill-opacity%3D%22.2%22%20stroke%3D%22none%22%2F%3E%3Cpath%20d%3D%22M10.31%205.21L10.68%202.69L13.32%202.69L13.69%205.21A7%207%200%200%201%2015.61%206L15.61%206L17.64%204.48L19.52%206.36L18%208.39A7%207%200%200%201%2018.79%2010.31L18.79%2010.31L21.31%2010.68L21.31%2013.32L18.79%2013.69A7%207%200%200%201%2018%2015.61L18%2015.61L19.52%2017.64L17.64%2019.52L15.61%2018A7%207%200%200%201%2013.69%2018.79L13.69%2018.79L13.32%2021.31L10.68%2021.31L10.31%2018.79A7%207%200%200%201%208.39%2018L8.39%2018L6.36%2019.52L4.48%2017.64L6%2015.61A7%207%200%200%201%205.21%2013.69L5.21%2013.69L2.69%2013.32L2.69%2010.68L5.21%2010.31A7%207%200%200%201%206%208.39L6%208.39L4.48%206.36L6.36%204.48L8.39%206A7%207%200%200%201%2010.31%205.21Z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.8%22%2F%3E%3C%2Fsvg%3E"); }
 
-/* 지도의 번호 점과 번호 목록 */
-.step-marker span { position: absolute; transform: translate(-50%, -50%); min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; display: flex; align-items: center; justify-content: center; background: var(--accent); color: var(--on-accent); border: 1px solid var(--on-accent); font: 700 14px/1 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
-.step-marker.current span { min-width: 32px; height: 32px; border-radius: 16px; border: 3px solid #ffffff; font-size: 16px; }
-.map-buttons { margin-bottom: 4px; }
+/* 지도의 번호 핀, 이름표, 번호 목록 (2026-12-30) */
+.step-marker span { position: absolute; transform: translate(-50%, -50%); min-width: 28px; height: 28px; padding: 0 7px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: #fff6ec; color: #3a2415; border: 2px solid #6a1fb0; font: 700 14px/1 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
+.step-marker span::after { content: ''; position: absolute; inset: -8px; } /* 누르는 자리 44px */
+.step-marker.passed span { background: #d3cbc3; border-color: #8b8078; color: #4c443d; }
+.map-flag > span { --shift: 0px; position: absolute; left: 0; bottom: 9px; transform: translateX(calc(-50% + var(--shift))); display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 4px 11px 4px 8px; border-radius: 12px; background: #2a1d14; color: #fff6ec; border: 2px solid var(--k); white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
+.map-flag > span::after { content: ''; position: absolute; left: calc(50% - var(--shift)); bottom: -10px; transform: translateX(-50%); border: 8px solid transparent; border-bottom: 0; border-top-color: var(--k); }
+.map-flag.below > span { bottom: auto; top: 9px; }
+.map-flag.below > span::after { bottom: auto; top: -10px; border: 8px solid transparent; border-top: 0; border-bottom-color: var(--k); }
+.map-flag i { flex: none; width: 22px; height: 22px; background: var(--k); -webkit-mask: var(--ki) center / contain no-repeat; mask: var(--ki) center / contain no-repeat; }
+.map-flag em { display: flex; flex-direction: column; font: 700 15px/1.2 system-ui, -apple-system, "Noto Sans KR", sans-serif; }
+.map-flag small { font-size: 12px; font-weight: 600; color: var(--k); }
+.map-flag.shown > span { background: var(--k); color: #1d140d; border-color: #ffffff; }
+.map-flag b { max-width: calc(100vw - 110px); overflow: hidden; text-overflow: ellipsis; }
+.map-flag .short b { display: none; }
+.map-flag > .short { min-height: 30px; gap: 5px; padding: 2px 9px 2px 6px; }
+.map-flag.shown i { background: #1d140d; }
+.map-flag.shown small { color: #1d140d; }
+.map-flag.shown > span::after { border-top-color: #ffffff; }
+.map-flag.shown.below > span::after { border-top-color: transparent; border-bottom-color: #ffffff; }
+/* 지도와 장소 카드를 한 칸으로 */
+.map-box { margin-bottom: 14px; border: 1px solid rgba(255, 200, 160, 0.16); border-radius: var(--r-card); overflow: hidden; background: var(--card); box-shadow: var(--shadow); }
+.map-stage { position: relative; }
+.map-stage .map { height: calc(100vh - var(--tab-h) - var(--bars-h, 0px) - 318px); min-height: 280px; margin: 0; border-radius: 0; }
+.map .leaflet-control-attribution { font-size: 10px; line-height: 1.4; }
+.map-seg { position: absolute; top: 8px; right: 8px; z-index: 1000; display: flex; gap: 2px; padding: 2px; border-radius: 12px; background: rgba(28, 21, 16, 0.92); }
+.map-seg > * { display: flex; align-items: center; min-height: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: #e9d9c8; font: 600 15px/1.2 system-ui, -apple-system, "Noto Sans KR", sans-serif; text-decoration: none; white-space: nowrap; }
+.map-seg [aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+.map-seg a { color: var(--accent); }
+.map-card { display: flex; align-items: stretch; border-top: 3px solid var(--k); background: linear-gradient(180deg, #33261b, #251c15); }
+.mc-body { flex: 1; min-width: 0; padding: 11px 0 14px; }
+.mc-top { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 15px; font-weight: 600; color: var(--k); font-variant-numeric: tabular-nums; }
+.mc-top .num { min-width: 24px; padding: 0 6px; border-radius: 12px; background: var(--k); color: #1d140d; font-size: 14px; line-height: 24px; font-weight: 700; text-align: center; }
+.mc-far { margin-left: auto; color: var(--ok); }
+.mc-title { margin: 5px 0 10px; font-size: 19px; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; overflow-wrap: anywhere; text-wrap: pretty; }
+.mc-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#app .mc-buttons .button { flex: 1 1 auto; width: auto; margin: 0; padding: 8px 6px; min-height: 46px; font-size: 16px; text-align: center; }
+.mc-move { flex: 0 0 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--accent); font: 400 34px/1 system-ui, sans-serif; }
+.mc-move:disabled { opacity: 0.25; }
+.map-help ul { margin: 6px 0; padding-left: 20px; }
 .map-list { list-style: none; margin: 4px 0 10px; padding: 0; }
 .map-list a { display: grid; grid-template-columns: 34px 56px 1fr; gap: 8px; align-items: baseline; padding: 8px 4px; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
 .map-list .num { justify-self: start; min-width: 26px; padding: 0 6px; border-radius: 13px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 14px; text-align: center; }
@@ -635,12 +669,17 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .nowrap { white-space: nowrap; }
 /* 폰을 눕혔을 때 지도: 세로로 쌓으면 지도 아래쪽이 하단 메뉴에 가린다. 지도를 왼쪽에 다 보이게 두고 나머지는 오른쪽에 (2026-12-23) */
 @media (max-height: 480px) and (min-width: 600px) {
-  body:has(#app > .map) :is(header, main) { max-width: 960px; }
-  #app:has(> .map) { display: grid; grid-template-columns: minmax(0, 1fr) 270px; column-gap: 14px; align-items: start; }
-  #app:has(> .map) > * { grid-column: 2; min-width: 0; }
-  #app:has(> .map) .day-tabs { gap: 4px; }
-  #app:has(> .map) .day-tabs a { padding-inline: 3px; }
-  #app > .map { grid-column: 1; grid-row: 1 / span 30; position: sticky; top: calc(var(--bars-h, 0px) + 8px); height: calc(100vh - var(--tab-h) - var(--bars-h, 0px) - 64px); min-height: 180px; margin-bottom: 0; }
+  body:has(#app > .map-box) :is(header, main) { max-width: 960px; }
+  #app:has(> .map-box) { display: grid; grid-template-columns: minmax(0, 1fr) 270px; column-gap: 14px; align-items: start; }
+  #app:has(> .map-box) > * { grid-column: 2; min-width: 0; }
+  #app:has(> .map-box) .day-tabs { gap: 4px; }
+  #app:has(> .map-box) .day-tabs a { padding-inline: 3px; }
+  #app > .map-box { display: contents; }
+  .map-stage { grid-column: 1; grid-row: 1 / span 30; position: sticky; top: calc(var(--bars-h, 0px) + 8px); overflow: hidden; border-radius: var(--r-inner); }
+  .map-stage .map { height: calc(100vh - var(--tab-h) - var(--bars-h, 0px) - 64px); min-height: 180px; }
+  .map-seg > * { padding: 0 9px; font-size: 14px; }
+  .mc-move { flex-basis: 32px; }
+  .map-card { grid-column: 2; margin-bottom: 12px; border-radius: var(--r-inner); }
 }
 
 /* 두 줄이 넘는 표시가 찌그러진 알약 모양이 되던 것 */
