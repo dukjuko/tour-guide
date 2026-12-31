@@ -1,5 +1,5 @@
 // 화면 색 (2026-12-31 덕주 결정): 테마 네 가지. 맨 위 "상어투어"를 누르면 다음 색으로, 설정의 "화면 색"에서 고르거나 날마다 바꾼다.
-// 색과 디테일은 css/themes.css에 있고 <html data-theme>으로 고른다. 배치와 글자 크기는 어느 테마에서나 같다.
+// 색과 디테일은 css/themes.css, 그림은 css/theme-art.css에 있고 <html data-theme>으로 고른다. 배치와 글자 크기는 어느 테마에서나 같다.
 // 고른 색은 이 폰에만 남긴다. 저장하는 값: { id, daily, once: { date, id } }. once는 "날마다 바꾸기"를 켠 채 직접 고른 그날의 색
 import { daysBetween } from './progress.js';
 
@@ -7,8 +7,8 @@ const KEY = 'tour-guide.theme';
 
 /** bar: 폰의 상태 표시줄 색 */
 export const THEMES = [
-  { id: 'sunset', name: '노을', say: '원래 색', bar: '#16120f' },
-  { id: 'sea', name: '밤바다', say: '물결과 상어', bar: '#0b131c' },
+  { id: 'sunset', name: '노을', say: '지는 해', bar: '#16120f' },
+  { id: 'sea', name: '밤바다', say: '바닷속', bar: '#0b131c' },
   { id: 'blossom', name: '벚꽃', say: '분홍 꽃잎', bar: '#181116' },
   { id: 'midnight', name: '한밤', say: '가장 어둡게', bar: '#000000' },
 ];

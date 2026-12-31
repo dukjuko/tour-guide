@@ -1188,13 +1188,17 @@ test('걷는 중의 홈과 구조 요청은 고른 화면 색과 상관없이 �
   await page.reload();
   await page.locator('[data-test=walk-home]').waitFor();
   const look = () => page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, document.querySelectorAll('[data-test=theme-next]').length]);
+  const art = () => page.evaluate(() => [getComputedStyle(document.body, '::after').content, getComputedStyle(document.querySelector('.tabs'), '::before').content]); // 맨 아래 풍경, 메뉴 윗선
   assert.deepEqual(await look(), ['sunset', 'rgb(0, 0, 0)', 0]);
+  assert.deepEqual(await art(), ['none', 'none']);
   await page.evaluate(() => { location.hash = '#rescue'; });
   await page.waitForTimeout(80);
   assert.deepEqual(await look(), ['sunset', 'rgb(0, 0, 0)', 0]);
+  assert.deepEqual(await art(), ['none', 'none']);
   await page.evaluate(() => { location.hash = '#timeline'; }); // 다른 탭은 고른 색
   await page.waitForTimeout(80);
   assert.equal((await look())[0], 'blossom');
+  assert.deepEqual(await art(), ['""', '""']);
   await page.context().close();
 });
 
