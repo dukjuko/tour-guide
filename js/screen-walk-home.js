@@ -4,7 +4,8 @@ import { el } from './dom.js';
 import { localParts, formatMinutes } from './progress.js';
 import { eleAt, climbBetween, pointAt } from './walk-track.js';
 import { modeKey, todoBox, arrowText } from './screen-parts.js';
-import { leftText, distanceText, UNKNOWN_LIMIT, noLimitText, detailsBlock, darkWarning, rejectedText, etaRange, hm } from './screen-walk.js';
+import { hasSetOff } from './walk.js';
+import { leftText, walkedText, UNKNOWN_LIMIT, noLimitText, detailsBlock, darkWarning, rejectedText, etaRange, hm } from './screen-walk.js';
 
 const NEAR_M = 200; // 봉우리·끝 지점이 이 안에 있는 단계 장소면 그 이름으로 부른다
 const FLAT_M = 50; // 남은 오르막이 이보다 작으면 내리막만 남은 것으로 본다
@@ -194,10 +195,11 @@ function fixLines(ctx) {
   const loc = ctx.location;
   const lines = [];
   if (ctx.locating) lines.push(['', '위치 확인 중…']);
+  else if (!pos && loc?.error) lines.push(['warn', loc.error === 'denied' ? '위치 권한이 없어요. 폰 설정에서 허용하면 남은 거리를 알려 드려요.' : '위치를 받지 못했어요. 받으면 남은 거리를 알려 드려요.']);
   else if (!pos) lines.push(['warn', '오늘 위치 기록이 없어요. 위치를 받으면 남은 거리를 알려 드려요.']);
   else if (!w.info.fresh) lines.push(['warn', `${localParts(pos.t, ctx.tz).time} 위치로 계산했어요. 위치를 새로 받아 주세요.`]);
   else lines.push(['', `위치 ${localParts(pos.t, ctx.tz).time}에 받음${w.info.last?.ok && loc?.accuracy ? ` · 오차 ${Math.round(loc.accuracy)}m` : ''}`]);
-  if (!ctx.locating && loc?.error) lines.push(['warn', loc.error === 'denied' ? '위치 권한이 없어요. 폰 설정에서 허용해 주세요.' : '새 위치를 받지 못했어요.']);
+  if (!ctx.locating && pos && loc?.error) lines.push(['warn', loc.error === 'denied' ? '위치 권한이 없어요. 폰 설정에서 허용해 주세요.' : '새 위치를 받지 못했어요.']);
   const rejected = rejectedText(w.info.last);
   if (rejected) lines.push(['warn', rejected]);
   if (isSimulated(ctx)) lines.push(['warn', '점검 모드 흉내 위치예요.']);
@@ -221,6 +223,7 @@ export function walkHome(ctx, parts) {
   const left = route.positions.get(current.id) - info.at;
   const progress = ctx.judged.judgement === 'arrived' ? '도착했어요' : !info.fresh ? null : left > 50 ? `${far(left)} 남음` : left > -50 ? '거의 다 왔어요' : null;
   const notes = day.notes;
+  const walked = walkedText(info, ctx.tz);
   return el('section', { class: 'walk-home', 'data-test': 'walk-home' },
     el('div', { class: 'wh-top' },
       el('div', {}, el('div', { class: 'wh-small' }, !info.pos ? '오늘 걷는 거리' : info.fresh ? '남은 거리' : `남은 거리 (${localParts(info.pos.t, ctx.tz).time} 위치)`),
@@ -240,12 +243,12 @@ export function walkHome(ctx, parts) {
       el('div', { class: 'wh-small' }, ['지금 구간', progress].filter(Boolean).join(' · ')),
       el('b', {}, `${arrowText(current.title)}\u00a0›`),
       todoBox(current.todo),
-      parts.deadlines),
+      hasSetOff(day, current, route.positions, info) ? null : parts.deadlines),
     parts.slack,
     parts.nextArrived,
     parts.next,
-    el('div', { class: 'card wh-more' }, el('div', { class: 'muted' }, distanceText(info, ctx.tz)), detailsBlock(ctx, info, ctx.tz),
-      route.track.ele ? el('div', { class: 'muted small' }, '오르막과 내리막은 GPX의 고도로 계산해요. 작은 오르내림은 빠져 실제보다 적을 수 있어요.') : null,
+    el('div', { class: 'card wh-more' }, walked ? el('div', { class: 'muted', 'data-test': 'walk-walked' }, walked) : null,
+      detailsBlock(ctx, info, ctx.tz, route.track.ele ? '오르막과 내리막은 GPX의 고도로 계산해요. 작은 오르내림은 빠져 실제보다 적을 수 있어요.' : null),
       notes.length ? el('details', { class: 'walk-details', 'data-test': 'walk-notes', open: notesOpen, ontoggle: (ev) => { notesOpen = ev.target.open; } },
         el('summary', { class: 'muted small' }, `오늘 메모 ${notes.length}개`), el('ul', { class: 'notes' }, notes.map((n) => el('li', {}, n)))) : null),
     parts.tomorrow);

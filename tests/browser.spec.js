@@ -1030,6 +1030,13 @@ test('걷는 중의 홈: 남은 거리, 여유, 고도 그림이 보이고 구�
   assert.match(await text(page, '[data-test=walk-climb]'), /시험봉까지 1\.7km\s*오르막 약 300m/);
   assert.match((await page.locator('[data-test=walk-graph] text').allTextContents()).join(' '), /날머리.*시험봉.*지금/);
   assert.match(await text(page, '[data-test=current]'), /들머리 → 시험봉/);
+  // 남은 거리는 맨 위에만, 고도 설명은 "자세히" 안에 (2026-12-31)
+  assert.match(await text(page, '[data-test=walk-walked]'), /^걸은 거리 1\.1km \/ 전체 5\.4km$/);
+  const note = page.getByText('GPX의 고도로 계산해요');
+  assert.equal(await note.isVisible(), false);
+  await page.locator('[data-test=walk-details] summary').click();
+  assert.equal(await note.isVisible(), true);
+  await page.locator('[data-test=walk-details] summary').click();
   const box = await page.locator('[data-test=rescue-open]').boundingBox();
   const tabs = await page.locator('.tabs').boundingBox();
   assert.ok(box.y + box.height <= tabs.y);
@@ -1053,6 +1060,9 @@ test('걷는 중의 홈: 오늘 위치 기록이 없거나 30분 넘었으면 �
   await page.goto(`${base}?none#home`);
   await page.locator('[data-test=walk-home]', { hasText: '오늘 걷는 거리' }).waitFor();
   assert.match(await text(page, '[data-test=walk-distance]'), /^5\.4\s*km$/);
+  assert.equal(await page.locator('[data-test=walk-walked]').count(), 0);
+  await page.locator('[data-test=location-status]', { hasText: '위치 권한이 없어요' }).waitFor();
+  assert.equal((await text(page, '[data-test=location-status]')).split('\n').length, 1);
   assert.match(await text(page, '[data-test=walk-limit]'), /12:00까지 날머리[\s\S]*위치를 받아야 알 수 있어요/);
   assert.equal(await page.locator('[data-test=walk-eta]').count(), 0);
   await page.context().close();

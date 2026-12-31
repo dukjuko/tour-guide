@@ -109,7 +109,7 @@ test('"지도에서 보기" 맞출 점: 고른 단계와 앞·뒤 단계에 딱 
 
 // 걷기 여행 계산 (2026-12-16, js/walk.js·walk-track.js). 가짜 트랙: 북쪽으로 곧게 10km.
 import { parseGpx, thinPoints, thinTrack, makeTrack, projectOnTrack, pointAt, sunTimes, eleAt, climbBetween } from '../js/walk-track.js';
-import { placeFix, actualSpeed, walkInfo, walkedBetween, matchGpxName, trackFitsDay, stepPositions, stepAtTrack } from '../js/walk.js';
+import { placeFix, actualSpeed, walkInfo, walkedBetween, matchGpxName, trackFitsDay, stepPositions, stepAtTrack, hasSetOff } from '../js/walk.js';
 
 const M_PER_DEG = (6371000 * Math.PI) / 180;
 const line = Array.from({ length: 101 }, (_, i) => [35 + (i * 100) / M_PER_DEG, 139]);
@@ -260,4 +260,15 @@ test('지도 이름표의 짧은 이름과 "가까이" 범위 (2026-12-30)', () 
   assert.deepEqual(lats(nearFit([a, b, c], b, { withPrev: true })), [35.01, 35.02, 35]); // 골라 볼 때는 앞 장소도
   assert.deepEqual(lats(nearFit([a, far], a, { me: { lat: 35.001, lng: 139 } })), [35, 35.001]); // 먼 다음 장소는 빼고 가까운 내 위치는 넣는다
   assert.deepEqual(lats(nearFit([a, b], a, { me: { lat: 37, lng: 127 } })), [35, 35.01]);
+});
+
+test('걷기: 지금 구간의 시작에서 100m 넘게 가야 걷기 시작한 것으로 본다 (2026-12-31)', () => {
+  const day = { steps: [{ id: 'a' }, { id: 'lunch' }, { id: 'b' }, { id: 'c' }] };
+  const positions = new Map([['a', 0], ['b', 3000], ['c', 8000]]); // lunch는 트랙 위 위치가 없다
+  const at = (id, d, pos = { t: 0, d }) => hasSetOff(day, day.steps.find((s) => s.id === id), positions, { pos, at: d });
+  assert.equal(at('b', 0, null), false); // 위치 기록이 없으면 모른다
+  assert.equal(at('b', 100), false);
+  assert.equal(at('b', 101), true);
+  assert.equal(at('c', 3050), false); // 앞 구간을 걸었어도 이 구간은 아직이다
+  assert.equal(at('c', 3200), true);
 });

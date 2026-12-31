@@ -13,7 +13,7 @@ import { previewFrom, previewButton } from './screen-preview.js';
 import { firstCard } from './screen-remote.js';
 
 const JUDGEMENT_TEXT = {
-  arrived: '도착함', notYet: '아직', lowAccuracy: '위치 정확도 낮음', noCompare: '위치 비교 안 함',
+  arrived: '도착함', notYet: '아직 도착 전', lowAccuracy: '위치 정확도 낮음', noCompare: '위치 비교 안 함',
   unavailable: '위치를 받지 못함', denied: '위치 권한 없음', pending: '위치 확인 중',
   stale: '받은 지 30분 넘은 위치라 판정 안 함',
 };

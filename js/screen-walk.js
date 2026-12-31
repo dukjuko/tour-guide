@@ -20,11 +20,11 @@ const STATUS = {
 
 // 걸은 거리와 남은 거리를 따로 0.1km로 반올림하면 더한 값이 전체와 어긋난다 (7.8 + 0.1 / 7.8).
 // 전체와 걸은 거리를 반올림하고, 남은 거리는 그 둘의 차로 적는다.
-export function distanceLine(info) {
+export function distanceLine(info, withLeft = true) {
   const total = Math.round(info.total / 100);
   const walked = Math.min(total, Math.round(info.walked / 100));
   const k = (n) => `${(n / 10).toFixed(1)}km`;
-  return `걸은 거리 ${k(walked)} · 남은 ${k(total - walked)} / 전체 ${k(total)}`;
+  return `걸은 거리 ${k(walked)}${withLeft ? ` · 남은 ${k(total - walked)}` : ''} / 전체 ${k(total)}`;
 }
 
 /** 끝 지점까지 남은 거리. 위 줄과 같은 반올림이라 한 화면에서 0.1km 다르게 보이지 않는다 (2026-12-22). */
@@ -33,10 +33,16 @@ export function leftText(info) {
   return `${((total - Math.min(total, Math.round(info.walked / 100))) / 10).toFixed(1)}km`;
 }
 
+const fixTime = (info, tz) => (info.fresh ? '' : ` (${localParts(info.pos.t, tz).time} 위치)`);
+
 /** 걸은·남은 거리 한 줄. 위치를 모르면 전체만, 오래된 위치면 언제 위치인지 함께 적는다 (2026-12-29). */
 export function distanceText(info, tz) {
-  if (!info.pos) return `오늘 걷는 거리 ${km(info.total)}`;
-  return `${distanceLine(info)}${info.fresh ? '' : ` (${localParts(info.pos.t, tz).time} 위치)`}`;
+  return info.pos ? `${distanceLine(info)}${fixTime(info, tz)}` : `오늘 걷는 거리 ${km(info.total)}`;
+}
+
+/** 걷는 중의 홈 맨 아래 줄. 남은 거리는 맨 위에 크게 있어 되풀이하지 않는다 (2026-12-31 덕주 결정). 위치 기록이 없으면 null. */
+export function walkedText(info, tz) {
+  return info.pos ? `${distanceLine(info, false)}${fixTime(info, tz)}` : null;
 }
 
 /** 위치를 모를 때 도착 한계 대신 적는 말 */
@@ -93,7 +99,7 @@ export function darkWarning(info, tz) {
 // 다시 그려도 펼친 상태가 유지되게 앱을 연 동안 기억한다. 앱을 다시 열면 접힌 채로 시작한다.
 let detailsOpen = false;
 
-export function detailsBlock(ctx, info, tz) {
+export function detailsBlock(ctx, info, tz, note = null) {
   const l = info.limit;
   return el('details', { class: 'walk-details', 'data-test': 'walk-details', open: detailsOpen, ontoggle: (ev) => { detailsOpen = ev.target.open; } },
     el('summary', { class: 'muted small' }, '자세히 (속도, 해 지는 시각, 위치 기록)'),
@@ -101,7 +107,8 @@ export function detailsBlock(ctx, info, tz) {
     l?.status === 'ok' && (info.fresh || !info.pos) ? el('div', { class: 'muted' }, `느린 속도로도 ${hm(l.leaveBy, tz)}까지 걷기 시작하면 맞춰요`) : null,
     el('div', { class: 'muted small' }, speedLine(info)),
     sunBlock(info, tz),
-    positionLine(ctx, info, tz));
+    positionLine(ctx, info, tz),
+    note ? el('div', { class: 'muted small' }, note) : null);
 }
 
 /** 방금 받은 위치를 거리 계산에 쓰지 않은 까닭. 썼으면 null. */

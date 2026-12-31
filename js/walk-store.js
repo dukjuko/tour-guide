@@ -30,11 +30,6 @@ export function saveModeOverride(mode) {
   else localStorage.removeItem(MODE_KEY);
 }
 
-export function gpxList() {
-  const all = readGpx();
-  return Object.entries(all).map(([name, g]) => ({ name, count: g.points.length, loadedAt: g.loadedAt }));
-}
-
 const trackCache = new Map();
 /** 불러온 GPX의 계산용 트랙. 없으면 null. */
 export function loadTrack(name) {
@@ -73,12 +68,6 @@ export function gpxBeforeEle(name) {
 /** 그런 GPX의 드라이브 파일 번호 목록 (드라이브에서 받은 것만). */
 export function driveIdsBeforeEle() {
   return Object.values(readGpx()).filter((g) => g.ele === undefined && g.src).map((g) => g.src.id);
-}
-
-export function removeGpx(name) {
-  const all = { ...readGpx() };
-  delete all[name];
-  localStorage.setItem(GPX_KEY, JSON.stringify(all));
 }
 
 const logKey = (inspect) => (inspect ? INSPECT_LOG_KEY : LOG_KEY);
