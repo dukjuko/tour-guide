@@ -579,7 +579,7 @@ test('마감까지 남은 시간과 고정 일정까지 여유 시간 (B5, D2, E
   const page = await openAt('2030-01-01T10:45', { point: 'K290', accuracy: 20 });
   await loadSample(page);
   await page.goto(`${base}#home`);
-  assert.match(await text(page, '[data-test=deadline]'), /^마감 17:00까지 6시간 15분\s*본당, 예시$/); // 시각과 남은 시간이 먼저, 무엇이 닫히는지는 아래에
+  assert.match(await text(page, '[data-test=deadline]'), /^17:00 마감\s*6시간 15분 남음\s*본당, 예시$/); // 시각과 남은 시간이 먼저, 무엇이 닫히는지는 아래에
   assert.equal(await page.locator('[data-test=slack]').count(), 0);
   await page.clock.setFixedTime(new Date('2030-01-01T12:29+09:00'));
   await page.clock.runFor(30000);
@@ -647,6 +647,41 @@ test('오늘 일정 안내 멈춤: 그날만 멈추고, 다시 시작, 다음 �
   assert.equal(await page.locator('[data-test=paused]').count(), 0);
   assert.match(await text(page, '[data-test=current]'), /첫 단계 전/);
   assert.match(await text(page, '[data-test=next]'), /숙소 → 도쿄역/);
+  await page.context().close();
+});
+
+test('배치 (2026-12-31): 홈 카드는 시각이 가장 크고, 일정 요약은 접히고, 멈춤 버튼은 목록 아래, 정보 앞 네 칸은 큰 칸', async () => {
+  const page = await openAt('2030-01-01T10:45', { point: 'K290', accuracy: 20 });
+  await page.setViewportSize({ width: 360, height: 780 });
+  const long = '견본 역에서 전철로 견본 공원에 갔다가 '.repeat(6).trim();
+  const more = Array.from({ length: 5 }, (_, i) => `## 견본 정보 ${i + 1}\n\n- 견본\n\n`).join('');
+  const trip = (await readFile(new URL('../examples/sample-trip.md', import.meta.url), 'utf8'))
+    .replace(/^- 요약: .*$/m, `- 요약: ${long}`).replace(/^# 1일차/m, `${more}# 1일차`);
+  await page.goto(`${base}#settings/file`);
+  await page.setInputFiles('input[type=file]:not([data-test])', { name: 'l.md', mimeType: 'text/markdown', buffer: Buffer.from(trip) });
+  await page.locator('[data-test=saved]').waitFor();
+  await page.goto(`${base}#home`);
+  const size = (sel) => page.locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  await page.locator('[data-test=current]').waitFor();
+  assert.ok(await size('[data-test=current] .step-time') > await size('[data-test=current] .step-title'));
+  assert.equal(await page.locator('[data-test=current] .step-icon').isVisible(), true); // 무엇으로 가는지 보여주는 그림은 남긴다
+
+  await page.goto(`${base}#timeline`);
+  const sum = page.locator('.day-sum');
+  const shut = (await sum.boundingBox()).height;
+  assert.ok(shut < 60, `접힌 요약 높이 ${shut}`);
+  assert.match(await text(page, '[data-test=timeline-notes] summary'), /^요약 모두 · /);
+  await page.locator('[data-test=timeline-notes] summary').click();
+  await page.waitForTimeout(50);
+  assert.ok((await sum.boundingBox()).height > shut); // 메모를 펼치면 요약도 다 보인다
+  const list = await page.locator('[data-test=timeline]').boundingBox();
+  assert.ok((await page.locator('[data-test=pause]').boundingBox()).y >= list.y + list.height);
+
+  await page.goto(`${base}#info`);
+  await page.locator('.info-tile').first().waitFor();
+  assert.equal(await page.locator('.info-tile').count(), 4);
+  for (const a of await page.locator('[data-test=info-list] a').all()) assert.ok((await a.boundingBox()).height >= 48);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.context().close();
 });
 

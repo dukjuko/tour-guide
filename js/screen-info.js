@@ -3,6 +3,7 @@
 import { el } from './dom.js';
 import { directionsTo, withUrlLinks, bookingItem, shortName } from './screen-parts.js';
 import { homeScreen } from './screen-home.js';
+import { infoIconStyle } from './info-icons.js';
 
 // 숙소가 바뀌는 여행이면 오늘 일차에 맞는 숙소 좌표를 고른다.
 function lodgingFor(trip, dayNumber) {
@@ -104,6 +105,17 @@ function rowTitle(title) {
   return el('span', { class: 'set-text' }, name, name === title ? null : el('span', { class: 'muted' }, ` ${title.slice(name.length).trim()}`));
 }
 
+// 칸이 여섯 개 이상이면 앞의 네 칸을 큰 칸으로 (2026-12-31 덕주 결정: 같은 모양의 줄이 이어져 찾기 어려웠다). 순서는 진행용 파일 그대로다
+const TILES = 4;
+const MIN_FOR_TILES = 6;
+function infoList(titles) {
+  const row = (t, cls) => el('li', {}, el('a', { class: cls, href: linkTo(t) }, el('span', { class: 'set-icon', 'aria-hidden': 'true', style: infoIconStyle(t) }), rowTitle(t)));
+  const tiles = titles.length >= MIN_FOR_TILES ? titles.slice(0, TILES) : [];
+  return el('div', { 'data-test': 'info-list' },
+    tiles.length ? el('ul', { class: 'info-tiles' }, tiles.map((t) => row(t, 'info-tile'))) : null,
+    el('ul', { class: 'card set-list info-list' }, titles.slice(tiles.length).map((t) => row(t, 'set-row'))));
+}
+
 // 첫 화면은 "숙소로 돌아가기"와 칸 목록만, 내용은 눌러서 연다 (2026-12-30 덕주 결정: 다 펼쳐 두니 화면 열네 개 길이였다).
 // 칸이 둘뿐이면 목록 없이 바로 펼친다. open은 주소의 칸 이름이고, 없는 이름이면(다른 여행으로 바꾼 경우) 목록을 보인다
 export function infoScreen(ctx, open = null) {
@@ -121,7 +133,6 @@ export function infoScreen(ctx, open = null) {
   const titles = [...new Set(trip.common.map((part) => part.title))];
   return [
     lodging ? goLodging(lodging) : null,
-    el('ul', { class: 'card set-list info-list', 'data-test': 'info-list' }, titles.map((t) =>
-      el('li', {}, el('a', { class: 'set-row', href: linkTo(t) }, rowTitle(t))))),
+    infoList(titles),
   ];
 }

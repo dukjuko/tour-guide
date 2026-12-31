@@ -18,9 +18,9 @@ export function timelineScreen(ctx, dayNumber) {
     el('section', { class: 'day-head' },
       el('div', { class: 'muted' }, dayLabel(day)),
       el('h2', {}, arrowText(day.title)),
-      day.summary ? el('p', {}, day.summary) : null,
+      day.summary ? el('p', { class: foldsSummary(day) ? 'day-sum' : null }, day.summary) : null,
       dayNotes(day)),
-    day.date === local.date ? pauseButton(ctx) : null,
+    day.date === local.date && ctx.time.paused ? pauseButton(ctx) : null,
     el('ol', { class: 'timeline', 'data-test': 'timeline' }, day.steps.map((s, i) =>
       el('li', { 'data-step': s.id, 'data-kind': kindKey(s.kind), 'data-mode': modeKey(s), class: [isPast(i) ? 'past' : '', i === currentIndex ? 'current' : ''].join(' ').trim() || null },
         el('a', { href: `#step/${s.id}` },
@@ -30,15 +30,22 @@ export function timelineScreen(ctx, dayNumber) {
             el('span', { class: 'muted kind', 'data-test': 'kind' }, kindText(s)),
             stepMarks(s)),
           stationRow(s, { names: false }))))),
+    // 드물게 쓰는 버튼이라 목록 아래에 둔다. 멈춘 날의 "다시 시작"은 바로 보이게 위에 (2026-12-31 덕주 결정)
+    day.date === local.date && !ctx.time.paused ? pauseButton(ctx) : null,
   ];
 }
+
+// 긴 하루 요약은 두 줄만 보이고, 아래 메모를 펼치면 함께 다 보인다 (2026-12-31 덕주 결정: 여덟 줄이면 첫 단계가 화면 맨 아래에서 시작했다).
+// 펼칠 메모가 없는 날은 다 보인다.
+const LONG_SUMMARY = 45;
+const foldsSummary = (day) => (day.summary?.length ?? 0) > LONG_SUMMARY && Boolean(day.options.length || day.notes.length);
 
 // 메모와 선택안은 접어 둔다 (2026-12-23 덕주 결정: 길면 단계 목록이 한 화면 넘게 아래로 밀렸다. 오늘 메모는 홈에 그대로 있다).
 // 화면은 30초마다 다시 그려지므로 펼친 날은 앱을 연 동안 기억한다.
 const openNotes = new Set();
 function dayNotes(day) {
   if (!day.options.length && !day.notes.length) return null;
-  const label = [day.notes.length ? `메모 ${day.notes.length}개` : null, day.options.length ? `선택안 ${day.options.length}개` : null].filter(Boolean).join(' · ');
+  const label = [foldsSummary(day) ? '요약 모두' : null, day.notes.length ? `메모 ${day.notes.length}개` : null, day.options.length ? `선택안 ${day.options.length}개` : null].filter(Boolean).join(' · ');
   return el('details', { class: 'day-notes', 'data-test': 'timeline-notes', open: openNotes.has(day.number) ? '' : null, ontoggle: (e) => { if (e.target.open) openNotes.add(day.number); else openNotes.delete(day.number); } }, el('summary', {}, label),
     el('ul', { class: 'notes' }, day.options.map((o) => el('li', {}, `선택안 (${o.label}): ${o.text}`)), day.notes.map((n) => el('li', {}, n))));
 }

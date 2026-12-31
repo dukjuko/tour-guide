@@ -136,9 +136,12 @@ select { width: 100%; margin-bottom: 8px; }
 .button.secondary { background: var(--line); color: var(--text); }
 
 /* 마감, 여유 시간, 내일 카드, 안내 멈춤 */
-.deadline { margin-top: 8px; font-weight: 700; color: var(--warn); }
-.deadline-label { font-size: 15px; font-weight: 400; color: var(--muted); }
-.deadline.passed { color: var(--muted); font-weight: 400; }
+.deadline { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 700; }
+.deadline-left { color: var(--warn); text-align: right; }
+.deadline-time { white-space: nowrap; }
+.deadline + .guide, .deadline + .more { margin-top: 10px; }
+.deadline-label { grid-column: 1 / -1; font-size: 15px; font-weight: 400; color: var(--muted); }
+.deadline.passed b { color: var(--muted); font-weight: 400; }
 .slack { outline: 2px solid var(--warn); }
 .slack .card-label { color: var(--warn); }
 .slack-text { font-size: 21px; font-weight: 700; }
@@ -193,7 +196,7 @@ a[href^="tel:"] { white-space: nowrap; }
 .mc-body { flex: 1; min-width: 0; padding: 11px 0 14px; }
 .mc-top { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 15px; font-weight: 600; color: var(--k); font-variant-numeric: tabular-nums; }
 .mc-top .num { min-width: 24px; padding: 0 6px; border-radius: 12px; background: var(--k); color: #1d140d; font-size: 14px; line-height: 24px; font-weight: 700; text-align: center; }
-.mc-far { margin-left: auto; color: var(--ok); }
+.mc-far { color: var(--ok); }
 .mc-title { margin: 5px 0 10px; font-size: 19px; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; overflow-wrap: anywhere; text-wrap: pretty; }
 .mc-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 #app .mc-buttons .button { flex: 1 1 auto; width: auto; margin: 0; padding: 8px 6px; min-height: 46px; font-size: 16px; text-align: center; }
@@ -340,9 +343,9 @@ h3 { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; }
 
 /* C. 카드 질감: 가는 테두리, 윗면 빛, 부드러운 그림자. 지금 단계는 테두리선 대신 은은한 빛 */
 .card { border-radius: var(--r-card); border: 1px solid var(--hair); box-shadow: inset 0 1px 0 var(--hi), var(--shadow); padding: 18px; }
-.card.current { outline: 0; border-color: rgba(255, 176, 103, 0.55); background: linear-gradient(180deg, #3a2a1d 0%, #2b2018 100%); box-shadow: inset 0 1px 0 rgba(255, 220, 190, 0.08), 0 0 0 1px rgba(255, 176, 103, 0.18), 0 10px 30px rgba(255, 140, 60, 0.12); }
+.card.current { outline: 0; border-color: transparent; background: linear-gradient(180deg, #3b2b1e 0%, #2a1f17 100%); box-shadow: inset 0 1px 0 rgba(255, 236, 214, 0.14), 0 10px 26px rgba(0, 0, 0, 0.4); }
 .step-card[data-kind] { border-left: 1px solid var(--hair); position: relative; padding-left: 22px; }
-.card.current.step-card[data-kind] { border-left-color: rgba(255, 176, 103, 0.55); }
+.card.current.step-card[data-kind] { border-left-color: transparent; }
 .step-card[data-kind]::after { content: ''; position: absolute; left: 0; top: 18px; bottom: 18px; width: 4px; border-radius: 0 4px 4px 0; background: var(--k); }
 .day-head { border: 1px solid rgba(255, 200, 160, 0.10); box-shadow: inset 0 1px 0 rgba(255, 230, 210, 0.10), var(--shadow); background: radial-gradient(120% 140% at 0% 0%, #6b3520 0%, #4a2521 45%, #321a26 100%); border-radius: var(--r-card); }
 .todo, .map, .timeline li.current a, .map-list li.current a { border-radius: var(--r-inner); }
@@ -848,7 +851,7 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 /* 정보 탭의 칸 목록: 이름만 있는 줄이라 설정 목록보다 낮게, 열 개가 한 화면에 들어온다 (2026-12-30) */
 .card.info-list > li { margin: 0; padding: 0; }
 .info-list .set-row { min-height: 50px; padding: 5px 0; font-weight: 600; }
-.info-list .muted { font-size: 15px; font-weight: 400; }
+.info-list .muted, .info-tile .muted { font-size: 15px; font-weight: 400; }
 #app .back { min-height: 44px; }
 /* 여행 전 홈의 남은 날 (2026-12-30) */
 .dday { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
@@ -856,6 +859,40 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .dday-left { flex: none; margin: 0; color: var(--accent); font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dday h2 { margin: 0; color: var(--text); font-size: 18px; }
 .dday .muted { margin: 2px 0 0; font-size: 16px; }
+/* 배치 다듬기 (2026-12-31 덕주 결정): 테두리를 덜고 중요한 것을 크게. 색, 승차권, 상어는 그대로다 */
+.step-icon { display: none; }
+/* 홈 카드의 맨 윗줄. 걷는 중의 홈 안에 있는 카드는 #app 바로 아래가 아니라 앞 모양 그대로다 */
+#app > .step-card .step-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 7px; }
+#app > .step-card .step-top .card-label { padding: 6px 10px; border-radius: 99px; background: rgba(255, 236, 214, 0.12); color: var(--text); line-height: 1; }
+#app > .step-card.current .step-top .card-label { background: var(--accent); color: var(--on-accent); }
+#app > .step-card .step-top .step-time { color: var(--text); font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+/* "10:00 → 12:30"처럼 시각이 둘이면 폭 320에서도 그림까지 한 줄에 들어가는 크기로 */
+#app > .step-card .step-top .step-time.range { font-size: clamp(20px, 6.6vw, 27px); }
+#app > .step-card .step-top .step-time.words { font-size: 17px; line-height: 1.35; letter-spacing: 0; }
+#app > .step-card .step-icon { display: block; width: 24px; height: 24px; background: var(--k); -webkit-mask: var(--ki) center / contain no-repeat; mask: var(--ki) center / contain no-repeat; }
+#app > .step-card .step-top .badge { float: none; margin-left: auto; }
+#app > .step-card .step-top .badge:is(.notYet, .noCompare, .pending, .stale) { padding: 0; background: none; color: var(--muted); }
+#app > .step-card .step-top .badge.notYet::before { display: none; }
+#app > .step-card:not(.ticket) .step-title { display: block; margin: 0 0 3px; }
+#app > .step-card:not(.ticket) .step-title::before { display: none; }
+#app > .step-card.current:not(.ticket) .step-title { font-size: 24px; }
+.head-row-text:has(.time) { display: flex; align-items: baseline; gap: 12px; }
+.head-row-label.time { flex: none; color: var(--accent); font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* 일정 탭의 날짜 칸 */
+#app > .day-head:not(.board) { padding: 14px 18px; }
+#app > .day-head:not(.board) h2 { margin: 0; font-size: 22px; }
+.day-head p { margin: 6px 0 12px; font-size: 16px; }
+.day-head:has(.day-notes:not([open])) .day-sum { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* 정보 탭의 첫 화면 */
+.info-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 10px; padding: 0; list-style: none; }
+.info-tiles > li { margin: 0; padding: 0; --tile: var(--accent); }
+.info-tiles > li:nth-child(2) { --tile: #ff9b8c; }
+.info-tiles > li:nth-child(3) { --tile: var(--ok); }
+.info-tiles > li:nth-child(4) { --tile: #9cc4f2; }
+.info-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; height: 100%; min-height: 98px; padding: 14px 16px; border-radius: 18px; background: linear-gradient(180deg, #33271d, #261d16); box-shadow: inset 0 1px 0 rgba(255, 236, 214, 0.12), var(--shadow); color: inherit; font-weight: 700; line-height: 1.35; text-decoration: none; }
+.info-tile .set-icon { width: 28px; height: 28px; background: var(--tile); }
+.info-tile .set-text { flex: none; }
+.info-list .set-icon { width: 23px; height: 23px; background: #d9bfa2; }
 /* 일정 목록: 제목이 두 줄일 때 아래 표시와 거의 붙던 간격을 한 줄일 때와 같게 (2026-12-30) */
 .timeline li a .step-title { padding-bottom: 4px; }
 

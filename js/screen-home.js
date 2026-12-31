@@ -38,18 +38,27 @@ function arrivalDetails(step) {
   ];
 }
 
-// 마감까지 남은 시간 (기능 8). 예측 경고는 하지 않는다.
+// 마감까지 남은 시간 (기능 8). 예측 경고는 하지 않는다. 왼쪽에 시각, 오른쪽에 남은 시간, 아래에 무엇이 닫히는지 (2026-12-31)
 function deadlineLines(deadlines) {
   return deadlines.map((d) => el('div', { class: `deadline${d.minutes <= 0 ? ' passed' : ''}`, 'data-test': 'deadline' },
-    el('div', {}, d.minutes > 0 ? `마감 ${d.time}까지 ${formatMinutes(d.minutes)}` : `마감 ${d.time} 지남`),
+    el('b', { class: 'deadline-time' }, `${d.time} 마감`), ' ',
+    el('b', { class: 'deadline-left' }, d.minutes > 0 ? `${formatMinutes(d.minutes)} 남음` : '지남'),
     el('div', { class: 'deadline-label' }, d.label)));
+}
+
+// 카드 맨 위 한 줄: 지금·다음, 크게 쓴 시각, 종류 그림, 도착했는지 (2026-12-31 덕주 결정).
+// 걷는 중의 홈 안에서는 앞 모양(이름과 시각이 두 줄) 그대로다 (css/app.css)
+function cardTop(label, time, badge = null) {
+  return el('div', { class: 'step-top' },
+    el('div', { class: 'card-label' }, label),
+    el('div', { class: `step-time${!/^\d/.test(time) ? ' words' : time.includes('→') ? ' range' : ''}` }, time),
+    el('span', { class: 'step-icon', 'aria-hidden': 'true' }),
+    badge);
 }
 
 function cardBody(step, label, { judgement, location, deadlines }) {
   return [
-    judgementBadge(judgement, location, step),
-    el('div', { class: 'card-label' }, label),
-    el('div', { class: 'step-time' }, step.time ? stepTimes(step) : `시각 미정 · ${step.timing?.text ?? ''}`),
+    cardTop(label, step.time ? stepTimes(step) : `시각 미정 · ${step.timing?.text ?? ''}`, judgementBadge(judgement, location, step)),
     el('div', { class: 'step-title' }, arrowText(step.title)),
     step.place && step.place !== step.title ? el('div', { class: 'muted' }, step.place) : null,
     step.placeCandidates.length ? el('div', { class: 'muted' }, `장소 후보 ${step.placeCandidates.length}곳`) : null,
@@ -84,8 +93,7 @@ function tripCards(ctx, current, next, judgement) {
 
 function nextArrivedCard(step) {
   return el('a', { class: 'card step-card arrived-card', 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step), href: `#step/${step.id}`, 'data-test': 'next-arrived' },
-    el('div', { class: 'card-label' }, '다음 단계 장소에 도착함'),
-    el('div', { class: 'step-time' }, stepTime(step)),
+    cardTop('다음 단계 장소에 도착함', stepTime(step)),
     el('div', { class: 'step-title' }, arrowText(step.title)),
     arrivalDetails(step));
 }
@@ -131,8 +139,9 @@ function slackCard(slack) {
 function headRow(step, label, { slack = null } = {}) {
   return el('a', { class: 'head-row', href: `#step/${step.id}`, 'data-test': slack ? 'slack' : 'head-next' },
     el('span', { class: 'head-row-text' },
-      el('span', { class: 'head-row-label' }, label),
-      el('b', {}, step.time ? `${step.time} ` : null, arrowText(step.title))),
+      // 다음 단계는 시각을 이름 옆에 크게, 고정 일정은 오른쪽의 남은 시간이 더 크다
+      el('span', { class: `head-row-label${slack ? '' : ' time'}` }, slack || !step.time ? label : `${label} ${step.time}`), ' ',
+      el('b', {}, slack && step.time ? `${step.time} ` : null, arrowText(step.title))),
     slack ? el('span', { class: 'head-row-left' }, formatMinutes(slack.minutes), el('small', {}, '남음')) : null);
 }
 
