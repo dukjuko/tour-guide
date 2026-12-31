@@ -268,6 +268,17 @@ test('걷기 키는 "모드: 걷기"일 때만 읽고, 일반 여행 파일은 �
   assert.match(noSpeed.errors[0].message, /"걷는 속도"가 없습니다/);
 });
 
+// 도착 시각 (2026-12-29 덕주 결정: 승차권에 언제 내리는지 없었다). 일반·걷기 여행 모두에서 읽는다.
+test('도착 시각: 이동 단계의 출발 시각 뒤만 읽고, 어림이면 "경"을 남긴다', () => {
+  const trip = (line, head = '## 13:35 가 → 나', kind = '이동') => parseTrip(SAMPLE.replace(/^## (\d\d:\d\d) .*→.*\n([\s\S]*?)- 종류: 이동\n/m, `${head}\n$2- 종류: ${kind}\n${line}\n`));
+  const step = (t) => t.days.flatMap((d) => d.steps).find((s) => s.title === '가 → 나');
+  assert.deepEqual(step(trip('- 도착 시각: 14:02')).arrive, { time: '14:02', about: false });
+  assert.deepEqual(step(trip('- 도착 시각: 14:02경 (갈아타는 시각 포함)')).arrive, { time: '14:02', about: true });
+  assert.match(trip('- 도착 시각: 두 시').errors[0].message, /"HH:MM" 또는 "HH:MM경"/);
+  assert.match(trip('- 도착 시각: 13:35').errors[0].message, /시각보다 뒤/);
+  assert.equal(step(parseTrip(SAMPLE.replace(/^## (\d\d:\d\d) .*→.*$/m, '## 13:35 가 → 나'))).arrive, null);
+});
+
 // 탈것 (2026-12-16 덕주 요청: 일정 탭 아이콘이 모든 이동 단계에서 전철이었다). 일반·걷기 여행 모두에서 읽는다.
 test('탈것: 타는 순서대로 읽고, 모르는 값과 이동이 아닌 단계는 오류', () => {
   assert.deepEqual(step('1-2').modes, ['걷기', '전철']);

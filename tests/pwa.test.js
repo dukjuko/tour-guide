@@ -18,7 +18,7 @@ test('저장 목록의 파일이 모두 있고, 앱 코드와 Leaflet·MapLibre 
     ...readdirSync(new URL('lib/leaflet/', ROOT)).filter((f) => /\.(js|css)$/.test(f)).map((f) => `lib/leaflet/${f}`),
     ...readdirSync(new URL('lib/leaflet/images/', ROOT)).map((f) => `lib/leaflet/images/${f}`),
     ...readdirSync(new URL('lib/maplibre/', ROOT)).filter((f) => /\.(js|css)$/.test(f)).map((f) => `lib/maplibre/${f}`),
-    'index.html', 'manifest.json', 'css/app.css',
+    'index.html', 'manifest.json', 'css/app.css', 'css/themes.css', 'css/theme-art.css',
   ];
   for (const f of must) assert.ok(files.includes(f), `${f}가 js/version.js의 APP_FILES에 없습니다`);
   assert.ok(files.every((f) => !/^https?:/.test(f)), '바깥 주소(지도 타일, 사진)는 저장하지 않는다');

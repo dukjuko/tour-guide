@@ -6,6 +6,7 @@ import { nowMs, setClock, fastForward, simulatedLocation } from '../js/inspect.j
 import { distanceMeters } from '../js/geo.js';
 import { readFileSync } from 'node:fs';
 import { parseTrip } from '../js/trip-format.js';
+import { nearFit, shortPlace } from '../js/screen-map.js';
 
 const trip = parseTrip(readFileSync(new URL('../examples/sample-trip.md', import.meta.url), 'utf8'));
 
@@ -55,11 +56,21 @@ test('다가오는 예약: 지난 것은 빼고 날짜 순서, 같은 날이면 
 });
 
 test('다가오는 예약: 홈에는 제목과 주소만, 메모가 있으면 알려 준다 (2026-12-24)', async () => {
-  const { bookingBrief } = await import('../js/screen-parts.js');
+  const { bookingBrief, bookingMemo } = await import('../js/screen-parts.js');
   assert.deepEqual(bookingBrief('전망대 예매 (열리자마자) · 예약: https://www.example.com/ticket/'),
     { title: '전망대 예매 (열리자마자)', urls: ['https://www.example.com/ticket/'], more: false });
   assert.deepEqual(bookingBrief('전망대 (2일차) · 14일 전부터. 실패하면 다른 곳 · 예약: https://www.example.com/ticket/'),
     { title: '전망대 (2일차)', urls: ['https://www.example.com/ticket/'], more: true });
+  // `안내:`는 버튼이 되므로 메모로 치지 않는다 (2026-12-30)
+  assert.deepEqual(bookingBrief('열차 예매 (2일차) · 안내: 열차 예매 · 예약: https://www.example.com/ticket/'),
+    { title: '열차 예매 (2일차)', urls: ['https://www.example.com/ticket/'], more: false });
+  // 예약할 곳이 아닌 비교용 주소는 메모에 남기고, 주소에 설명이 붙은 예약 조각은 메모에서도 보인다 (2026-12-30)
+  assert.deepEqual(bookingBrief('열차 (1일차) · 여행사에서 삼 · 공식 표 (비교용): https://www.example.com/a/'),
+    { title: '열차 (1일차)', urls: [], more: true });
+  assert.equal(bookingMemo('열차 (1일차) · 여행사에서 삼 · 공식 표 (비교용): https://www.example.com/a/'), '여행사에서 삼 · 공식 표 (비교용): https://www.example.com/a/');
+  assert.equal(bookingMemo('식당 (1일차) · 금연석 · 예약: https://www.example.com/a/ (가), https://www.example.com/b/ (나)'),
+    '금연석 · 예약: https://www.example.com/a/ (가), https://www.example.com/b/ (나)');
+  assert.equal(bookingMemo('식당 (1일차) · 금연석 · 예약: https://www.example.com/a/'), '금연석');
   assert.deepEqual(bookingBrief('숙소 무료 취소 마감'), { title: '숙소 무료 취소 마감', urls: [], more: false });
 });
 
@@ -98,7 +109,7 @@ test('"지도에서 보기" 맞출 점: 고른 단계와 앞·뒤 단계에 딱 
 
 // 걷기 여행 계산 (2026-12-16, js/walk.js·walk-track.js). 가짜 트랙: 북쪽으로 곧게 10km.
 import { parseGpx, thinPoints, thinTrack, makeTrack, projectOnTrack, pointAt, sunTimes, eleAt, climbBetween } from '../js/walk-track.js';
-import { placeFix, actualSpeed, walkInfo, walkedBetween, matchGpxName, trackFitsDay, stepPositions, stepAtTrack } from '../js/walk.js';
+import { placeFix, actualSpeed, walkInfo, walkedBetween, matchGpxName, trackFitsDay, stepPositions, stepAtTrack, hasSetOff } from '../js/walk.js';
 
 const M_PER_DEG = (6371000 * Math.PI) / 180;
 const line = Array.from({ length: 101 }, (_, i) => [35 + (i * 100) / M_PER_DEG, 139]);
@@ -167,6 +178,12 @@ test('걷기: 도착 한계 판정과 해 지는 시각', () => {
   assert.equal(info('10:45', []).limit.status, 'miss');
   assert.equal(info('12:01', []).limit.status, 'passed');
   assert.equal(info('11:00', [{ t: at('10:00'), d: 3000 }]).limit.remaining, 3000);
+  // 위치 기록이 없거나 30분 넘었으면 판정하지 않고, 아직 지나지 않은 다음 한계의 시각만 준다 (2026-12-29)
+  assert.equal(info('09:00', []).fresh, false);
+  assert.equal(info('09:00', []).limitByTime.time, '12:00');
+  assert.equal(info('12:01', []).limitByTime, null);
+  assert.equal(info('10:30', [{ t: at('10:00'), d: 3000 }]).fresh, true);
+  assert.equal(info('10:31', [{ t: at('10:00'), d: 3000 }]).fresh, false);
   assert.deepEqual(walkInfo({ day, track: null, fixes: [], last: null, now: at('09:00'), tz }), { day, missing: 'a.gpx' });
   // 해 지는 시각: 도쿄 근처(35°N 139°E) 1월 1일 일몰은 16시 30분대
   const sunset = localParts(sunTimes('2030-01-01', 35, 139).sunset, tz).time;
@@ -232,4 +249,26 @@ test('걷기: 남은 오르막·내리막은 5m보다 작은 떨림과 걷지 �
   const part = climbBetween(hill, 3000, hill.length, [{ from: 4000, to: 6000 }]);
   assert.ok(Math.abs(part.up - 100) <= 5 && Math.abs(part.down - 400) <= 5);
   assert.deepEqual(climbBetween(makeTrack(line, line.map((_, i) => (i % 2 ? 3 : 0))), 0, 10000), { up: 0, down: 0 });
+});
+
+test('지도 이름표의 짧은 이름과 "가까이" 범위 (2026-12-30)', () => {
+  for (const [title, name] of [['점심: 가나 식당 (仮名)', '가나 식당'], ['가역 → 나역 → 다역', '다역'], ['숙소로 (가역 → 나역)', '숙소로'], ['가나 공원, 호숫가', '가나 공원'], ['가나다 전망대: 산책, 사진', '가나다 전망대'], ['가나다라마바사아자차카타파하', '가나다라마바사아자차카타…']]) assert.equal(shortPlace(title), name);
+  const at = (id, lat) => ({ id, judgeCoord: { lat, lng: 139 }, coords: [{ lat, lng: 139 }] });
+  const [a, b, c, far] = [at('a', 35), at('b', 35.01), at('c', 35.02), at('far', 36)];
+  const lats = (list) => list.map((p) => p.lat);
+  assert.deepEqual(lats(nearFit([a, b, c], b)), [35.01, 35.02]); // 지금과 다음
+  assert.deepEqual(lats(nearFit([a, b, c], b, { withPrev: true })), [35.01, 35.02, 35]); // 골라 볼 때는 앞 장소도
+  assert.deepEqual(lats(nearFit([a, far], a, { me: { lat: 35.001, lng: 139 } })), [35, 35.001]); // 먼 다음 장소는 빼고 가까운 내 위치는 넣는다
+  assert.deepEqual(lats(nearFit([a, b], a, { me: { lat: 37, lng: 127 } })), [35, 35.01]);
+});
+
+test('걷기: 지금 구간의 시작에서 100m 넘게 가야 걷기 시작한 것으로 본다 (2026-12-31)', () => {
+  const day = { steps: [{ id: 'a' }, { id: 'lunch' }, { id: 'b' }, { id: 'c' }] };
+  const positions = new Map([['a', 0], ['b', 3000], ['c', 8000]]); // lunch는 트랙 위 위치가 없다
+  const at = (id, d, pos = { t: 0, d }) => hasSetOff(day, day.steps.find((s) => s.id === id), positions, { pos, at: d });
+  assert.equal(at('b', 0, null), false); // 위치 기록이 없으면 모른다
+  assert.equal(at('b', 100), false);
+  assert.equal(at('b', 101), true);
+  assert.equal(at('c', 3050), false); // 앞 구간을 걸었어도 이 구간은 아직이다
+  assert.equal(at('c', 3200), true);
 });

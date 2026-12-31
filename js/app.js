@@ -11,6 +11,7 @@ import { mealsScreen } from './screen-meals.js';
 import { mealDays } from './meals.js';
 import { stampsScreen } from './screen-stamps.js';
 import { stampDays } from './stamps.js';
+import { previewScreen, storySteps } from './screen-preview.js';
 import { stepScreen } from './screen-step.js';
 import { settingsScreen } from './screen-settings.js';
 import { mapScreen } from './screen-map.js';
@@ -21,6 +22,7 @@ import { walkContext, walkTrackLocation, recordRealLocation, afterTripLoaded, wa
 import { remoteController, takeLinkFromHash } from './remote-app.js';
 import { OPEN_CHECK_MS } from './remote.js';
 import { isWalkTrip } from './walk.js';
+import { loadTheme, saveTheme, themeOn, nextTheme } from './theme.js';
 import { remoteBanner, remoteBannerNote, scannerNode, closeScanner } from './screen-remote.js';
 
 const STORAGE_KEY = 'tour-guide.trip';
@@ -31,7 +33,7 @@ const REFRESH_MS = 30000;
 // lastLocation: 앱을 연 동안 마지막으로 받은 위치. 새로 받다가 실패해도 남는다 (구조 요청 화면에서만 씀)
 // realLocation: null(아직 안 받음) | {error: 'unavailable'|'denied'} | {lat, lng, accuracy, at}
 const stored = loadSaved();
-const state = { saved: stored.saved, rejected: stored.broken, inspect: loadInspect(), paused: localStorage.getItem(PAUSE_KEY), realLocation: null, lastLocation: null, locating: false, updateReady: false };
+const state = { saved: stored.saved, rejected: stored.broken, inspect: loadInspect(), paused: localStorage.getItem(PAUSE_KEY), realLocation: null, lastLocation: null, locating: false, updateReady: false, theme: loadTheme() };
 // 걷기 여행 파일에서만 쓰는 화면 상태 (js/walk-app.js): 막 불러왔다는 알림, GPX 불러오기 결과
 const walkUi = { justLoaded: false, gpxResult: null };
 
@@ -137,6 +139,18 @@ const actions = {
     render();
     if (!simLocation(state.saved?.trip) && !state.realLocation) requestLocation();
   },
+  // 화면 색 (js/theme.js). fn(지금 저장된 값, 오늘 날짜) → 새 값. 색은 CSS가 바꾸므로 고른 색을 글로 보여주는 설정 화면만 다시 그린다
+  // (점검 모드의 날짜나 연결 주소를 입력하는 중에 눌러도 입력한 값이 남는다)
+  setTheme(fn) {
+    const { date } = today().local;
+    state.theme = fn(state.theme, date);
+    saveTheme(state.theme);
+    const { name, part } = parseRoute();
+    if (name === 'settings' && (!part || part === 'color')) return render();
+    const now = themeOn(state.theme, date);
+    showTheme(now, false);
+    document.querySelector('.theme-next')?.setAttribute('aria-label', themeLabel(now));
+  },
   redraw: () => render(),
   refreshLocation: () => requestLocation({ fresh: true }),
   // 걷기 여행의 구조 요청 화면. 누를 때 위치를 한 번 새로 받는다
@@ -177,7 +191,7 @@ const remote = remoteController({
   splitGpx: (files) => actions.walk.splitGpx(files),
   storageFull: () => Boolean(state.rejected?.full),
   render: () => render(),
-  settingsOpen: () => parseRoute().name === 'settings',
+  typing: () => ['link', 'inspect'].includes(parseRoute().part) && parseRoute().name === 'settings',
 });
 actions.remote = remote;
 
@@ -190,6 +204,13 @@ function decodeStep(text) {
   }
 }
 
+// 설정 안의 화면 이름. 지금 열 수 없는 화면(연결 없는 여행 목록, 일반 여행의 걷기)이면 null = 설정 첫 화면
+function settingsPart(part) {
+  if (part === 'walk') return state.saved && isWalkTrip(state.saved.trip) ? part : null;
+  if (part === 'trips') return remote.context().link ? part : null;
+  return ['link', 'inspect', 'file', 'color', 'about'].includes(part) ? part : null;
+}
+
 function parseRoute() {
   const [name, arg, arg2] = location.hash.replace(/^#/, '').split('/');
   if (name === 'timeline') return { name, day: arg ? Number(arg) : null };
@@ -198,9 +219,11 @@ function parseRoute() {
   // 식단이 없는 여행이면 일정 탭을 보인다 (앞 여행의 식단표를 열어 둔 채 다른 여행을 받은 경우)
   if (name === 'meals') return state.saved?.trip && mealDays(state.saved.trip).length ? { name } : { name: 'timeline', day: null };
   if (name === 'stamps' && stampDays(state.saved?.trip).length) return { name }; // 도장이 없는 여행이면 홈
-  if (name === 'info') return { name, part: arg ?? null }; // #info/bookings: 홈의 예약 목록에서 정보 탭의 예약 일정으로 바로
+  // 이야기가 있는 단계만 (일반 여행). 새 판에서 그 단계가 없어졌으면 홈
+  if (name === 'preview' && storySteps(state.saved?.trip).some((s) => s.id === arg)) return { name, id: arg };
+  if (name === 'info') return { name, part: decodeStep(arg) }; // #info/<칸 제목>, #info/bookings (js/screen-info.js)
   if (name === 'step') return { name, id: arg };
-  if (name === 'settings') return { name };
+  if (name === 'settings') return { name, part: settingsPart(arg) };
   if (name === 'rescue' && state.saved?.trip && isWalkTrip(state.saved.trip)) return { name };
   return { name: 'home' };
 }
@@ -216,6 +239,14 @@ function today() {
   return { trip, tz, local, pos, time };
 }
 
+const themeLabel = (theme) => `상어투어. 눌러서 화면 색 바꾸기 (지금 ${theme.name})`;
+
+// <html data-theme>과 폰 상태 표시줄 색
+function showTheme(theme, fixedColor) {
+  document.documentElement.dataset.theme = fixedColor ? 'sunset' : theme.id;
+  document.querySelector('meta[name=theme-color]').content = fixedColor ? '#000000' : theme.bar;
+}
+
 function render() {
   const { trip, tz, local, pos, time } = today();
   const ctx = {
@@ -226,6 +257,7 @@ function render() {
     locating: state.locating,
     updateReady: state.updateReady,
     remote: remote.context(),
+    theme: { saved: state.theme, now: themeOn(state.theme, local.date) },
     appVersion: self.APP_VERSION ?? '알 수 없음',
   };
   ctx.time = time;
@@ -242,20 +274,28 @@ function render() {
   const screen = route.name === 'timeline' ? timelineScreen(ctx, route.day)
     : route.name === 'meals' ? mealsScreen(ctx)
     : route.name === 'stamps' ? stampsScreen(ctx)
+    : route.name === 'preview' ? previewScreen(ctx, route.id)
     : route.name === 'map' ? mapScreen(ctx, route.day, route.step)
-    : route.name === 'info' ? infoScreen(ctx)
+    : route.name === 'info' ? infoScreen(ctx, route.part)
     : route.name === 'step' ? stepScreen(ctx, route.id)
-      : route.name === 'settings' ? settingsScreen(ctx)
+      : route.name === 'settings' ? settingsScreen(ctx, route.part)
       : route.name === 'rescue' ? rescueScreen(ctx)
         : homeScreen(ctx);
   // 위쪽 띠들은 한 묶음으로 위에 붙인다. 따로 붙이면 서로 겹쳐 하나만 보였다 (2026-12-16 다듬기).
   // 띠를 눌러 받은 결과 한 줄은 지금처럼 붙이지 않아 위로 밀려 올라간다.
-  const bars = [updateBanner(ctx), remoteBanner(ctx), inspectBanner(ctx)].filter(Boolean);
+  // 설정 첫 화면과 여행 목록에는 새 버전과 받기 결과가 화면 안에 있어 띠로 되풀이하지 않는다 (2026-12-30).
+  const tellsTrip = route.name === 'settings' && (!route.part || route.part === 'trips');
+  const bars = [updateBanner(ctx), tellsTrip ? null : remoteBanner(ctx), inspectBanner(ctx)].filter(Boolean);
+  const main = el('main', { id: 'app' }, screen);
+  // 걷는 중의 홈과 구조 요청은 배터리를 아끼는 검은 화면 그대로 두고, 눌러도 바뀌지 않게 버튼도 두지 않는다
+  const fixedColor = Boolean(main.querySelector('.walk-home'));
+  showTheme(ctx.theme.now, fixedColor);
   document.body.replaceChildren(...[
     bars.length ? el('div', { class: 'top-bars' }, ...bars) : null,
-    route.name !== 'settings' ? remoteBannerNote(ctx) : null,
-    el('header', {}, el('h1', {}, '상어투어'), el('span', { class: 'muted clock', 'data-test': 'clock' }, `${local.date.slice(5).replace('-', '/')} ${local.time}`)),
-    el('main', { id: 'app' }, screen),
+    tellsTrip ? null : remoteBannerNote(ctx),
+    el('header', {}, el('h1', {}, fixedColor ? '상어투어'
+      : el('button', { type: 'button', class: 'theme-next', 'data-test': 'theme-next', 'aria-label': themeLabel(ctx.theme.now), onclick: () => actions.setTheme((saved, date) => nextTheme(saved, date)) }, '상어투어')), el('span', { class: 'muted clock', 'data-test': 'clock' }, `${local.date.slice(5).replace('-', '/')} ${local.time}`)),
+    main,
     tabBar(route),
     scannerNode(), // QR 찍는 중이면 카메라 화면을 그대로 위에 둔다
   ].filter(Boolean));
@@ -263,13 +303,14 @@ function render() {
   document.documentElement.style.setProperty('--bars-h', `${document.querySelector('.top-bars')?.offsetHeight ?? 0}px`);
 }
 
-// 단계 상세를 어디서 열었는지: 'meals' | 'stamps' | null(일정)
-const cameFrom = (name) => (name === 'meals' || name === 'stamps' ? name : null);
+// 단계 상세를 어디서 열었는지: 'meals' | 'stamps' | 'preview' | null(일정)
+const cameFrom = (name) => (['meals', 'stamps', 'preview'].includes(name) ? name : null);
 let from = cameFrom(parseRoute().name);
 window.addEventListener('hashchange', () => {
   if (openIncomingLink()) return; // 앱이 이미 열려 있을 때 연결 주소로 들어온 경우 (2026-12-22)
-  const { name } = parseRoute();
+  const { name, part } = parseRoute();
   if (name !== 'settings') closeScanner();
+  remote.left({ name, part });
   // 식단표나 도장판에서 연 단계 상세의 돌아가기는 그 화면으로 (2026-12-24). 상세와 지도 사이를 오가는 동안은 그대로 둔다
   if (name !== 'step' && name !== 'map') from = cameFrom(name);
   render();
@@ -284,10 +325,6 @@ function scrollToStart() {
   const back = lastStep;
   lastStep = route.name === 'step' ? route.id : null;
   let target = null;
-  if (route.name === 'info' && route.part === 'bookings') {
-    const card = document.querySelector('[data-test=all-bookings]');
-    if (card) { card.scrollIntoView(); return; }
-  }
   if (route.name === 'timeline' && state.saved?.trip) {
     const rows = [...document.querySelectorAll('.timeline li')];
     target = rows.find((li) => back && li.dataset.step === back) ?? rows.find((li) => li.classList.contains('current')) ?? null;

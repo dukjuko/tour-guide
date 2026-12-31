@@ -3,6 +3,7 @@
 import { parseLink, loadLink, saveLink, forgetLink, loadRemote, saveRemote, fetchTrips, fetchFile, newerTrip, checkDue, gpxStamp, relatedGpx, errorText, loadCopy, keepCopies } from './remote.js';
 import { driveIdsBeforeEle } from './walk-store.js';
 import { isWalkTrip } from './walk.js';
+import { josa } from './screen-parts.js';
 
 /**
  * 주소의 #link=…를 읽어 지운다 (열쇠가 방문 기록에 남지 않게 #settings로 바꿈).
@@ -21,22 +22,9 @@ export function takeLinkFromHash() {
  *   loadGpx(fileLikes) → 걷기 여행 GPX 저장 (js/walk-app.js walkActions.loadGpx),
  *   splitGpx([{name, id, updated}]) → {fetch, kept} 다시 받을 GPX와 폰에 같은 것이 있는 GPX (walkActions.splitGpx),
  *   storageFull() → 방금 loadText가 폰 저장 공간이 모자라 저장하지 못했는지,
- *   render(), settingsOpen() → 지금 설정 화면인지
+ *   render(), typing() → 지금 입력 칸이 있는 화면인지 (뒤에서 확인한 결과로 다시 그리면 입력 중인 값이 지워진다)
  * }
  */
-/** "지금 확인" 결과 한 줄. 따라가는 여행이 있으면 새 판이 있는지, 없으면 받은 여행 수. */
-function checkResult(remote) {
-  const n = newerTrip(remote);
-  if (n?.why === 'file') return `새 일정 버전이 있어요 (${n.trip.title} 버전 ${n.trip.file.edition}). 맨 위 띠나 "새로 받기"를 누르세요.`;
-  if (n?.why === 'gpx') return '새로 받을 GPX가 있어요. 맨 위 띠나 "새로 받기"를 누르세요.';
-  if (remote.follow) {
-    const t = remote.trips.find((x) => x.id === remote.follow.tripId);
-    return `새 일정 버전 없음 (지금 ${t ? `${t.title} 버전 ${t.file.edition}` : remote.follow.name}).`;
-  }
-  if (remote.lost) return null; // 아래 "목록에서 빠졌어요" 줄이 알린다
-  return `여행 목록을 받았어요 (${remote.trips.length}개). 받을 여행을 고르세요.`;
-}
-
 export function remoteController(deps) {
   // busy: 'check' | 'pick' | null. pickId: 받는 중인 여행 번호. message: 화면에 한 줄로 보이는 결과. scan, showQr: 설정 화면 상태
   // bannerNote: 맨 위 새 판 띠를 눌러 받은 결과 {text, tone, at}. 설정 밖 화면에서 띠 자리에 잠깐 보인다
@@ -70,7 +58,7 @@ export function remoteController(deps) {
     if (!link || ui.busy) return;
     ui.busy = 'check';
     if (!background) {
-      setMessage('드라이브에서 새 일정 버전을 확인하는 중…'); // 누른 뒤 바로 보이게 (2026-12-16 덕주 요청: 받는 3초 동안 화면에 변화가 없었다)
+      setMessage(null); // 누른 뒤 "확인 중…"이 바로 보이게 다시 그린다 (2026-12-16 덕주 요청: 받는 3초 동안 화면에 변화가 없었다)
       deps.render();
     }
     const mine = session;
@@ -96,13 +84,16 @@ export function remoteController(deps) {
     }
     saveRemote(remote);
     if (!background) {
-      if (r.error) setMessage(errorText(r), 'warn');
-      else setMessage(checkResult(remote), 'done');
+      // 따라가는 여행이 있으면 "지금 여행" 카드가 결과(새 버전 있음·없음·확인 못 함)를 말하고, 빠졌으면 그 줄이 알린다
+      if (remote.follow || remote.lost) setMessage(null);
+      else if (r.error) setMessage(errorText(r), 'warn');
+      else setMessage(`여행 목록을 받았어요 (${remote.trips.length}개).`, 'done');
     }
-    if (!background || !deps.settingsOpen()) deps.render();
+    if (!background || !deps.typing()) deps.render();
   }
 
   // 여행 하나를 받아 불러온다. 걷기 여행이면 그 여행 폴더의 GPX도 받는다.
+  // 돌려줌: 그 여행을 불러왔으면 true (GPX 일부를 받지 못했어도)
   // fromBanner: 맨 위 띠를 눌렀으면 결과를 띠 자리에도 남긴다 (설정 화면의 결과 한 줄은 그대로)
   async function pick(tripId, { fromBanner = false } = {}) {
     const link = loadLink();
@@ -158,13 +149,13 @@ export function remoteController(deps) {
       }
       const results = await deps.loadGpx(got);
       saved = Array.isArray(results) ? results.filter((x) => x.ok).length : got.length;
-      if (failedIds.size) gpxNote += ` GPX ${need.length}개 중 ${failedIds.size}개는 받지 못했어요. "새로 받기"를 누르면 다시 받아요.`;
+      if (failedIds.size) gpxNote += ` GPX ${need.length}개 중 ${failedIds.size}개는 받지 못했어요. 설정에서 "GPX 받기"를 누르면 다시 받아요.`;
       unsaved = got.length - saved;
-      if (unsaved) gpxNote += ` 받은 GPX ${unsaved}개는 저장하지 않았어요 (걷기 칸에 이유).`;
+      if (unsaved) gpxNote += ` 받은 GPX ${unsaved}개는 저장하지 않았어요 (이유는 설정에).`;
       // 저장 공간이 모자라 저장하지 못한 GPX도 받지 않은 것으로 적어, 공간을 비운 뒤 다시 받을 수 있게 한다 (2026-12-23 정합성 검토).
       // loadGpx는 넘긴 파일마다 결과 하나를 같은 순서로 돌려준다.
       const full = Array.isArray(results) ? got.filter((g, i) => results[i]?.full) : [];
-      if (full.length) gpxNote += ' 폰 저장 공간을 비운 뒤 "새로 받기"를 누르면 다시 받아요.';
+      if (full.length) gpxNote += ' 폰 저장 공간을 비운 뒤 설정에서 "GPX 받기"를 누르면 다시 받아요.';
       for (const g of full) failedIds.add(g.src.id);
     }
     const skipped = walk ? t.gpx.length - want.length : 0;
@@ -178,13 +169,15 @@ export function remoteController(deps) {
     saveRemote(latest);
     // 결과 한 줄: 무엇을 받았는지 (몇 판, GPX 몇 개), 폰에 있던 것을 그대로 썼으면 그것도
     const total = saved + kept.length;
-    const what = total ? `${t.title} 버전 ${t.file.edition}과 GPX ${total}개를` : `${t.title} 버전 ${t.file.edition}을`;
+    const what = total ? `${t.title} 버전 ${t.file.edition}${josa(t.file.edition, '과', '와')} GPX ${total}개를` : `${t.title} 버전 ${t.file.edition}${josa(t.file.edition, '을', '를')}`;
     const fetched = !copy || need.length > 0;
     const reused = [copy ? '진행용 파일' : null, kept.length ? `GPX ${kept.length}개` : null].filter(Boolean);
     let head = `${what} 받았어요.`;
     if (!fetched) head = `${what} 폰에 있던 것으로 열었어요. 드라이브와 같아 다시 받지 않았어요.`;
     else if (reused.length) head = `${what} 준비했어요. 폰에 있던 ${reused.join('과 ')}${kept.length ? '는' : '은'} 드라이브와 같아 다시 받지 않았어요.`;
     done(`${head}${gpxNote}`, failedIds.size || unsaved ? 'warn' : 'done');
+    if (latest.error) check({ background: true }); // 앞선 확인이 실패했으면 지금 다시 확인한다 (받아 놓고도 "확인하지 못했어요"가 남지 않게)
+    return true;
   }
 
   return {
@@ -208,8 +201,9 @@ export function remoteController(deps) {
       session += 1;
       idle(); // 앞 연결로 받던 것이 있어도 새 연결의 목록을 바로 받는다
       saveRemote({ trips: null, checkedAt: null, error: null, errorMessage: null, lost: null, follow: null });
-      setMessage('연결했어요. 아래 여행 목록에서 받을 여행을 고르세요.');
       check();
+      setMessage('연결했어요. 여행 목록을 받는 중…', 'done');
+      deps.render();
       return true;
     },
     forget() {
@@ -234,6 +228,11 @@ export function remoteController(deps) {
       ui.bannerNote = null;
       deps.render();
     },
+    /** 화면을 옮겼다: 연결 QR(열쇠)은 닫고, 설정을 떠났으면 지난 결과 한 줄을 지운다 */
+    left({ name, part }) {
+      if (name !== 'settings' || part !== 'link') ui.showQr = false;
+      if (name !== 'settings' && !ui.busy) setMessage(null);
+    },
     toggleQr() {
       ui.showQr = !ui.showQr;
       deps.render();
@@ -243,7 +242,7 @@ export function remoteController(deps) {
       setMessage(text, tone);
       deps.render();
     },
-    /** 화면에 넘길 값. 연결도 없고 알릴 말도 없으면 null (설정의 연결 칸만 보임) */
+    /** 화면에 넘길 값. 연결이 없으면 link와 remote가 null */
     context() {
       const link = loadLink();
       const remote = link ? loadRemote() : null;

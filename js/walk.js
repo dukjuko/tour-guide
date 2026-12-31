@@ -16,6 +16,16 @@ export const STEP_OFF_TRACK_M = 300; // 단계 좌표가 트랙에서 이보다 
 export const STEP_REACH_M = 50; // 트랙 위 위치로 지금 단계를 고를 때, 판정 범위가 없는 단계의 도착 범위
 export const FIX_FRESH_MS = 30 * 60 * 1000; // 지금 단계를 위치로 고를 때 쓰는 마지막 위치의 유효 시간. 넘으면 시각으로 고른다 (2026-12-16 덕주 결정)
 
+/**
+ * 지금 구간을 걷기 시작했는지: 오늘 받은 위치가 구간이 시작하는 곳(트랙 위 위치가 있는 앞 단계, 없으면 트랙 처음)을
+ * START_STAY_M 넘게 지났으면 참. 걷는 중의 홈은 이때부터 `마감`(출발할 시각)을 보이지 않는다 (2026-12-31 덕주 결정).
+ */
+export function hasSetOff(day, current, positions, info) {
+  if (!info.pos) return false;
+  const before = day.steps.slice(0, day.steps.indexOf(current)).map((s) => positions.get(s.id)).filter(Number.isFinite);
+  return info.at - Math.max(0, ...before) > START_STAY_M;
+}
+
 /** 머리말에 "모드: 걷기"가 있는 진행용 파일인지. */
 export const isWalkTrip = (trip) => trip?.meta?.['모드'] === '걷기';
 
@@ -130,6 +140,7 @@ export function walkInfo({ day, track, fixes, last, now, tz }) {
   const gaps = walk.gaps;
   const total = walkedBetween(0, track.length, gaps);
   const pos = fixes.length ? fixes[fixes.length - 1] : null;
+  const fresh = Boolean(pos) && now - pos.t <= FIX_FRESH_MS;
   const at = pos ? pos.d : 0; // 위치를 모르면 출발점 기준으로 계산한다
   const actual = actualSpeed(fixes, gaps);
   const fast = actual ? actual.kmh : walk.speed.fast;
@@ -139,6 +150,9 @@ export function walkInfo({ day, track, fixes, last, now, tz }) {
   const limits = day.steps.filter((s) => s.walk?.limit && positions.has(s.id))
     .map((s) => ({ step: s, d: positions.get(s.id), time: s.walk.limit.time, label: s.walk.limit.label, epoch: zonedEpoch(day.date, s.walk.limit.time, tz), fallback: s.walk.fallback }));
   const nextLimit = limits.find((l) => l.d > at + 30) ?? null;
+  // 위치를 모르면(기록이 없거나 30분 넘음) 맞출 수 있는지 말하지 않고 다음 한계의 시각과 장소만 알린다 (2026-12-29:
+  // 저녁에 숙소에서 열면 출발점에서 계산한 "전체 거리 남음, 한계 시각이 지났어요"가 나왔다)
+  const limitByTime = limits.find((l) => l.d > at + 30 && l.epoch >= now) ?? null;
   let limit = null;
   if (nextLimit) {
     const remaining = walkedBetween(at, nextLimit.d, gaps);
@@ -153,7 +167,7 @@ export function walkInfo({ day, track, fixes, last, now, tz }) {
   const toEnd = walkedBetween(at, track.length, gaps);
   const endSlow = after(now, toEnd, slow);
   return {
-    day, total, pos, at, walked: walkedBetween(0, at, gaps), toEnd,
+    day, total, pos, fresh, limitByTime, hasLimits: limits.length > 0, at, walked: walkedBetween(0, at, gaps), toEnd,
     arrived: Boolean(pos) && toEnd <= ARRIVED_M,
     speed: { actual, plan: walk.speed, slow, fast },
     limit,

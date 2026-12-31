@@ -3,7 +3,7 @@
 // - 나머지 단계는 앞 카드 내용 그대로에, 단계 상세로 들어가지 않아도 되게 길찾기 버튼을 붙인다.
 // 카드 전체가 링크면 그 안에 길찾기 링크를 넣을 수 없어서, 내용은 .card-link(단계 상세), 버튼은 그 아래에 둔다.
 import { el } from './dom.js';
-import { stepTime, dateTimeLabel, kindKey, modeKey, directionsTo, stationBadge, signRow, todoBox, arrowText } from './screen-parts.js';
+import { stepTimes, dateTimeLabel, kindKey, modeKey, directionsTo, stationBadge, signRow, todoBox, arrowText } from './screen-parts.js';
 
 const isMove = (step) => Boolean(step.kind?.includes('이동'));
 
@@ -58,7 +58,7 @@ function ticketBody(step, label, { badge, deadlines, date }) {
         end(from),
         el('div', { class: 'ticket-mid' }, el('span', { class: 'ticket-line', 'aria-hidden': 'true', style: lineStyle(step) }), rest.map(transfer)),
         end(to)),
-      el('div', { class: 'ticket-when' }, el('span', { class: 'ticket-date' }, dateTimeLabel(date)), ' ', el('span', { class: 'step-time' }, stepTime(step)), badge)),
+      el('div', { class: 'ticket-when' }, el('span', { class: 'ticket-date' }, dateTimeLabel(date)), ' ', el('span', { class: 'step-time' }, stepTimes(step)), badge)),
     el('div', { class: 'ticket-stub' },
       signRow(step), // 역에서 바로 찾아야 하는 안내판을 긴 설명보다 먼저
       step.means ? el('div', { class: 'muted means' }, step.means) : null,
@@ -78,18 +78,22 @@ function goButtons(step, primary) {
  * @param body 승차권이 아닐 때 보일 내용 (홈의 앞 카드 내용)
  * @param opts {date: 그 단계의 날짜, current, badge, deadlines: 화면 요소들, go: 길찾기 버튼을 보일지, primary: 버튼을 강조색으로 채울지}
  */
-export function tripCard(step, label, body, { date, current = false, badge = null, deadlines = [], go = true, primary = true } = {}) {
+export function tripCard(step, label, body, { date, current = false, badge = null, deadlines = [], go = true, primary = true, extra = null } = {}) {
   const ticket = isTicket(step);
+  const buttons = go ? goButtons(step, primary) : [];
+  // extra: 길찾기 아래에 더하는 버튼 (이동 중의 미리 보기). 길찾기가 없으면 이 버튼이 채운 버튼이 된다
+  if (extra) buttons.push(extra(buttons.length > 0));
   return el('section', { class: `card step-card trip-card${ticket ? ' ticket' : ''}${current ? ' current' : ''}`, 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step), 'data-test': current ? 'current' : 'next' },
     el('a', { class: 'card-link', href: `#step/${step.id}` }, ticket ? ticketBody(step, label, { badge, deadlines, date }) : body),
-    ticket ? el('div', { class: 'ticket-foot' }, go ? goButtons(step, primary) : null) : go ? goButtons(step, primary) : null);
+    ticket ? el('div', { class: 'ticket-foot' }, buttons) : buttons);
 }
 
 /** 오늘 몇 번째 단계인지 (첫 단계 전이면 0) */
 export function dayProgress(day, current) {
   const total = day.steps.length;
   const at = current ? day.steps.indexOf(current) + 1 : 0;
-  return el('div', { class: 'day-progress', 'data-test': 'progress' },
-    el('span', {}, `오늘 ${at} / ${total}`),
-    el('span', { class: 'day-progress-bar', 'aria-hidden': 'true' }, el('span', { style: `width: ${Math.round((at / total) * 100)}%` })));
+  return {
+    count: el('span', { class: 'day-count', 'data-test': 'progress' }, `오늘 ${at} / ${total}`),
+    bar: el('div', { class: 'day-progress-bar', 'aria-hidden': 'true' }, el('span', { style: `width: ${Math.round((at / total) * 100)}%` })),
+  };
 }

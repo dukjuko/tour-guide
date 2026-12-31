@@ -11,10 +11,10 @@ const STEP_KEYS = {
   '종류': {}, '시각': {}, '마감': { multi: true }, '고정': {},
   '장소': {}, '장소 후보': { list: true }, '수단': {}, '경유': {},
   '출발 장소': {}, '도착 장소': {}, '좌표': { multi: true }, '도착 좌표': {},
-  '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '구글맵 검색': { multi: true }, '구글맵 장소': { multi: true }, '할 일': {},
+  '도착 반경': {}, '체류 범위': {}, '길찾기': { multi: true }, '구글맵 검색': { multi: true }, '구글맵 장소': { multi: true }, '할 일': {}, '도착 시각': {},
   '가이드': { list: true }, '확인 필요': { list: true }, '사진': { multi: true }, '역': { multi: true },
   '개찰구': { multi: true }, '출구': { multi: true }, '탈것': {},
-  '식단': {}, '간식': { multi: true }, '식당 예약': {}, '한마디': {}, '도장': {},
+  '식단': {}, '간식': { multi: true }, '식당 예약': {}, '한마디': {}, '도장': {}, '이야기': { list: true },
 };
 
 // 걷기 모드 키 (2026-12-16 덕주 결정, docs/format.md "걷기 여행"). 머리말에 "모드: 걷기"가 있을 때만 읽는다.
@@ -54,6 +54,7 @@ const RE_DAY = /^# (\d+)일차 · (\d{4}-\d{2}-\d{2}) \((.)\) (.+)$/;
 const RE_STEP = /^## (?:(\d{1,2}:\d{2}) )?(.+)$/;
 const RE_ITEM = /^- ([^:]+?)(?: \(([^)]*)\))?:(?: (.*))?$/;
 const RE_SUB = /^( {2,}|\t+)- (.*)$/;
+const RE_ARRIVE = /^(\d{1,2}:\d{2})(경)?(?:\s*\((.+)\))?$/;
 const RE_COORD = /^(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)(?:\s*\((.+)\))?$/;
 const RE_METERS = /^(?:반경 )?(\d+(?:\.\d+)?)\s*m$/;
 
@@ -265,11 +266,11 @@ function makeStep(line, n, day, err) {
   }
   return {
     id: `${day.number}-${day.steps.length + 1}`,
-    day: day.number, date: day.date, line: n, time, title: m[2].trim(),
+    day: day.number, date: day.date, line: n, time, arrive: null, title: m[2].trim(),
     kind: null, timing: null, deadlines: [], fixed: null,
     place: null, placeCandidates: [], means: null, via: null, from: null, to: null,
     coords: [], judgeCoord: null, arrivalRadius: null, stayRange: null,
-    directions: [], mapSearches: [], mapPlaces: [], stations: [], signs: [], modes: [], todo: null, meal: null, snacks: [], reservation: null, sharkLine: null, stamp: null, guide: [], checks: [], photos: [], photoNote: null,
+    directions: [], mapSearches: [], mapPlaces: [], stations: [], signs: [], modes: [], todo: null, meal: null, snacks: [], reservation: null, sharkLine: null, stamp: null, story: [], guide: [], checks: [], photos: [], photoNote: null,
     seen: {},
   };
 }
@@ -298,6 +299,14 @@ function readStepItem(line, n, step, err, warn, walking = false) {
       else if (value.startsWith('대략')) step.timing = { exact: false, text: value };
       else err(n, '시각은 "정확" 또는 "대략"으로 시작해야 합니다.');
       break;
+    // 이동 단계가 끝나는 시각 (2026-12-29 덕주 결정): "- 도착 시각: 11:30", 어림이면 "11:30경". 단계 시각 옆에 "10:00 → 11:30"로 보인다
+    case '도착 시각': {
+      const a = value.match(RE_ARRIVE);
+      const t = a && (a[1].length === 4 ? '0' + a[1] : a[1]);
+      if (!a || !RE_TIME.test(t)) err(n, '도착 시각은 "HH:MM" 또는 "HH:MM경"으로 적습니다.');
+      else step.arrive = { time: t, about: Boolean(a[2]) };
+      break;
+    }
     case '마감': {
       const d = value.match(/^(\d{1,2}:\d{2})\s*\((.+)\)$/);
       const t = d && (d[1].length === 4 ? '0' + d[1] : d[1]);
@@ -443,8 +452,9 @@ function readStepItem(line, n, step, err, warn, walking = false) {
     }
     case '장소 후보':
     case '가이드':
+    case '이야기': // 미리 보기 화면의 읽을거리. 하위 목록 한 줄이 문단 하나 (js/screen-preview.js)
     case '확인 필요': {
-      const target = key === '장소 후보' ? step.placeCandidates : key === '가이드' ? step.guide : step.checks;
+      const target = { '장소 후보': step.placeCandidates, '가이드': step.guide, '이야기': step.story, '확인 필요': step.checks }[key];
       if (value) target.push(value);
       return target;
     }
@@ -514,6 +524,10 @@ function finishStep(step, err) {
     step.place = step.title;
   }
   if (step.modes.length && !step.kind?.includes('이동')) err(step.seen['탈것'], `"${step.title}" 단계는 이동 단계가 아니라 "탈것"을 적지 않습니다.`);
+  if (step.arrive) {
+    if (!step.kind?.includes('이동')) err(step.seen['도착 시각'], `"${step.title}" 단계는 이동 단계가 아니라 "도착 시각"을 적지 않습니다.`);
+    else if (!step.time || step.arrive.time <= step.time) err(step.seen['도착 시각'], `"${step.title}" 단계의 도착 시각은 제목의 시각보다 뒤여야 합니다.`);
+  }
   if (step.place && step.placeCandidates.length) err(n, `"${step.title}" 단계에 "장소"와 "장소 후보"가 함께 있습니다.`);
 
   const judges = step.coords.filter((c) => c.judge);

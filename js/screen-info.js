@@ -1,8 +1,9 @@
 // 정보 화면: 여행 공통 정보 카드, 숙소로 돌아가기, 전화번호 링크.
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
-import { directionsTo, withUrlLinks, bookingItem } from './screen-parts.js';
+import { directionsTo, withUrlLinks, bookingItem, shortName } from './screen-parts.js';
 import { homeScreen } from './screen-home.js';
+import { infoIconStyle } from './info-icons.js';
 
 // 숙소가 바뀌는 여행이면 오늘 일차에 맞는 숙소 좌표를 고른다.
 function lodgingFor(trip, dayNumber) {
@@ -56,7 +57,68 @@ function telItem(text) {
   ];
 }
 
-export function infoScreen(ctx) {
+// 첫 화면에서 여는 칸: #info/<제목>. 홈의 "나머지는 정보 탭에서"는 #info/bookings로 온다
+const BOOKINGS = '예약 일정';
+const linkTo = (title) => `#info/${title === BOOKINGS ? 'bookings' : encodeURIComponent(title)}`;
+
+function goLodging(lodging) {
+  return el('a', { class: 'button', href: `${directionsTo(lodging)}&travelmode=transit`, target: '_blank', rel: 'noopener', 'data-test': 'go-lodging' }, '숙소로 돌아가기 (현재 위치에서)');
+}
+
+// 하위 목록이 모두 "칸 | 칸 | 칸"이면 표로 그린다. 첫 줄이 머리, 첫 칸이 줄 이름 (2026-12-30).
+// 마크다운 표로 적지 않는 까닭: 표를 모르는 앞 버전의 앱도 파일을 오류 없이 읽어야 한다
+export function subTable(sub) {
+  const rows = sub.map((t) => t.split(' | ').map((c) => c.trim()));
+  return rows.length > 1 && rows[0].length > 1 && rows.every((r) => r.length === rows[0].length) ? rows : null;
+}
+
+function subList(sub) {
+  const rows = subTable(sub);
+  const text = (t) => withUrlLinks(withTelLinks(t, GUIDE_PHONE));
+  // ①②③으로 시작하는 줄은 번호가 있으니 점을 찍지 않는다
+  if (!rows) return el('ul', { class: sub.every((t) => /^[①-⑳]/.test(t)) ? 'numbered' : null }, sub.map((t) => el('li', {}, text(t))));
+  return el('div', { class: 'info-table-box' }, el('table', { class: 'info-table', 'data-test': 'info-table' },
+    el('thead', {}, el('tr', {}, rows[0].map((c) => el('th', { scope: 'col' }, c)))),
+    el('tbody', {}, rows.slice(1).map(([name, ...cells]) => el('tr', {}, el('th', { scope: 'row' }, name), cells.map((c) => el('td', {}, text(c))))))));
+}
+
+function partCard(ctx, part, lodging) {
+  // 예약 일정은 홈의 "다가오는 예약"과 같은 표기로, 지난 것과 날짜 미정까지 모두 (2026-12-16)
+  if (part.title === BOOKINGS && ctx.trip.bookings.length) {
+    return el('section', { class: 'card', 'data-test': 'all-bookings' },
+      el('h2', {}, part.title),
+      el('ul', { class: 'booking-list' }, ctx.trip.bookings.map((b) => bookingItem(b, ctx.local))));
+  }
+  const lodgingPart = part.title === '숙소';
+  const contacts = part.title === '비상 연락처';
+  const items = part.items.filter((it) => !(lodgingPart && it.text.startsWith('좌표')));
+  return el('section', { class: 'card', 'data-test': lodgingPart ? 'lodging' : null },
+    el('h2', {}, part.title),
+    lodgingPart && lodging ? goLodging(lodging) : null,
+    items.length ? el('ul', { class: contacts ? 'contacts' : null }, items.map((it) => el('li', {}, (contacts ? telItem(it.text) : null) ?? withUrlLinks(withTelLinks(it.text, GUIDE_PHONE)),
+      it.sub.length ? subList(it.sub) : null))) : null);
+}
+
+// 끝의 괄호 설명은 옅게: "길 상황 (12/9 확인)"
+function rowTitle(title) {
+  const name = shortName(title);
+  return el('span', { class: 'set-text' }, name, name === title ? null : el('span', { class: 'muted' }, ` ${title.slice(name.length).trim()}`));
+}
+
+// 칸이 여섯 개 이상이면 앞의 네 칸을 큰 칸으로 (2026-12-31 덕주 결정: 같은 모양의 줄이 이어져 찾기 어려웠다). 순서는 진행용 파일 그대로다
+const TILES = 4;
+const MIN_FOR_TILES = 6;
+function infoList(titles) {
+  const row = (t, cls) => el('li', {}, el('a', { class: cls, href: linkTo(t) }, el('span', { class: 'set-icon', 'aria-hidden': 'true', style: infoIconStyle(t) }), rowTitle(t)));
+  const tiles = titles.length >= MIN_FOR_TILES ? titles.slice(0, TILES) : [];
+  return el('div', { 'data-test': 'info-list' },
+    tiles.length ? el('ul', { class: 'info-tiles' }, tiles.map((t) => row(t, 'info-tile'))) : null,
+    el('ul', { class: 'card set-list info-list' }, titles.slice(tiles.length).map((t) => row(t, 'set-row'))));
+}
+
+// 첫 화면은 "숙소로 돌아가기"와 칸 목록만, 내용은 눌러서 연다 (2026-12-30 덕주 결정: 다 펼쳐 두니 화면 열네 개 길이였다).
+// 칸이 둘뿐이면 목록 없이 바로 펼친다. open은 주소의 칸 이름이고, 없는 이름이면(다른 여행으로 바꾼 경우) 목록을 보인다
+export function infoScreen(ctx, open = null) {
   if (!ctx.trip) return homeScreen(ctx);
   const { trip, pos } = ctx;
   const lodging = lodgingFor(trip, pos.day?.number ?? null);
@@ -64,25 +126,13 @@ export function infoScreen(ctx) {
     return el('section', { class: 'card', 'data-test': 'info-empty' },
       el('p', { class: 'muted' }, '이 진행용 파일에는 공통 정보(숙소, 비상 연락처 같은)가 없어요.'));
   }
-  // 맨 위 바로 가기 (2026-12-23 덕주 결정): 정보 탭은 화면 열 개쯤 되는 길이라 비상 연락처까지 오래 밀어야 했다
-  const shortName = (t) => t.replace(/\s*\(.*\)\s*$/, '');
-  const jump = trip.common.length > 2 ? el('nav', { class: 'info-jump', 'data-test': 'info-jump' }, trip.common.map((part, i) =>
-    el('button', { type: 'button', class: 'small', onclick: () => document.querySelectorAll('#app > .card')[i].scrollIntoView() }, shortName(part.title)))) : null;
-  return [jump, ...trip.common.map((part) => {
-    // 예약 일정은 홈의 "다가오는 예약"과 같은 표기로, 지난 것과 날짜 미정까지 모두 (2026-12-16)
-    if (part.title === '예약 일정' && trip.bookings.length) {
-      return el('section', { class: 'card', 'data-test': 'all-bookings' },
-        el('h2', {}, part.title),
-        el('ul', { class: 'booking-list' }, trip.bookings.map((b) => bookingItem(b, ctx.local))));
-    }
-    const lodgingPart = part.title === '숙소';
-    const contacts = part.title === '비상 연락처';
-    const items = part.items.filter((it) => !(lodgingPart && it.text.startsWith('좌표')));
-    return el('section', { class: 'card', 'data-test': lodgingPart ? 'lodging' : null },
-      el('h2', {}, part.title),
-      lodgingPart && lodging
-        ? el('a', { class: 'button', href: `${directionsTo(lodging)}&travelmode=transit`, target: '_blank', rel: 'noopener', 'data-test': 'go-lodging' }, '숙소로 돌아가기 (현재 위치에서)') : null,
-      items.length ? el('ul', { class: contacts ? 'contacts' : null }, items.map((it) => el('li', {}, (contacts ? telItem(it.text) : null) ?? withUrlLinks(withTelLinks(it.text, GUIDE_PHONE)),
-        it.sub.length ? el('ul', {}, it.sub.map((t) => el('li', {}, withUrlLinks(withTelLinks(t, GUIDE_PHONE))))) : null))) : null);
-  })];
+  if (trip.common.length <= 2) return trip.common.map((part) => partCard(ctx, part, lodging));
+  const title = open === 'bookings' ? BOOKINGS : open;
+  const opened = trip.common.filter((part) => part.title === title); // 제목이 같은 칸이 둘이면 함께 보인다
+  if (opened.length) return [el('a', { class: 'back', href: '#info' }, '정보'), ...opened.map((part) => partCard(ctx, part, lodging))];
+  const titles = [...new Set(trip.common.map((part) => part.title))];
+  return [
+    lodging ? goLodging(lodging) : null,
+    infoList(titles),
+  ];
 }

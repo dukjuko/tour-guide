@@ -1,7 +1,7 @@
 // 단계 상세 화면.
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
-import { dayLabel, stepTime, allSteps, directionsTo, mapSearchUrl, mapPlaceUrl, streetViewUrl, kindKey, modeKey, kindText, todoBox, stationRow, signRow, arrowText } from './screen-parts.js';
+import { dayLabel, stepTimes, allSteps, directionsTo, mapSearchUrl, mapPlaceUrl, streetViewUrl, kindKey, modeKey, kindText, todoBox, stationRow, signRow, arrowText, lineClass } from './screen-parts.js';
 import { stepWalkBox } from './screen-walk.js';
 import { homeScreen } from './screen-home.js';
 import { withTelLinks, GUIDE_PHONE } from './screen-info.js';
@@ -12,7 +12,7 @@ function section(title, ...children) {
   return el('section', { class: 'card' }, el('h3', {}, title), body);
 }
 
-const list = (items) => (items.length ? el('ul', {}, items.map((t) => el('li', {}, t))) : null);
+const list = (items) => (items.length ? el('ul', {}, items.map((t) => el('li', { class: lineClass(Array.isArray(t) ? String(t[0] ?? '') : String(t)) }, t))) : null);
 
 // 사진이 없는 장소 (2026-12-16 덕주 요청, 일반·걷기 여행 모두): 사진 자리에 구글맵 링크를 둬 구글맵에서 사진을 보게 한다.
 // 구글맵 사진은 앱에 가져오지 않는다 (2026-12-11 사진 출처 결정). 덕주가 고른 순서 (2026-12-16 "1번과 2번 섞기"):
@@ -67,9 +67,9 @@ export function stepScreen(ctx, stepId) {
   const day = ctx.trip.days.find((d) => d.number === step.day);
   const mapPhoto = step.photos.length ? null : photoMapLinks(step);
   return [
-    ctx.from === 'meals' ? el('a', { class: 'back', href: '#meals' }, '식단표') : ctx.from === 'stamps' ? el('a', { class: 'back', href: '#stamps' }, '스탬프 모으기') : el('a', { class: 'back', href: `#timeline/${day.number}` }, dayLabel(day)),
+    ctx.from === 'meals' ? el('a', { class: 'back', href: '#meals' }, '식단표') : ctx.from === 'stamps' ? el('a', { class: 'back', href: '#stamps' }, '스탬프 모으기') : ctx.from === 'preview' ? el('a', { class: 'back', href: `#preview/${step.id}` }, '미리 보기') : el('a', { class: 'back', href: `#timeline/${day.number}` }, dayLabel(day)),
     el('section', { class: 'step-head', 'data-test': 'step', 'data-kind': kindKey(step.kind), 'data-mode': modeKey(step) },
-      el('div', { class: 'step-time' }, `${stepTime(step)} · ${kindText(step)}`),
+      el('div', { class: 'step-time' }, `${stepTimes(step)} · ${kindText(step)}`),
       el('h2', {}, arrowText(step.title)),
       step.timing && !step.timing.exact ? el('div', { class: 'muted' }, `시각: ${step.timing.text}`) : null,
       step.fixed ? el('div', { class: 'tag' }, `고정: ${step.fixed.reason || '시간을 맞춰야 해요'}`) : null,
