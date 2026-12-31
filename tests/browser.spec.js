@@ -692,6 +692,15 @@ test('화면 색 (2026-12-31): "상어투어"를 누르면 바뀌고, 배치는 
   const now = () => page.evaluate(() => document.documentElement.dataset.theme);
   const next = page.locator('[data-test=theme-next]');
   const boxes = () => page.evaluate(() => (scrollTo(0, 0), [...document.querySelectorAll('header .clock, .tabs *, #app *')].map((e) => { const r = e.getBoundingClientRect(); return [e.tagName, r.x, r.y, r.width, r.height].map((v) => (typeof v === 'number' ? Math.round(v) : v)).join(); })));
+  // 처음 폰: 날마다 바꾸기가 켜져 있다. 끄면 보이던 색 그대로, 고르면 계속 그 색
+  await page.goto(`${base}#settings`);
+  assert.match(await text(page, '[data-test=set-color]'), /날마다 바꾸기 \(오늘 밤바다\)/);
+  await page.locator('[data-test=set-color]').click();
+  assert.equal(await page.locator('[data-test=theme-daily]').isChecked(), true);
+  assert.equal(await now(), 'sea');
+  await page.locator('[data-test=theme-daily]').uncheck();
+  assert.equal(await now(), 'sea');
+  await page.locator('[data-test=theme-sunset]').click();
   for (const hash of ['#home', '#timeline/1', '#info', '#step/1-2', '#meals', '#settings/file']) {
     await page.goto(`${base}${hash}`);
     await page.waitForTimeout(80);

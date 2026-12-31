@@ -14,12 +14,12 @@ export const THEMES = [
 ];
 const known = (id) => THEMES.some((t) => t.id === id);
 
-/** 저장된 값이 틀려도(모르는 색 이름 등) 기본값으로 읽는다. */
+/** 저장된 값이 틀려도(모르는 색 이름 등) 기본값으로 읽는다. 색을 고른 적 없는 폰은 날마다 바꾸기가 켜져 있다 (2026-12-31 덕주 결정). */
 export function cleanTheme(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
   return {
     id: known(s.id) ? s.id : THEMES[0].id,
-    daily: s.daily === true,
+    daily: typeof s.daily === 'boolean' ? s.daily : !known(s.id),
     once: s.once && typeof s.once.date === 'string' && known(s.once.id) ? { date: s.once.date, id: s.once.id } : null,
   };
 }
@@ -34,6 +34,9 @@ export function themeOn(saved, date) {
 
 /** 직접 고름. 날마다 바꾸기를 켰으면 그날만 쓴다. */
 export const chooseTheme = (saved, id, date) => (saved.daily ? { ...saved, once: { date, id } } : { ...saved, id });
+
+/** 날마다 바꾸기를 켜고 끔. 끄면 지금 보이는 색을 계속 쓴다. */
+export const setDaily = (saved, on, date) => ({ id: on ? saved.id : themeOn(saved, date).id, daily: on, once: null });
 
 /** "상어투어"를 눌러 다음 색으로 */
 export function nextTheme(saved, date) {

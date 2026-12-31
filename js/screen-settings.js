@@ -3,7 +3,7 @@
 import { el } from './dom.js';
 import { zonedEpoch, localParts } from './progress.js';
 import { LOCATION_MODES, simulatedLocation } from './inspect.js';
-import { THEMES, chooseTheme } from './theme.js';
+import { THEMES, chooseTheme, setDaily } from './theme.js';
 import { allSteps, dateTimeLabel, shortDate, shortName } from './screen-parts.js';
 import { walkSettings, walkAlerts, walkInspectControls } from './screen-walk.js';
 import { tripStatus, connectCard, tripList, linkSection } from './screen-remote.js';
@@ -118,9 +118,9 @@ function colorSection(ctx) {
         el('span', { class: 'swatch', 'data-theme': t.id, 'aria-hidden': 'true' }, el('i', { class: 'swatch-head' }), el('i', { class: 'swatch-card' })),
         el('b', {}, t.name), el('small', {}, t.say)))),
     el('label', { class: 'switch' },
-      el('input', { type: 'checkbox', checked: saved.daily, 'data-test': 'theme-daily', onchange: (ev) => actions.setTheme((s) => ({ ...s, daily: ev.target.checked, once: null })) }),
+      el('input', { type: 'checkbox', checked: saved.daily, 'data-test': 'theme-daily', onchange: (ev) => actions.setTheme((s, date) => setDaily(s, ev.target.checked, date)) }),
       ' 날마다 바꾸기'),
-    el('p', { class: 'muted small' }, saved.daily ? '날짜가 바뀌면 다음 색으로 바뀌어요. 직접 고른 색은 오늘만 써요.' : '맨 위의 "상어투어"를 눌러도 다음 색으로 바뀌어요.'),
+    el('p', { class: 'muted small' }, saved.daily ? '날짜가 바뀌면 다음 색으로 바뀌어요. 직접 고른 색은 오늘만 써요. 한 가지 색을 계속 쓰려면 이걸 끄세요.' : '맨 위의 "상어투어"를 눌러도 다음 색으로 바뀌어요.'),
     el('p', { class: 'muted small' }, '승차권, 지도 그림과 걷는 중의 홈은 어느 색에서나 같아요.'));
 }
 
