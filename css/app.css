@@ -192,7 +192,7 @@ a[href^="tel:"] { white-space: nowrap; }
 .map-seg > * { display: flex; align-items: center; min-height: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: #e9d9c8; font: 600 15px/1.2 system-ui, -apple-system, "Noto Sans KR", sans-serif; text-decoration: none; white-space: nowrap; }
 .map-seg [aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
 .map-seg a { color: var(--accent); }
-.map-card { display: flex; align-items: stretch; border-top: 3px solid var(--k); background: linear-gradient(180deg, #33261b, #251c15); }
+.map-card { display: flex; align-items: stretch; border-top: 3px solid var(--k); background: var(--current-bg, linear-gradient(180deg, #33261b, #251c15)); }
 .mc-body { flex: 1; min-width: 0; padding: 11px 0 14px; }
 .mc-top { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 15px; font-weight: 600; color: var(--k); font-variant-numeric: tabular-nums; }
 .mc-top .num { min-width: 24px; padding: 0 6px; border-radius: 12px; background: var(--k); color: #1d140d; font-size: 14px; line-height: 24px; font-weight: 700; text-align: center; }
@@ -202,7 +202,7 @@ a[href^="tel:"] { white-space: nowrap; }
 #app .mc-buttons .button { flex: 1 1 auto; width: auto; margin: 0; padding: 8px 6px; min-height: 46px; font-size: 16px; text-align: center; }
 /* 앞뒤 장소 버튼: 누르는 자리는 카드 옆면 전체(폭 58px), 보이는 것은 다른 버튼처럼 도톰한 동그라미 (2026-12-30 덕주 선택) */
 .mc-move { flex: 0 0 58px; display: grid; place-items: center; margin: 0; padding: 0; border: 0; background: none; }
-.mc-move i { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(180deg, #5d4736, #46352a); border: 1px solid rgba(255, 214, 170, 0.28); box-shadow: 0 3px 0 #17100b, 0 4px 8px rgba(0, 0, 0, 0.35); }
+.mc-move i { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--btn-round, linear-gradient(180deg, #5d4736, #46352a)); border: 1px solid rgba(255, 214, 170, 0.28); box-shadow: 0 3px 0 #17100b, 0 4px 8px rgba(0, 0, 0, 0.35); }
 .mc-move i::before { content: ''; width: 20px; height: 20px; background: var(--accent); -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat; }
 .mc-move.prev i::before { transform: scaleX(-1); }
 .mc-move:active i { box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35); }
@@ -222,9 +222,9 @@ a[href^="tel:"] { white-space: nowrap; }
 
 /* 오늘 머리 카드: 날짜와 제목을 노을빛 카드에 (2026-12-14, 시안 C) */
 .day-head { background: linear-gradient(135deg, #5a2e1c 0%, #3b1f2b 100%); border-radius: 20px; padding: 16px 18px; margin: 4px 0 16px; }
-.day-head .muted { color: #ffd2b0; }
+.day-head .muted { color: var(--sub, #ffd2b0); }
 .day-head h2 { font-size: 25px; }
-.day-head .notes { color: #f5e2d2; }
+.day-head .notes { color: var(--sub, #f5e2d2); }
 .card-label { font-size: 16px; letter-spacing: .5px; }
 .card.current .step-title { font-size: 26px; }
 .card.current .step-time { color: var(--accent); font-size: 20px; font-weight: 700; }
@@ -269,7 +269,7 @@ a[href^="tel:"] { white-space: nowrap; }
 li.numbered-line { list-style: none; margin-left: -20px; }
 .info-table { width: 100%; min-width: 248px; border-collapse: collapse; table-layout: fixed; font-size: 15px; line-height: 1.4; }
 .info-table th, .info-table td { padding: 9px 6px; text-align: left; vertical-align: top; border-top: 1px solid var(--line); overflow-wrap: anywhere; word-break: keep-all; }
-.info-table thead th { border-top: 0; background: rgba(255, 176, 102, 0.16); color: var(--accent); }
+.info-table thead th { border-top: 0; background: var(--row-bg, rgba(255, 176, 102, 0.16)); color: var(--accent); }
 .info-table th:first-child { width: 3.4em; padding-left: 8px; }
 .info-table tbody th { color: var(--muted); font-weight: 600; }
 .row > span { min-width: 0; overflow-wrap: anywhere; }
@@ -343,11 +343,11 @@ h3 { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; }
 
 /* C. 카드 질감: 가는 테두리, 윗면 빛, 부드러운 그림자. 지금 단계는 테두리선 대신 은은한 빛 */
 .card { border-radius: var(--r-card); border: 1px solid var(--hair); box-shadow: inset 0 1px 0 var(--hi), var(--shadow); padding: 18px; }
-.card.current { outline: 0; border-color: transparent; background: linear-gradient(180deg, #3b2b1e 0%, #2a1f17 100%); box-shadow: inset 0 1px 0 rgba(255, 236, 214, 0.14), 0 10px 26px rgba(0, 0, 0, 0.4); }
+.card.current { outline: 0; border-color: transparent; background: var(--current-bg, linear-gradient(180deg, #3b2b1e 0%, #2a1f17 100%)); box-shadow: inset 0 1px 0 rgba(255, 236, 214, 0.14), 0 10px 26px rgba(0, 0, 0, 0.4); }
 .step-card[data-kind] { border-left: 1px solid var(--hair); position: relative; padding-left: 22px; }
 .card.current.step-card[data-kind] { border-left-color: transparent; }
 .step-card[data-kind]::after { content: ''; position: absolute; left: 0; top: 18px; bottom: 18px; width: 4px; border-radius: 0 4px 4px 0; background: var(--k); }
-.day-head { border: 1px solid rgba(255, 200, 160, 0.10); box-shadow: inset 0 1px 0 rgba(255, 230, 210, 0.10), var(--shadow); background: radial-gradient(120% 140% at 0% 0%, #6b3520 0%, #4a2521 45%, #321a26 100%); border-radius: var(--r-card); }
+.day-head { border: 1px solid var(--head-edge, rgba(255, 200, 160, 0.10)); box-shadow: inset 0 1px 0 rgba(255, 230, 210, 0.10), var(--shadow); background: var(--head-bg, radial-gradient(120% 140% at 0% 0%, #6b3520 0%, #4a2521 45%, #321a26 100%)); border-radius: var(--r-card); }
 .todo, .map, .timeline li.current a, .map-list li.current a { border-radius: var(--r-inner); }
 .todo { border: 1px solid rgba(255, 210, 122, 0.45); background: rgba(255, 210, 122, 0.07); }
 
@@ -368,16 +368,16 @@ h3 { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; }
 
 /* E. 목록 점과 기호 */
 .notes li::marker, .guide li::marker, .card li::marker { color: var(--accent); font-size: 0.9em; }
-.day-head .notes li::marker { color: #ffb990; }
+.day-head .notes li::marker { color: var(--accent-soft, #ffb990); }
 .back { font-size: 16px; font-weight: 600; padding: 8px 14px 8px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--hair); margin-bottom: 14px; }
 
 /* F. 버튼과 탭: 누를 때 반응, 보조 버튼은 테두리형, 아래 탭은 반투명 + 선택 표시 */
-.button { border-radius: var(--r-inner); background: linear-gradient(180deg, #ffbe80 0%, #ffa95a 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 18px rgba(255, 150, 70, 0.22); letter-spacing: -0.01em; }
+.button { border-radius: var(--r-inner); background: var(--main-bg, linear-gradient(180deg, #ffbe80 0%, #ffa95a 100%)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 18px rgba(255, 150, 70, 0.22); letter-spacing: -0.01em; }
 .button.secondary { background: transparent; color: var(--text); border: 1px solid rgba(255, 236, 214, 0.16); box-shadow: none; }
 .button:active, button.small:active, a.card:active, .tabs a:active, .day-tabs a:active { transform: scale(0.98); filter: brightness(0.95); }
 button.small { border-radius: var(--r-small); background: rgba(255, 236, 214, 0.06); border: 1px solid var(--hair); }
 select, input[type=date], input[type=time], input[type=number] { border-radius: var(--r-small); border-color: rgba(255, 236, 214, 0.12); }
-.tabs { background: rgba(17, 14, 11, 0.86); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); border-top: 1px solid var(--hair); height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
+.tabs { background: var(--tabs-bg, rgba(17, 14, 11, 0.86)); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); border-top: 1px solid var(--hair); height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
 /* 딱지표 위, 딱지표와 글자 사이, 글자 아래가 모두 7px로 보이게 맞춘 값. 그림 상자는 딱지표(52×30)와 같은 자리·크기.
    높이를 짝수로 두어야 26px 그림이 딱 가운데에 온다 (브라우저가 그림 위치를 1px 단위로 맞춤) */
 .tabs a { font-size: 13px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em; justify-content: flex-start; gap: 3px; padding-top: 6px; }
@@ -393,8 +393,8 @@ select, input[type=date], input[type=time], input[type=number] { border-radius: 
 /* 일정 목록: 지난 단계가 너무 흐리지 않게 (흐린 글자 대비 2.6 → 4.6) */
 .timeline li.past { opacity: 0.72; }
 .timeline li::after { box-shadow: 0 0 0 2px var(--k, var(--muted)), 0 0 0 5px var(--bg); }
-.timeline li.current::after { box-shadow: 0 0 0 2px var(--k, var(--muted)), 0 0 0 6px rgba(255, 176, 103, 0.22); }
-.timeline li.current a { background: linear-gradient(90deg, rgba(255, 176, 103, 0.14), rgba(255, 176, 103, 0.04)); }
+.timeline li.current::after { box-shadow: 0 0 0 2px var(--k, var(--muted)), 0 0 0 6px var(--ring, rgba(255, 176, 103, 0.22)); }
+.timeline li.current a { background: var(--row-bg, linear-gradient(90deg, rgba(255, 176, 103, 0.14), rgba(255, 176, 103, 0.04))); }
 
 /* G. 글자 화살표(← → › ↗) 대신 같은 선 굵기의 그림. 색은 글자색을 따른다 */
 :root {
@@ -445,7 +445,7 @@ select, input[type=date], input[type=time], input[type=number] { border-radius: 
 .timeline li[data-kind] a .step-time { color: var(--k); font-weight: 700; }
 .timeline .kind { font-weight: 600; }
 /* 카드 머리 글씨는 상태 색: 지금 주황, 다음은 밝은 회갈색, 도착 초록, 내일 분홍 (도착·내일은 지금도 같음) */
-.card-label { color: #d9c9b6; }
+.card-label { color: var(--sub, #d9c9b6); }
 .card.current .card-label { color: var(--accent); }
 .arrived-card .card-label { color: var(--ok); }
 /* 일정 목록: 지금 단계 이름은 주황 */
@@ -458,13 +458,13 @@ select, input[type=date], input[type=time], input[type=number] { border-radius: 
 #app:has(.step-head[data-kind=stay]), #app:has(.step-head[data-kind=movestay]) { --k: #c3a6ff; }
 #app:has(.step-head) .card h3 { color: var(--k); }
 #app:has(.step-head) .card li::marker { color: var(--k); }
-#app:has(.step-head) .row > .muted { color: #e3c7a8; }
+#app:has(.step-head) .row > .muted { color: var(--sub, #e3c7a8); }
 /* 역 이름과 개찰구 설명은 크림색 그대로, 탐·내림 같은 역할 글씨는 밝게 */
 .station-role, .sign-role { color: #e3c7a8; font-weight: 600; }
 /* 정보 탭: 칸 제목은 주황, 전화번호는 청록 */
 #app > .card > h2 { color: var(--accent); }
 a[href^="tel:"] { color: #6fd3c0; font-weight: 600; }
-.booking-date { color: #e3c7a8; }
+.booking-date { color: var(--sub, #e3c7a8); }
 /* 걷기: 거리 숫자는 걷기 파랑 */
 .walk-distance { color: #6fb7ff; }
 
@@ -520,7 +520,7 @@ a[href^="tel:"] { color: #6fd3c0; font-weight: 600; }
 .day-facts { display: flex; flex-wrap: wrap; margin-top: 10px; padding: 7px 4px; border-radius: 10px; background: rgba(0, 0, 0, 0.2); text-align: center; }
 .day-facts > div { flex: 1 0 auto; padding: 0 6px; }
 .day-facts > div + div { border-left: 1px solid rgba(255, 255, 255, 0.13); }
-.day-facts span, .head-row-label { display: block; font-size: 14px; line-height: 1.35; color: #ffd2b0; }
+.day-facts span, .head-row-label { display: block; font-size: 14px; line-height: 1.35; color: var(--sub, #ffd2b0); }
 .day-facts b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .day-facts .late b { color: var(--warn); }
 .head-row { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 9px; padding-top: 7px; border-top: 1px dashed rgba(255, 255, 255, 0.2); color: inherit; text-decoration: none; }
@@ -716,7 +716,7 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 /* 두 줄이 넘는 표시가 찌그러진 알약 모양이 되던 것 */
 .tag { border-radius: 14px; padding: 4px 12px; }
 [data-test="step-walk-limit"] { display: block; margin-right: 0; padding: 10px 14px; border-radius: var(--r-inner); line-height: 1.5; }
-.day-notes > summary { cursor: pointer; color: #ffd9b8; font-weight: 600; }
+.day-notes > summary { cursor: pointer; color: var(--sub, #ffd9b8); font-weight: 600; }
 .day-notes > .notes { margin-top: 10px; }
 .button-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .button-pair > .button { padding-inline: 6px; }
@@ -758,7 +758,7 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .snack-name { font-size: 17px; font-weight: 800; line-height: 1.3; word-break: keep-all; }
 
 /* 상어의 한마디 (2026-12-24 덕주 결정, 시안 B, 일반 여행만): 지금 카드 위로 고개를 내민다. 아래 카드가 물결 끝을 덮는다 */
-.shark-row { display: flex; align-items: flex-end; gap: 10px; margin: 2px 14px -2px 10px; color: #ffd9b0; text-decoration: none; }
+.shark-row { display: flex; align-items: flex-end; gap: 10px; margin: 2px 14px -2px 10px; color: var(--sub, #ffd9b0); text-decoration: none; }
 .shark-row img { flex: none; display: block; }
 .shark-row + * { position: relative; }
 .shark-talk { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding-bottom: 12px; }
@@ -818,7 +818,7 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .set-two > .button:disabled { opacity: .55; cursor: default; }
 .card.set-list { list-style: none; padding: 4px 18px; margin-top: 0; }
 .set-list > li + li { border-top: 1px solid var(--line); }
-.set-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 7px 0; color: inherit; text-decoration: none; }
+.set-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 3px 0; color: inherit; text-decoration: none; }
 .set-row::after { content: ''; flex: none; width: 18px; height: 18px; background: var(--muted); -webkit-mask: var(--chev) center / contain no-repeat; mask: var(--chev) center / contain no-repeat; }
 .set-icon { flex: none; width: 26px; height: 26px; background: var(--accent); -webkit-mask: var(--si) center / contain no-repeat; mask: var(--si) center / contain no-repeat; }
 .set-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -837,7 +837,7 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 /* 버튼 모양 (2026-12-30 덕주 결정, 시안 C "눌리는 모양"): 보조 버튼이 카드 바탕과 거의 같은 색이라 버튼으로 보이지 않았다.
    바탕을 밝히고 아래쪽에 두께를 둔다. 가장 중요한 버튼만 살구색. 움직이는 효과와 흐린 그림자는 더하지 않는다. */
 :root { --btn: #5a4738; --btn-edge: #866b55; --btn-side: #3f3024; --btn-text: #fff6ec; }
-#app .button { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #b36a2b; }
+#app .button { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 0 var(--main-side, #b36a2b); }
 #app button.small, #app .button.secondary, #app .back {
   background: var(--btn); border: 1px solid var(--btn-edge); color: var(--btn-text); font-weight: 600;
   box-shadow: inset 0 1px 0 rgba(255, 244, 232, 0.18), 0 3px 0 var(--btn-side);
@@ -889,10 +889,10 @@ summary, .booking-more { padding-block: 9px; margin-block: -5px; }
 .info-tiles > li:nth-child(2) { --tile: #ff9b8c; }
 .info-tiles > li:nth-child(3) { --tile: var(--ok); }
 .info-tiles > li:nth-child(4) { --tile: #9cc4f2; }
-.info-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; height: 100%; min-height: 98px; padding: 14px 16px; border-radius: 18px; background: linear-gradient(180deg, #33271d, #261d16); box-shadow: inset 0 1px 0 rgba(255, 236, 214, 0.12), var(--shadow); color: inherit; font-weight: 700; line-height: 1.35; text-decoration: none; }
+.info-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; height: 100%; min-height: 98px; padding: 14px 16px; border-radius: 18px; background: var(--current-bg, linear-gradient(180deg, #33271d, #261d16)); box-shadow: inset 0 1px 0 rgba(255, 236, 214, 0.12), var(--shadow); color: inherit; font-weight: 700; line-height: 1.35; text-decoration: none; }
 .info-tile .set-icon { width: 28px; height: 28px; background: var(--tile); }
 .info-tile .set-text { flex: none; }
-.info-list .set-icon { width: 23px; height: 23px; background: #d9bfa2; }
+.info-list .set-icon { width: 23px; height: 23px; background: var(--muted-icon, #d9bfa2); }
 /* 일정 목록: 제목이 두 줄일 때 아래 표시와 거의 붙던 간격을 한 줄일 때와 같게 (2026-12-30) */
 .timeline li a .step-title { padding-bottom: 4px; }
 

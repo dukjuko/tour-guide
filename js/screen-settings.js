@@ -1,8 +1,9 @@
-// 설정 화면: 첫 화면(지금 여행과 목록)과 #settings/<이름>으로 여는 화면들 (여행 바꾸기, 드라이브 연결, 걷기 여행, 점검 모드, 일정 파일, 앱 정보).
+// 설정 화면: 첫 화면(지금 여행과 목록)과 #settings/<이름>으로 여는 화면들 (여행 바꾸기, 드라이브 연결, 걷기 여행, 점검 모드, 일정 파일, 화면 색, 앱 정보).
 // 각 화면 함수는 ctx를 받아 화면 요소를 돌려준다. ctx: { trip, saved, rejected, inspect, tz, local, pos, actions } (js/app.js)
 import { el } from './dom.js';
 import { zonedEpoch, localParts } from './progress.js';
 import { LOCATION_MODES, simulatedLocation } from './inspect.js';
+import { THEMES, chooseTheme } from './theme.js';
 import { allSteps, dateTimeLabel, shortDate, shortName } from './screen-parts.js';
 import { walkSettings, walkAlerts, walkInspectControls } from './screen-walk.js';
 import { tripStatus, connectCard, tripList, linkSection } from './screen-remote.js';
@@ -107,6 +108,22 @@ function inspectSection(ctx) {
   );
 }
 
+// 화면 색: 네 가지를 작은 화면 그림으로 보고 고른다 (js/theme.js)
+function colorSection(ctx) {
+  const { theme: { saved, now }, actions } = ctx;
+  return el('section', { class: 'card', 'data-test': 'color' },
+    el('h2', {}, '화면 색'),
+    el('div', { class: 'theme-list' }, THEMES.map((t) =>
+      el('button', { type: 'button', class: 'theme-pick', 'data-test': `theme-${t.id}`, 'aria-pressed': String(t === now), onclick: () => actions.setTheme((s, date) => chooseTheme(s, t.id, date)) },
+        el('span', { class: 'swatch', 'data-theme': t.id, 'aria-hidden': 'true' }, el('i', { class: 'swatch-head' }), el('i', { class: 'swatch-card' })),
+        el('b', {}, t.name), el('small', {}, t.say)))),
+    el('label', { class: 'switch' },
+      el('input', { type: 'checkbox', checked: saved.daily, 'data-test': 'theme-daily', onchange: (ev) => actions.setTheme((s) => ({ ...s, daily: ev.target.checked, once: null })) }),
+      ' 날마다 바꾸기'),
+    el('p', { class: 'muted small' }, saved.daily ? '날짜가 바뀌면 다음 색으로 바뀌어요. 직접 고른 색은 오늘만 써요.' : '맨 위의 "상어투어"를 눌러도 다음 색으로 바뀌어요.'),
+    el('p', { class: 'muted small' }, '승차권, 지도 그림과 걷는 중의 홈은 어느 색에서나 같아요.'));
+}
+
 function aboutSection(ctx) {
   return el('section', { class: 'card' },
     el('h2', {}, '앱 정보'),
@@ -164,6 +181,7 @@ function rows(ctx) {
     // 켜진 점검 모드는 여행이 없어도 끌 수 있어야 한다
     saved || inspect.enabled ? row('inspect', 'eye', '점검 모드', inspect.enabled ? '켜짐' : '꺼짐', inspect.enabled ? 'warn' : null) : null,
     saved ? row('file', 'file', '일정 파일', '바뀐 내용, 파일로 불러오기') : row('file', 'file', '파일로 불러오기', '드라이브 연결 없이 쓸 때'),
+    row('color', 'color', '화면 색', ctx.theme.saved.daily ? `날마다 바꾸기 (오늘 ${ctx.theme.now.name})` : ctx.theme.now.name),
     row('about', 'info', '앱 정보', ['버전 ', el('span', { 'data-test': 'app-version' }, ctx.appVersion)]));
 }
 
@@ -194,6 +212,7 @@ export function settingsScreen(ctx, part = null) {
   if (part === 'walk') return [back(), walkSettings(ctx)];
   if (part === 'inspect') return [back(), inspectSection(ctx)];
   if (part === 'file') return [back(), alerts(ctx), fileSection(ctx)];
+  if (part === 'color') return [back(), colorSection(ctx)];
   if (part === 'about') return [back(), aboutSection(ctx)];
   return mainScreen(ctx);
 }

@@ -685,6 +685,60 @@ test('배치 (2026-12-31): 홈 카드는 시각이 가장 크고, 일정 요약�
   await page.context().close();
 });
 
+test('화면 색 (2026-12-31): "상어투어"를 누르면 바뀌고, 배치는 네 테마가 같고, 다시 열어도 남고, 설정에서 고르고 날마다 바꾼다', async () => {
+  const page = await openAt('2030-01-01T10:45', { point: 'K290', accuracy: 20 });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await loadSample(page);
+  const now = () => page.evaluate(() => document.documentElement.dataset.theme);
+  const next = page.locator('[data-test=theme-next]');
+  const boxes = () => page.evaluate(() => (scrollTo(0, 0), [...document.querySelectorAll('header .clock, .tabs *, #app *')].map((e) => { const r = e.getBoundingClientRect(); return [e.tagName, r.x, r.y, r.width, r.height].map((v) => (typeof v === 'number' ? Math.round(v) : v)).join(); })));
+  for (const hash of ['#home', '#timeline/1', '#info', '#step/1-2', '#meals', '#settings/file']) {
+    await page.goto(`${base}${hash}`);
+    await page.waitForTimeout(80);
+    assert.equal(await now(), 'sunset');
+    const first = await boxes();
+    for (const id of ['sea', 'blossom', 'midnight', 'sunset']) {
+      await next.click();
+      assert.equal(await now(), id);
+      assert.deepEqual(await boxes(), first, `${hash} ${id}`);
+    }
+  }
+  assert.ok((await next.boundingBox()).height >= 44);
+  await page.goto(`${base}#settings/inspect`); // 입력하는 중에 눌러도 입력한 값이 남는다
+  await page.locator('[data-test=inspect-toggle]').check();
+  await page.locator('[data-test=inspect-time]').fill('09:09');
+  await next.click();
+  assert.equal(await page.locator('[data-test=inspect-time]').inputValue(), '09:09');
+  assert.match(await next.getAttribute('aria-label'), /밤바다/);
+  await page.locator('[data-test=inspect-toggle]').uncheck();
+
+  await page.goto(`${base}#settings`);
+  assert.match(await text(page, '[data-test=set-color]'), /화면 색\s*밤바다/);
+  await page.locator('[data-test=set-color]').click();
+  await page.locator('[data-test=theme-blossom]').click();
+  assert.equal(await page.locator('[data-test=theme-blossom]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'), '#181116');
+  await page.reload();
+  await page.locator('[data-test=color]').waitFor();
+  assert.equal(await now(), 'blossom'); // 다시 열어도 그대로
+
+  await page.locator('[data-test=theme-daily]').check();
+  await page.goto(`${base}#home`);
+  const seen = [];
+  for (const d of ['01', '02', '03', '04']) {
+    await page.clock.setFixedTime(new Date(`2030-01-${d}T10:45+09:00`));
+    await page.clock.runFor(30000);
+    seen.push(await now());
+  }
+  assert.equal(new Set(seen).size, 4);
+  await next.click(); // 직접 고르면 그날만
+  assert.notEqual(await now(), seen[3]);
+  await page.clock.setFixedTime(new Date('2030-01-05T10:45+09:00'));
+  await page.clock.runFor(30000);
+  assert.equal(await now(), seen[0]);
+  await page.context().close();
+});
+
 test('안내 멈춤 확인 창에서 취소하면 멈추지 않는다', async () => {
   const page = await openAt('2030-01-01T11:00');
   await loadSample(page);
@@ -1125,6 +1179,23 @@ test('걷기 여행의 버스 단계와 도착한 뒤에는 전처럼 단계 카
     assert.equal(await page.locator('[data-test=rescue-open]').count(), 1);
     await page.context().close();
   }
+});
+
+test('걷는 중의 홈과 구조 요청은 고른 화면 색과 상관없이 같은 검은 화면이고, 색 바꾸기 버튼이 없다', async () => {
+  const page = await openWalk('09:30', 37.01);
+  await page.locator('[data-test=walk-home]').waitFor();
+  await page.evaluate(() => localStorage.setItem('tour-guide.theme', JSON.stringify({ id: 'blossom' })));
+  await page.reload();
+  await page.locator('[data-test=walk-home]').waitFor();
+  const look = () => page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, document.querySelectorAll('[data-test=theme-next]').length]);
+  assert.deepEqual(await look(), ['sunset', 'rgb(0, 0, 0)', 0]);
+  await page.evaluate(() => { location.hash = '#rescue'; });
+  await page.waitForTimeout(80);
+  assert.deepEqual(await look(), ['sunset', 'rgb(0, 0, 0)', 0]);
+  await page.evaluate(() => { location.hash = '#timeline'; }); // 다른 탭은 고른 색
+  await page.waitForTimeout(80);
+  assert.equal((await look())[0], 'blossom');
+  await page.context().close();
 });
 
 test('걷기 여행 홈의 날짜 칸: 오늘의 걷기 숫자와 다음 단계를 보이고, 걷기 카드는 급할 때만 지금 카드 바로 아래에 있다 (2026-12-30)', async () => {

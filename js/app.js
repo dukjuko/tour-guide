@@ -22,6 +22,7 @@ import { walkContext, walkTrackLocation, recordRealLocation, afterTripLoaded, wa
 import { remoteController, takeLinkFromHash } from './remote-app.js';
 import { OPEN_CHECK_MS } from './remote.js';
 import { isWalkTrip } from './walk.js';
+import { loadTheme, saveTheme, themeOn, nextTheme } from './theme.js';
 import { remoteBanner, remoteBannerNote, scannerNode, closeScanner } from './screen-remote.js';
 
 const STORAGE_KEY = 'tour-guide.trip';
@@ -32,7 +33,7 @@ const REFRESH_MS = 30000;
 // lastLocation: 앱을 연 동안 마지막으로 받은 위치. 새로 받다가 실패해도 남는다 (구조 요청 화면에서만 씀)
 // realLocation: null(아직 안 받음) | {error: 'unavailable'|'denied'} | {lat, lng, accuracy, at}
 const stored = loadSaved();
-const state = { saved: stored.saved, rejected: stored.broken, inspect: loadInspect(), paused: localStorage.getItem(PAUSE_KEY), realLocation: null, lastLocation: null, locating: false, updateReady: false };
+const state = { saved: stored.saved, rejected: stored.broken, inspect: loadInspect(), paused: localStorage.getItem(PAUSE_KEY), realLocation: null, lastLocation: null, locating: false, updateReady: false, theme: loadTheme() };
 // 걷기 여행 파일에서만 쓰는 화면 상태 (js/walk-app.js): 막 불러왔다는 알림, GPX 불러오기 결과
 const walkUi = { justLoaded: false, gpxResult: null };
 
@@ -138,6 +139,18 @@ const actions = {
     render();
     if (!simLocation(state.saved?.trip) && !state.realLocation) requestLocation();
   },
+  // 화면 색 (js/theme.js). fn(지금 저장된 값, 오늘 날짜) → 새 값. 색은 CSS가 바꾸므로 고른 색을 글로 보여주는 설정 화면만 다시 그린다
+  // (점검 모드의 날짜나 연결 주소를 입력하는 중에 눌러도 입력한 값이 남는다)
+  setTheme(fn) {
+    const { date } = today().local;
+    state.theme = fn(state.theme, date);
+    saveTheme(state.theme);
+    const { name, part } = parseRoute();
+    if (name === 'settings' && (!part || part === 'color')) return render();
+    const now = themeOn(state.theme, date);
+    showTheme(now, false);
+    document.querySelector('.theme-next')?.setAttribute('aria-label', themeLabel(now));
+  },
   redraw: () => render(),
   refreshLocation: () => requestLocation({ fresh: true }),
   // 걷기 여행의 구조 요청 화면. 누를 때 위치를 한 번 새로 받는다
@@ -195,7 +208,7 @@ function decodeStep(text) {
 function settingsPart(part) {
   if (part === 'walk') return state.saved && isWalkTrip(state.saved.trip) ? part : null;
   if (part === 'trips') return remote.context().link ? part : null;
-  return ['link', 'inspect', 'file', 'about'].includes(part) ? part : null;
+  return ['link', 'inspect', 'file', 'color', 'about'].includes(part) ? part : null;
 }
 
 function parseRoute() {
@@ -226,6 +239,14 @@ function today() {
   return { trip, tz, local, pos, time };
 }
 
+const themeLabel = (theme) => `상어투어. 눌러서 화면 색 바꾸기 (지금 ${theme.name})`;
+
+// <html data-theme>과 폰 상태 표시줄 색
+function showTheme(theme, fixedColor) {
+  document.documentElement.dataset.theme = fixedColor ? 'sunset' : theme.id;
+  document.querySelector('meta[name=theme-color]').content = fixedColor ? '#000000' : theme.bar;
+}
+
 function render() {
   const { trip, tz, local, pos, time } = today();
   const ctx = {
@@ -236,6 +257,7 @@ function render() {
     locating: state.locating,
     updateReady: state.updateReady,
     remote: remote.context(),
+    theme: { saved: state.theme, now: themeOn(state.theme, local.date) },
     appVersion: self.APP_VERSION ?? '알 수 없음',
   };
   ctx.time = time;
@@ -264,11 +286,16 @@ function render() {
   // 설정 첫 화면과 여행 목록에는 새 버전과 받기 결과가 화면 안에 있어 띠로 되풀이하지 않는다 (2026-12-30).
   const tellsTrip = route.name === 'settings' && (!route.part || route.part === 'trips');
   const bars = [updateBanner(ctx), tellsTrip ? null : remoteBanner(ctx), inspectBanner(ctx)].filter(Boolean);
+  const main = el('main', { id: 'app' }, screen);
+  // 걷는 중의 홈과 구조 요청은 배터리를 아끼는 검은 화면 그대로 두고, 눌러도 바뀌지 않게 버튼도 두지 않는다
+  const fixedColor = Boolean(main.querySelector('.walk-home'));
+  showTheme(ctx.theme.now, fixedColor);
   document.body.replaceChildren(...[
     bars.length ? el('div', { class: 'top-bars' }, ...bars) : null,
     tellsTrip ? null : remoteBannerNote(ctx),
-    el('header', {}, el('h1', {}, '상어투어'), el('span', { class: 'muted clock', 'data-test': 'clock' }, `${local.date.slice(5).replace('-', '/')} ${local.time}`)),
-    el('main', { id: 'app' }, screen),
+    el('header', {}, el('h1', {}, fixedColor ? '상어투어'
+      : el('button', { type: 'button', class: 'theme-next', 'data-test': 'theme-next', 'aria-label': themeLabel(ctx.theme.now), onclick: () => actions.setTheme((saved, date) => nextTheme(saved, date)) }, '상어투어')), el('span', { class: 'muted clock', 'data-test': 'clock' }, `${local.date.slice(5).replace('-', '/')} ${local.time}`)),
+    main,
     tabBar(route),
     scannerNode(), // QR 찍는 중이면 카메라 화면을 그대로 위에 둔다
   ].filter(Boolean));
